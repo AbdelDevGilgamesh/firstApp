@@ -362,7 +362,7 @@ export default function HomeScreen() {
           </View>
 
           <View style={darkStyles.foodsHeader}>
-            <Text style={[darkStyles.cardTitle, { color: theme.text }]}>
+            <Text style={[designTypography.eyebrow, { color: theme.mutedText }]}>
               {t("today.foodsToday")}
             </Text>
             <Pressable accessibilityLabel={t('add.title')} accessibilityRole="button"
@@ -806,7 +806,7 @@ function TokenPill({
         style={[
           styles.tokenBar,
           {
-            backgroundColor: theme.surfaceMuted, borderWidth: 0, elevation: 0, shadowOpacity: 0,
+            backgroundColor: theme.card, borderWidth: 1, borderColor: theme.cardBorder, elevation: 0, shadowOpacity: 0,
           },
           { transform: [{ scale: pulse }] },
         ]}
@@ -1514,8 +1514,8 @@ function QuickAction({ icon, label, onPress, subtitle }: {
   return (
     <Pressable accessibilityRole="button" accessibilityHint={subtitle} onPress={onPress}
       style={({ pressed }) => [{ flex: 1, minWidth: 62, gap: 7, alignItems: 'center' }, pressed && darkStyles.quickPressed]}>
-      <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: theme.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons color={theme.text} name={icon} size={22} />
+      <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons color={theme.primary} name={icon} size={22} />
       </View>
       <Text style={[designTypography.caption, { textAlign: 'center', color: theme.text }]}>{label}</Text>
     </Pressable>
@@ -1590,9 +1590,9 @@ const darkStyles = StyleSheet.create({
     backgroundColor: "#0A1020",
   },
   content: {
-    gap: 16,
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    gap: 9,
+    paddingHorizontal: 16,
+    paddingTop: 4,
     paddingBottom: 36,
   },
   pagerArea: {
@@ -2291,7 +2291,7 @@ const darkStyles = StyleSheet.create({
   },
   quickCard: {
     gap: 10,
-    paddingTop: 0,
+    paddingTop: 8,
   },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickButton: {

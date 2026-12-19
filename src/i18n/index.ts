@@ -139,7 +139,7 @@ const en: TranslationMap = {
   'today.day': 'day',
   'today.days': 'days',
   'add.title': 'Add food',
-  'add.subtitle': 'What did you eat?',
+  'add.subtitle': 'Search, scan, or build a meal.',
   'add.searchPlaceholder': 'Search food or meal',
   'add.scanOptions': 'Scan options',
   'add.scanProduct': 'Scan product',

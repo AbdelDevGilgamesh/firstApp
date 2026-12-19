@@ -32,17 +32,17 @@ export function MacroBadgeGroup({ food }: { food: Pick<FoodDefinition, 'protein'
   const { t } = useLanguage();
 
   const colors = [
-    ['protein', 'P', 'transparent', theme.mutedText],
-    ['carbs', 'C', 'transparent', theme.mutedText],
-    ['fat', 'F', 'transparent', theme.mutedText],
+    ['protein', 'P', theme.today.accentBlue + '12', theme.today.accentBlue],
+    ['carbs', 'C', theme.today.accentOrange + '12', theme.today.accentOrange],
+    ['fat', 'F', theme.primary + '12', theme.primary],
   ] as const;
 
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
       {colors.map(([key, letter, backgroundColor, color]) => (
         <Text key={key} accessibilityLabel={t('today.' + key) + ' ' + food[key] + 'g'}
-          style={{ color, backgroundColor, borderRadius: 8, paddingHorizontal: 0,
-            paddingVertical: 2, fontWeight: '400', fontSize: 12 }}>
+          style={{ color, backgroundColor, borderRadius: 8, paddingHorizontal: 4,
+            paddingVertical: 2, fontWeight: '400', fontSize: 11 }}>
           {letter} {food[key]}g
         </Text>
       ))}

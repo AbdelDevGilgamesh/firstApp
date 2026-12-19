@@ -1132,7 +1132,7 @@ export default function SettingsScreen() {
       <PressableScale
         accessibilityRole="button"
         onPress={handleOpenNutritionProfile}
-        style={[styles.profileHeader, { backgroundColor: theme.surfaceMuted, borderColor: theme.cardBorder }]}>
+        style={[styles.profileHeader, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={[styles.avatar, { backgroundColor: theme.actionFill }]}>
             <Ionicons name="person" size={22} color="#FFF" />
@@ -1440,7 +1440,7 @@ function SettingsSection({ children, title }: { children: ReactNode; title: stri
         style={[
           styles.settingsGroup,
           {
-            backgroundColor: theme.surfaceMuted,
+            backgroundColor: theme.card,
             borderColor: theme.cardBorder,
             shadowColor: theme.shadow,
           },
@@ -1465,8 +1465,8 @@ function SettingsRow({
   const theme = useAppTheme();
   const content = (
     <>
-      <View style={[styles.settingsIconBubble, { backgroundColor: theme.surfaceMuted }]}>
-        <Ionicons name={icon} size={20} color={theme.text} />
+      <View style={[styles.settingsIconBubble, { backgroundColor: theme.primarySoft }]}>
+        <Ionicons name={icon} size={20} color={theme.primary} />
       </View>
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
@@ -1582,9 +1582,9 @@ const styles = StyleSheet.create({
   settingsSection: {
     gap: 10,
   },
-  settingsSectionTitle: { ...designTypography.label, paddingStart: 4 },
-  settingsGroup: { borderRadius: 16, overflow: 'hidden' },
-  settingsRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 11 },
+  settingsSectionTitle: { ...designTypography.eyebrow, paddingStart: 4 },
+  settingsGroup: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  settingsRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 11 },
   settingsIconBubble: {
     width: 38,
     height: 38,

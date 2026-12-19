@@ -131,7 +131,7 @@ export default function HistoryScreen() {
               actionLabel={t('add.title')} onAction={() => router.push('/add')} />
           ) : (
             <>
-              <Text style={[designTypography.sectionTitle, { color: theme.text }]}>{t('history.logged')}</Text>
+              <Text style={[designTypography.eyebrow, { color: theme.mutedText }]}>{t('history.logged')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dates}>
                 {daySummaries.map(summary => {
                   const selected = summary.date === activeDate;
@@ -140,7 +140,7 @@ export default function HistoryScreen() {
                     <Pressable key={summary.date} accessibilityRole="button" accessibilityState={{ selected }}
                       onPress={() => setSelectedDate(summary.date)}
                       style={({ pressed }) => [styles.day, {
-                        backgroundColor: selected ? theme.primary : theme.surfaceMuted,
+                        backgroundColor: selected ? theme.primary : theme.card,
                         borderColor: selected ? theme.primary : theme.cardBorder,
                         opacity: pressed ? 0.8 : 1,
                       }]}>
@@ -190,7 +190,7 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
   const caption = [designTypography.caption, { color: theme.mutedText }];
 
   return (
-    <View style={[styles.week, { backgroundColor: theme.background, borderColor: theme.cardBorder }]}>
+    <View style={[styles.week, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
 
       <View>
         <Text style={[designTypography.label, { color: theme.primary }]}>{t('history.week')}</Text>
@@ -206,7 +206,7 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
               onPress={() => setSelected(day.date)}
               style={({ pressed }) => [styles.column, { opacity: pressed ? 0.7 : 1 }]}>
               <View style={[styles.track, { backgroundColor: 'transparent' }]}>
-                <View style={{ backgroundColor: theme.primary, borderTopLeftRadius: 6, borderTopRightRadius: 6,
+                <View style={{ backgroundColor: theme.primary, borderRadius: 8,
                   opacity: focused ? 1 : 0.38, height: `${(day.totalCalories / peak) * 100}%` }} />
               </View>
               <Text style={[designTypography.caption, { color: focused ? theme.primary : theme.mutedText }]}>
@@ -239,15 +239,15 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
 }
 
 const styles = StyleSheet.create({
-  week: { gap: 16, paddingVertical: 8 },
+  week: { gap: 13, padding: 14, borderWidth: 1, borderRadius: 18 },
   leaves: { position: 'absolute', top: 0, right: 0, opacity: 0.24 },
   plot: { flexDirection: 'row', flexGrow: 1 },
-  column: { minWidth: 36, flexGrow: 1, alignItems: 'center', gap: 4 },
-  track: { height: 102, width: 26, justifyContent: 'flex-end', borderRadius: 8 },
+  column: { minWidth: 35, flexGrow: 1, alignItems: 'center', gap: 4 },
+  track: { height: 86, width: 16, justifyContent: 'flex-end', borderRadius: 8 },
   amount: { fontWeight: '600', fontSize: 12, maxWidth: '100%', fontVariant: ['tabular-nums'] },
   summary: { borderTopWidth: 1, paddingTop: 12 },
   dates: { gap: 8 },
   day: { gap: 4, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12 },
-  entries: { gap: 4 },
+  entries: { gap: 8 },
   split: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
 });

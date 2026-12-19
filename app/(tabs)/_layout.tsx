@@ -13,21 +13,22 @@ function TabBarIcon(props: {
   focused: boolean;
   theme: ReturnType<typeof useAppTheme>;
 }) {
-  const iconColor = props.focused ? props.theme.primary : props.theme.mutedText;
+  const isAdd = props.activeName === 'add-circle';
+  const iconColor = isAdd ? '#2774EE' : props.focused ? props.theme.primary : props.theme.mutedText;
 
   return (
     <View
       style={[
         styles.iconContainer,
         props.focused && {
-          backgroundColor: props.theme.primarySoft,
+          backgroundColor: isAdd ? "#2774EE15" : "transparent",
         },
       ]}
     >
       <Ionicons
         color={iconColor}
-        name={props.focused ? props.activeName : props.inactiveName}
-        size={21}
+        name={props.focused || isAdd ? props.activeName : props.inactiveName}
+        size={isAdd ? 28 : 22}
       />
     </View>
   );

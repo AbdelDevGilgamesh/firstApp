@@ -51,7 +51,7 @@ export function FoodRow({
         border: theme.today.foodCardBorder,
         carbs: theme.primary,
         carbsChip: "transparent",
-        calories: theme.text,
+        calories: theme.primary,
         card: theme.today.foodCardBg,
         fat: theme.today.accentOrange,
         fatChip: "transparent",
@@ -145,28 +145,32 @@ export function FoodRow({
       style={[
         styles.swipeContainer,
         {
-          backgroundColor: theme.danger,
+          backgroundColor: 'transparent',
           opacity: entrance,
           transform: [{ translateY: entranceTranslateY }],
         },
       ]}>
       {canSwipeDelete ? (
+        <Animated.View style={[styles.swipeDelete, { opacity: translateX.interpolate({
+          inputRange: [-10, 0], outputRange: [1, 0], extrapolate: 'clamp',
+        }) }]}>
         <Pressable
           accessibilityRole="button"
           onPress={handleDelete}
           style={({ pressed }) => [
-            styles.swipeDelete,
+            { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
             pressed && styles.swipeDeletePressed,
           ]}
         >
           <Text style={styles.swipeDeleteText}>Delete</Text>
         </Pressable>
+        </Animated.View>
       ) : null}
       <Animated.View
         style={[
           styles.row,
           {
-            backgroundColor: theme.background,
+            backgroundColor: theme.card,
             borderColor: rowTheme.border,
             shadowColor: theme.shadow,
             shadowOpacity: 0,
@@ -299,8 +303,8 @@ function MacroChip({
 const styles = StyleSheet.create({
   swipeContainer: {
     overflow: "hidden",
-    borderRadius: 0,
-    marginBottom: 12,
+    borderRadius: 15,
+    marginBottom: 0,
   },
   swipeDelete: {
     position: "absolute",
@@ -321,9 +325,9 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   row: {
-    minHeight: 84,
-    borderBottomWidth: 1,
-    borderRadius: 0,
+    minHeight: 78,
+    borderWidth: 1,
+    borderRadius: 15,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0,
     shadowRadius: 18,
@@ -343,9 +347,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingLeft: 0,
-    paddingRight: 0,
-    paddingVertical: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
   },
   rowPressed: {
     opacity: 0.82,

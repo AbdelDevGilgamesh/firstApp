@@ -1,3 +1,4 @@
+import { Sprig } from '@/src/components/Sprig';
 import { FoodThumbnail } from '@/src/components/FoodVisuals';
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designColors, designTypography, softShadow } from '@/src/theme/designSystem';
@@ -5260,9 +5261,11 @@ export default function AddFoodScreen() {
           renderItem={renderPremiumFoodResult}
           ListHeaderComponent={
             <View style={styles.addHubStack}>
-              <View style={styles.addIntroCard}>
+              <View style={[styles.addIntroCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                <Sprig />
                 <View style={styles.addHubTitleGroup}>
                   <Text style={[styles.addHeroTitle, { color: theme.text }]}>{t('add.title')}</Text>
+                  <Text style={[designTypography.caption, { color: theme.mutedText }]}>{t('add.subtitle')}</Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"
@@ -5270,7 +5273,7 @@ export default function AddFoodScreen() {
                   style={({ pressed }) => [
                     styles.searchLauncher,
                     {
-                      backgroundColor: theme.inputBackground,
+                      backgroundColor: theme.card,
                       borderColor: theme.cardBorder,
                       shadowColor: theme.shadow,
                     },
@@ -5282,17 +5285,47 @@ export default function AddFoodScreen() {
                   </Text>
                 </Pressable>
               </View>
-              <View
-                style={[
-                  styles.addSectionCard,
-                  {
-                    backgroundColor: 'transparent',
-                    borderWidth: 0,
-                    elevation: 0,
-                    shadowColor: theme.shadow,
-                    shadowOpacity: 0,
-                  },
-                ]}>
+              <View style={styles.categorySection}>
+                <ScrollView
+                  horizontal
+                  contentContainerStyle={styles.categoryRow}
+                  keyboardShouldPersistTaps="always"
+                  showsHorizontalScrollIndicator={false}>
+                  {['All', 'favorites', 'recent', ...categories.filter(item => item !== 'All')].map((category) => {
+                    const isSelected = category === (collection ?? selectedCategory);
+                    const shortcut = category === 'favorites' || category === 'recent';
+
+                    return (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        key={category}
+                        onPress={() => {
+                          setCollection(shortcut ? category : null);
+                          setSelectedCategory(shortcut ? 'All' : category);
+                        }}
+                        style={({ pressed }) => [
+                          styles.categoryButton,
+                          { backgroundColor: isSelected ? theme.actionFill : theme.card, borderColor: isSelected ? theme.actionFill : theme.cardBorder },
+                          pressed && styles.buttonPressed,
+                        ]}>
+                        <Ionicons name={category === 'recent' ? 'time-outline' : category === 'favorites' ? 'star-outline' : getCategoryIconName(category)}
+                          size={16} color={isSelected ? '#FFF' : theme.primary} />
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.categoryButtonText,
+                            { color: isSelected ? '#FFF' : theme.text },
+                          ]}>
+                          {shortcut ? t('today.' + category) : category}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+              <View style={styles.addSectionCard}>
+                <Text style={[designTypography.eyebrow, mutedTextStyle]}>{t('add.scanOptions')}</Text>
                 <View style={styles.primaryScanGrid}>
                   <AddQuickActionCard
                     icon="barcode-outline"
@@ -5339,7 +5372,9 @@ export default function AddFoodScreen() {
 
               <View style={styles.categoryBlock}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={[styles.resultsTitle, textStyle]}>{t('add.browse')}</Text>
+                  <Text style={[designTypography.eyebrow, mutedTextStyle, { flexShrink: 1 }]}>
+                    {t(collection === 'recent' ? 'add.recentlyLogged' : collection === 'favorites' ? 'today.favorites' : 'add.browse')}
+                  </Text>
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => setSearchSheetVisible(true)}
@@ -5349,43 +5384,7 @@ export default function AddFoodScreen() {
                   </Pressable>
                 </View>
               </View>
-              <View style={styles.categorySection}>
-                <ScrollView
-                  horizontal
-                  contentContainerStyle={styles.categoryRow}
-                  keyboardShouldPersistTaps="always"
-                  showsHorizontalScrollIndicator={false}>
-                  {['All', 'favorites', 'recent', ...categories.filter(item => item !== 'All')].map((category) => {
-                    const isSelected = category === (collection ?? selectedCategory);
-                    const shortcut = category === 'favorites' || category === 'recent';
 
-                    return (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
-                        key={shortcut ? t('today.' + category) : category}
-                        onPress={() => {
-                          setCollection(shortcut ? category : null);
-                          setSelectedCategory(shortcut ? 'All' : category);
-                        }}
-                        style={({ pressed }) => [
-                          styles.categoryButton,
-                          { borderBottomColor: isSelected ? theme.primary : 'transparent' },
-                          pressed && styles.buttonPressed,
-                        ]}>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.categoryButtonText,
-                            { color: isSelected ? theme.primary : theme.mutedText },
-                          ]}>
-                          {shortcut ? t('today.' + category) : category}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
 
             </View>
           }
@@ -6694,7 +6693,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    gap: 14,
+    gap: 6,
     paddingBottom: 24,
   },
   searchHeader: {
@@ -6708,10 +6707,10 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 2,
   },
-  addHubStack: { gap: 16 },
-  addIntroCard: { gap: 16, paddingTop: 3 },
+  addHubStack: { gap: 11 },
+  addIntroCard: { ...softShadow, gap: 10, padding: 12, borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   addSectionCard: {
-    gap: 2,
+    gap: 7,
     borderRadius: 0,
     backgroundColor: 'transparent',
     padding: 0,
@@ -6723,7 +6722,7 @@ const styles = StyleSheet.create({
   },
   categoryBlock: {
     gap: 10,
-    paddingTop: 2,
+    paddingTop: 0,
   },
   addHubHeader: {
     gap: 18,
@@ -6736,7 +6735,7 @@ const styles = StyleSheet.create({
     shadowRadius: 26,
     elevation: 3,
   },
-  addHubTitleGroup: { minHeight: 38, justifyContent: 'center', gap: 2 },
+  addHubTitleGroup: { paddingEnd: 76, minHeight: 50, justifyContent: 'center', gap: 2 },
   addHeroTitle: designTypography.screenTitle,
   addHubSearchInput: {
     minHeight: 56,
@@ -6746,16 +6745,16 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   searchLauncher: {
-    minHeight: 52,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderWidth: 0,
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 13,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  searchLauncherText: { ...designTypography.body, flex: 1 },
+  searchLauncherText: { ...designTypography.body, fontSize: 14, flex: 1 },
   addHubSectionHeader: {
     marginBottom: -6,
   },
@@ -6764,7 +6763,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  quickActionGridCard: { flex: 1, minWidth: 62 },
+  quickActionGridCard: { flexGrow: 1, flexBasis: '46%', minWidth: 122 },
   aiDescriptionInput: {
     minHeight: 116,
     paddingTop: 12,
@@ -8340,11 +8339,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     lineHeight: 16,
   },
-  categoryRow: { gap: 22, paddingEnd: 12 },
+  categoryRow: { gap: 8, paddingEnd: 12 },
   categorySection: {
     zIndex: 1,
     position: 'relative',
-    marginTop: -12,
+    marginTop: 0,
   },
   detachedCategorySection: {
     display: 'none',
@@ -8365,8 +8364,8 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   categoryButton: {
-    minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7,
-    justifyContent: 'center', borderBottomWidth: 3, paddingHorizontal: 1,
+    minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 6,
+    justifyContent: 'center', borderWidth: 1, borderRadius: 20, paddingHorizontal: 13,
   },
   categoryButtonSelected: {
     backgroundColor: '#2E7D57',
@@ -8398,8 +8397,8 @@ const styles = StyleSheet.create({
     paddingRight: 2,
   },
   viewAllText: {
-    fontSize: 14,
-    fontWeight: '900',
+    fontSize: 13,
+    fontWeight: '600',
   },
   foodResult: {
     flexDirection: 'row',

@@ -23,7 +23,7 @@ export function FoodBrowseCard({
 }: FoodBrowseCardProps) {
   const theme = useAppTheme();
   const { t } = useLanguage();
-  const calorieColor = theme.text;
+  const calorieColor = theme.primary;
 
   return (
     <PressableScale
@@ -33,11 +33,11 @@ export function FoodBrowseCard({
       style={[
         styles.card,
         {
-          backgroundColor: 'transparent',
+          backgroundColor: theme.card,
           borderColor: theme.cardBorder,
         },
       ]}>
-      <FoodThumbnail category={food.category} name={food.name} size={46} />
+      <FoodThumbnail category={food.category} name={food.name} size={44} />
 
       <View style={styles.content}>
         <Text ellipsizeMode="tail" numberOfLines={2} style={[styles.name, { color: theme.text }]}>
@@ -84,11 +84,11 @@ export function FoodBrowseCard({
             style={[
               styles.addButton,
               {
-                backgroundColor: theme.primarySoft,
+                backgroundColor: '#2673EB',
                 shadowColor: theme.primary,
               },
             ]}>
-            <Ionicons color={theme.primary} name="add" size={19} />
+            <Ionicons color="#FFF" name="add" size={19} />
           </View>
         </View>
       </View>
@@ -98,17 +98,17 @@ export function FoodBrowseCard({
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderBottomWidth: 1, paddingVertical: 12 },
+    borderWidth: 1, borderRadius: 15, paddingHorizontal: 10, paddingVertical: 7 },
   content: {
     flex: 1,
-    gap: 2,
+    gap: 1,
     minWidth: 0,
   },
   name: { ...designTypography.bodyStrong, fontWeight: '600' },
   meta: designTypography.caption,
-  trailing: { alignItems: 'center', flexDirection: 'row', gap: 4 },
+  trailing: { alignItems: 'flex-end', gap: 3 },
   calorieBlock: {
-    alignItems: 'flex-end',
+    flexDirection: 'row', gap: 3, alignItems: 'baseline',
   },
   calories: { ...designTypography.bodyStrong, fontSize: 18 },
   calorieLabel: {
@@ -123,18 +123,18 @@ const styles = StyleSheet.create({
   },
   favoriteButton: {
     width: 34,
-    height: 34,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 0,
-    borderRadius: 11,
+    borderRadius: 18,
   },
   addButton: {
     width: 34,
-    height: 34,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 11,
+    borderRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0,
     shadowRadius: 10,
