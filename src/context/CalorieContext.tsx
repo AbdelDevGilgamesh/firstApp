@@ -1,5 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useState } from 'react';
+import { mergeEntryHistory } from '@/src/services/mergeEntryHistory';
+import { loadProfileId } from '@/src/services/sessionProfile';
+import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getDateKey } from '@/src/date';
 import { Database } from '@/src/lib/supabase';
@@ -144,8 +145,6 @@ type CalorieContextValue = {
 };
 
 const CalorieContext = createContext<CalorieContextValue | undefined>(undefined);
-const TEST_PROFILE_ID_KEY = 'testProfileId';
-const LEGACY_TEST_PROFILE_ID_KEY = 'calorie-tracker.test-profile-id';
 const DEFAULT_LOGGING_STREAK: LoggingStreak = {
   currentStreak: 0,
   longestStreak: 0,
@@ -155,17 +154,6 @@ const DEFAULT_LOGGING_STREAK: LoggingStreak = {
   updatedAt: new Date(0).toISOString(),
 };
 
-async function loadTestProfileId() {
-  try {
-    return (
-      (await AsyncStorage.getItem(TEST_PROFILE_ID_KEY)) ??
-      (await AsyncStorage.getItem(LEGACY_TEST_PROFILE_ID_KEY))
-    );
-  } catch (error) {
-    console.warn('Failed to load testProfileId for food entry sync.', error);
-    return null;
-  }
-}
 
 function getEntrySource(input: FoodDetailsInput) {
   if (input.source) {
@@ -386,6 +374,7 @@ function mapFoodDetailsToDbUpdate(input: UpdateFoodInput) {
 }
 
 export function CalorieProvider({ children }: PropsWithChildren) {
+  const entryRevision = useRef(0);
   const [entries, setEntries] = useState<FoodEntry[]>([]);
   const [foodTemplates, setFoodTemplates] = useState<FoodTemplate[]>([]);
   const [mealTemplates, setMealTemplates] = useState<MealTemplate[]>([]);
@@ -452,14 +441,14 @@ export function CalorieProvider({ children }: PropsWithChildren) {
           setIsLoading(false);
         }
 
-        const testProfileId = await loadTestProfileId();
+        const profileId = await loadProfileId();
 
-        if (!testProfileId) {
+        if (!profileId) {
           await saveLoggingStreak(calculateLoggingStreak(storedEntries));
           return;
         }
 
-        const remoteStreak = await loadLoggingStreakFromSupabase(testProfileId);
+        const remoteStreak = await loadLoggingStreakFromSupabase(profileId);
 
         if (
           remoteStreak &&
@@ -470,19 +459,21 @@ export function CalorieProvider({ children }: PropsWithChildren) {
           await saveLoggingStreak(remoteStreak);
         }
 
-        const dbEntries = await listFoodEntriesByUserId(testProfileId);
+        const dbEntries = await listFoodEntriesByUserId(profileId);
 
-        if (dbEntries !== null && isMounted) {
-          const syncedEntries = dbEntries.map(mapDbFoodEntry);
+        if (dbEntries !== null && isMounted && entryRevision.current === 0) {
+          // Keep local entries during migration and on partial / paginated responses.
+          const remote = dbEntries.map(mapDbFoodEntry);
+          const syncedEntries = mergeEntryHistory(storedEntries, remote);
           const syncedStreak = calculateLoggingStreak(syncedEntries);
           setEntries(syncedEntries);
           setLoggingStreak(syncedStreak);
           await saveFoodEntries(syncedEntries);
           await saveLoggingStreak(syncedStreak);
-          await syncLoggingStreakToSupabase(syncedStreak, testProfileId);
+          await syncLoggingStreakToSupabase(syncedStreak, profileId);
         }
 
-        const dbCustomFoods = await listCustomFoodsByUserId(testProfileId);
+        const dbCustomFoods = await listCustomFoodsByUserId(profileId);
 
         if (dbCustomFoods !== null && isMounted) {
           const syncedTemplates = mergeFoodTemplates(
@@ -507,6 +498,7 @@ export function CalorieProvider({ children }: PropsWithChildren) {
   }, []);
 
   async function addFood(input: AddFoodInput) {
+    entryRevision.current += 1;
     const now = new Date();
     const nextEntry: FoodEntry = {
       id: `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -533,18 +525,18 @@ export function CalorieProvider({ children }: PropsWithChildren) {
 
     setEntries(nextEntries);
     await saveFoodEntries(nextEntries);
-    const testProfileId = await loadTestProfileId();
-    setLoggingStreak(await refreshLoggingStreakService(nextEntries, testProfileId));
+    const profileId = await loadProfileId();
+    setLoggingStreak(await refreshLoggingStreakService(nextEntries, profileId));
 
     if (input.foodKey) {
       await incrementFoodUsage(input.foodKey);
     }
 
-    if (!testProfileId) {
+    if (!profileId) {
       return;
     }
 
-    const foodEntryPayload = mapFoodEntryToDbInsert(nextEntry, testProfileId);
+    const foodEntryPayload = mapFoodEntryToDbInsert(nextEntry, profileId);
     const { data: dbEntry, error } = await createFoodEntry(foodEntryPayload);
 
     if (!dbEntry) {
@@ -571,7 +563,7 @@ export function CalorieProvider({ children }: PropsWithChildren) {
 
     setEntries(syncedEntries);
     await saveFoodEntries(syncedEntries);
-    setLoggingStreak(await refreshLoggingStreakService(syncedEntries, testProfileId));
+    setLoggingStreak(await refreshLoggingStreakService(syncedEntries, profileId));
   }
 
   async function addFoodTemplate(input: AddTemplateInput) {
@@ -606,13 +598,13 @@ export function CalorieProvider({ children }: PropsWithChildren) {
       return nextTemplate;
     }
 
-    const testProfileId = await loadTestProfileId();
+    const profileId = await loadProfileId();
 
-    if (!testProfileId) {
+    if (!profileId) {
       return nextTemplate;
     }
 
-    const customFoodPayload = mapCustomFoodToDbInsert(nextTemplate, testProfileId);
+    const customFoodPayload = mapCustomFoodToDbInsert(nextTemplate, profileId);
     const { data: dbCustomFood, error } = await createCustomFood(customFoodPayload);
 
     if (!dbCustomFood) {
@@ -684,14 +676,14 @@ export function CalorieProvider({ children }: PropsWithChildren) {
     setMealTemplates(nextTemplates);
     await saveMealTemplates(nextTemplates);
 
-    const testProfileId = await loadTestProfileId();
+    const profileId = await loadProfileId();
 
-    if (!testProfileId) {
+    if (!profileId) {
       return nextTemplate;
     }
 
     const mealPayload = {
-      user_id: testProfileId,
+      user_id: profileId,
       name: nextTemplate.name,
       category: nextTemplate.category,
       source: 'meal',
@@ -705,7 +697,7 @@ export function CalorieProvider({ children }: PropsWithChildren) {
       created_at: nextTemplate.createdAt,
     };
     const ingredientPayloads = nextTemplate.ingredients.map((ingredient) => ({
-      user_id: testProfileId,
+      user_id: profileId,
       meal_id: nextTemplate.id,
       food_id: ingredient.foodId,
       source: ingredient.foodId.split(':')[0] || 'local',
@@ -775,6 +767,7 @@ export function CalorieProvider({ children }: PropsWithChildren) {
   }
 
   async function updateFood(id: string, input: UpdateFoodInput) {
+    entryRevision.current += 1;
     const nextEntries = entries.map((entry) =>
       entry.id === id
         ? {
@@ -801,8 +794,8 @@ export function CalorieProvider({ children }: PropsWithChildren) {
 
     setEntries(nextEntries);
     await saveFoodEntries(nextEntries);
-    const testProfileId = await loadTestProfileId();
-    setLoggingStreak(await refreshLoggingStreakService(nextEntries, testProfileId));
+    const profileId = await loadProfileId();
+    setLoggingStreak(await refreshLoggingStreakService(nextEntries, profileId));
 
     if (input.foodKey) {
       await incrementFoodUsage(input.foodKey);
@@ -817,8 +810,8 @@ export function CalorieProvider({ children }: PropsWithChildren) {
       const updatePayload = mapFoodDetailsToDbUpdate(input);
       dbEntry = await updateFoodEntry(remoteId, updatePayload);
     } else if (updatedLocalEntry) {
-      if (testProfileId) {
-        const payload = mapFoodEntryToDbInsert(updatedLocalEntry, testProfileId);
+      if (profileId) {
+        const payload = mapFoodEntryToDbInsert(updatedLocalEntry, profileId);
         const result = await createFoodEntry(payload);
         dbEntry = result.data;
       }
@@ -835,18 +828,19 @@ export function CalorieProvider({ children }: PropsWithChildren) {
 
     setEntries(syncedEntries);
     await saveFoodEntries(syncedEntries);
-    const syncedProfileId = await loadTestProfileId();
+    const syncedProfileId = await loadProfileId();
     setLoggingStreak(await refreshLoggingStreakService(syncedEntries, syncedProfileId));
   }
 
   async function deleteFood(id: string) {
+    entryRevision.current += 1;
     const targetEntry = entries.find((entry) => entry.id === id);
     const nextEntries = entries.filter((entry) => entry.id !== id);
 
     setEntries(nextEntries);
     await saveFoodEntries(nextEntries);
-    const testProfileId = await loadTestProfileId();
-    setLoggingStreak(await refreshLoggingStreakService(nextEntries, testProfileId));
+    const profileId = await loadProfileId();
+    setLoggingStreak(await refreshLoggingStreakService(nextEntries, profileId));
 
     const remoteId = getRemoteId(targetEntry);
 
@@ -900,8 +894,8 @@ export function CalorieProvider({ children }: PropsWithChildren) {
   }
 
   async function refreshLoggingStreak() {
-    const testProfileId = await loadTestProfileId();
-    const nextStreak = await refreshLoggingStreakService(entries, testProfileId);
+    const profileId = await loadProfileId();
+    const nextStreak = await refreshLoggingStreakService(entries, profileId);
 
     setLoggingStreak(nextStreak);
 

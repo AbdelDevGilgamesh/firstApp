@@ -1,152 +1,33 @@
-import { Database, supabase } from '@/src/lib/supabase';
+import { supabase } from '@/src/lib/supabase';
+import { loadProfileId } from './sessionProfile';
 
-type ProfileInsert = Database['public']['Tables']['profiles']['Insert'];
-type TokenWalletInsert = Database['public']['Tables']['token_wallets']['Insert'];
-type TokenWalletUpdate = Database['public']['Tables']['token_wallets']['Update'];
-type TokenTransactionInsert = Database['public']['Tables']['token_transactions']['Insert'];
-
-function warnNotConfigured() {
-  console.warn('Supabase is not configured. Token database service skipped.');
+export async function readWallet() {
+  if (!supabase) return null;
+  const profile = await loadProfileId();
+  if (!profile) return null;
+  const [wallet, history, session] = await Promise.all([
+    supabase.from('token_wallets').select('balance').eq('user_id', profile).single(),
+    supabase.from('token_transactions').select('id,type,amount,reason,created_at')
+      .eq('user_id', profile).order('created_at', { ascending: false }),
+    supabase.auth.getSession(),
+  ]);
+  if (wallet.error || history.error || !wallet.data || !history.data) return null;
+  return {
+    balance: wallet.data.balance as number,
+    transactions: history.data,
+    tester: session.data.session?.user.app_metadata?.firstapp_tester === true,
+  };
 }
 
-export async function listByUserId(userId: string) {
-  if (!supabase) {
-    warnNotConfigured();
-    return { wallet: null, transactions: [] };
+export async function changeWallet(action: string, key: string) {
+  if (!supabase || !(await loadProfileId())) return null;
+  // Reuse the key if the server committed but its first response was lost.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data, error, status } = await supabase.rpc('firstapp_token', {
+      p_action: action, p_key: key,
+    });
+    if (!error && Number.isInteger(data?.balance) && data?.transaction?.id) return data;
+    if (status > 0 && status < 500) break;
   }
-
-  const [{ data: wallet, error: walletError }, { data: transactions, error: transactionsError }] =
-    await Promise.all([
-      supabase.from('token_wallets').select('*').eq('user_id', userId).maybeSingle(),
-      supabase
-        .from('token_transactions')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false }),
-    ]);
-
-  if (walletError) {
-    console.warn('Failed to load token wallet from Supabase.', walletError);
-  }
-
-  if (transactionsError) {
-    console.warn('Failed to load token transactions from Supabase.', transactionsError);
-  }
-
-  return { wallet, transactions: transactions ?? [] };
-}
-
-export async function createProfile(profile: ProfileInsert = {}) {
-  if (!supabase) {
-    warnNotConfigured();
-    return null;
-  }
-
-  const { data, error } = await supabase.from('profiles').insert(profile).select('*').single();
-
-  if (error) {
-    console.warn('Failed to create test profile in Supabase.', error);
-    return null;
-  }
-
-  return data;
-}
-
-export async function getProfile(id: string) {
-  if (!supabase) {
-    warnNotConfigured();
-    return null;
-  }
-
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
-
-  if (error) {
-    console.warn('Failed to load test profile from Supabase.', error);
-    return null;
-  }
-
-  return data;
-}
-
-export async function create(wallet: TokenWalletInsert, transaction?: TokenTransactionInsert) {
-  if (!supabase) {
-    warnNotConfigured();
-    return null;
-  }
-
-  const { data, error } = await supabase.from('token_wallets').insert(wallet).select('*').single();
-
-  if (error) {
-    console.warn('Failed to create token wallet in Supabase.', error);
-    return null;
-  }
-
-  if (transaction) {
-    const { error: transactionError } = await supabase
-      .from('token_transactions')
-      .insert({ ...transaction, wallet_id: transaction.wallet_id ?? data.id });
-
-    if (transactionError) {
-      console.warn('Failed to create token transaction in Supabase.', transactionError);
-    }
-  }
-
-  return data;
-}
-
-export async function update(id: string, changes: TokenWalletUpdate) {
-  if (!supabase) {
-    warnNotConfigured();
-    return null;
-  }
-
-  const { data, error } = await supabase
-    .from('token_wallets')
-    .update({ ...changes, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select('*')
-    .single();
-
-  if (error) {
-    console.warn('Failed to update token wallet in Supabase.', error);
-    return null;
-  }
-
-  return data;
-}
-
-export async function createTransaction(transaction: TokenTransactionInsert) {
-  if (!supabase) {
-    warnNotConfigured();
-    return null;
-  }
-
-  const { data, error } = await supabase
-    .from('token_transactions')
-    .insert(transaction)
-    .select('*')
-    .single();
-
-  if (error) {
-    console.warn('Failed to create token transaction in Supabase.', error);
-    return null;
-  }
-
-  return data;
-}
-
-export async function remove(id: string) {
-  if (!supabase) {
-    warnNotConfigured();
-    return false;
-  }
-
-  const { error } = await supabase.from('token_wallets').delete().eq('id', id);
-
-  if (error) {
-    console.warn('Failed to delete token wallet in Supabase.', error);
-    return false;
-  }
-
-  return true;
+  return null;
 }
