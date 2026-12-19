@@ -2,14 +2,18 @@
 
 These migrations target PostgreSQL 15+ with Supabase Auth. Use the CLI or a migration runner that records each SQL file in order in its own transaction. The original schema.sql is a historical test fixture. Never rerun it on a hosted project because it reinstalls permissive test policies.
 
+## Snapshot and rollback scope
+
+The second migration stores a restricted table copy in firstapp_pre_upgrade before changing relationships. Compare the nine source tables to the copy immediately. This snapshot is in the same database, so it cannot replace a separate backup. It omits grants, policies, constraints and later writes. Remove it with a reviewed follow-up migration once retention is no longer needed. The application roles cannot access the copy. TRUNCATE is revoked on app tables.
+
 ## Deployment order
 
 1. Check the linked project and its migration history with supabase migration list. Resolve unknown remote versions first. Take a restorable backup and test in a disposable copy. Never reset a linked project.
 2. Run checks/firstapp-audit.sql and checks/firstapp-owners.sql. Expect nine existing tables and no owner mismatches or a completely empty app schema. Investigate unknown keys, policies, negative calories or partial installs. Do not delete mismatched rows. The first migration skips a complete existing installation.
 3. Enable anonymous sign-ins under Supabase Auth in the test environment. These create an authenticated guest identity. Protect signup with rate limits. Do not ship public guest signup without reviewing abuse controls. Guest sessions are device-bound. Clearing app data loses access unless an account recovery method was linked separately.
-4. Prepare the matching app build and stop older clients writing during rollout. Run supabase db push --dry-run and inspect the target and five versions. Apply with supabase db push to the verified test target. The first four changes are compatible with the previous client. The last migration revokes direct anonymous access and requires the matching client. Do not deploy that migration on its own to old clients.
+4. Prepare the matching app build and stop older clients writing during rollout. Run supabase db push --dry-run and inspect the target and six versions. Apply with supabase db push to the verified test target. The first five changes are compatible with the previous client. The last migration revokes direct anonymous access and requires the matching client. Do not deploy that migration on its own to old clients.
 5. Run checks/firstapp-cutover.sql. Confirm nine protected tables, empty anon grants and read-only token access. Check counts against the backup. Verify PostgREST meal embedding, editing and deleting food, offline restart, profile updates, barcode and streak upserts, wallet history and two separate guest sessions. Never put a service-role key in Expo.
-6. For recovery, pause writes. Rehearse restore in an isolated project. Keep the restrictive access boundary. Prefer a forward fix over enabling anonymous access. The rollback files only reverse indexes and composite keys from versions 120000 and 130000 on the matching legacy schema. Do not drop the baseline or auth ownership columns.
+6. For recovery, pause writes. Rehearse restore in an isolated project. Keep the restrictive access boundary. Prefer a forward fix over enabling anonymous access. The rollback files only reverse indexes and composite keys from the recent_lists and ownership migrations on the matching legacy schema. Do not drop the baseline or auth ownership columns.
 
 ## Test profiles and access
 
