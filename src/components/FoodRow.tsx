@@ -1,3 +1,5 @@
+import { useReducedMotion } from 'react-native-reanimated';
+import { useLanguage } from '@/src/context/LanguageContext';
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useRef } from "react";
 import {
@@ -23,55 +25,6 @@ type FoodRowProps = {
   onSwipeStart?: () => void;
   variant?: "light" | "dark";
 };
-
-function getFoodAvatar(name: string) {
-  const normalizedName = name.toLowerCase();
-
-  if (
-    normalizedName.includes("water") ||
-    normalizedName.includes("milk") ||
-    normalizedName.includes("juice")
-  ) {
-    return "🥛";
-  }
-
-  if (
-    normalizedName.includes("rice") ||
-    normalizedName.includes("pasta") ||
-    normalizedName.includes("oat")
-  ) {
-    return "🍚";
-  }
-
-  if (
-    normalizedName.includes("chicken") ||
-    normalizedName.includes("beef") ||
-    normalizedName.includes("tuna")
-  ) {
-    return "🍗";
-  }
-
-  if (
-    normalizedName.includes("apple") ||
-    normalizedName.includes("banana") ||
-    normalizedName.includes("fruit")
-  ) {
-    return "🍎";
-  }
-
-  if (normalizedName.includes("egg")) {
-    return "🥚";
-  }
-
-  if (
-    normalizedName.includes("salad") ||
-    normalizedName.includes("vegetable")
-  ) {
-    return "🥗";
-  }
-
-  return "🍽️";
-}
 
 function formatMacro(value?: number) {
   return Math.round(Number(value ?? 0) * 10) / 10;
@@ -140,13 +93,14 @@ export function FoodRow({
 }: FoodRowProps) {
   const theme = useAppTheme();
   const isDark = variant === "dark";
-  const rowTheme = isDark
-    ? {
+  const { t } = useLanguage();
+  const reducedMotion = useReducedMotion();
+  const rowTheme = {
         avatar: theme.today.cardGreenIconBg,
         avatarIcon: theme.today.foodIconGreen,
         border: theme.today.foodCardBorder,
-        carbs: theme.today.accentBlue,
-        carbsChip: theme.today.macroCarbsBg,
+        carbs: theme.primary,
+        carbsChip: theme.primarySoft,
         calories: theme.today.caloriesGreen,
         card: theme.today.foodCardBg,
         fat: theme.today.accentOrange,
@@ -156,30 +110,9 @@ export function FoodRow({
         menu: theme.today.menuDots,
         menuBackground: theme.today.menuBg,
         muted: theme.today.textSecondary,
-        protein: theme.today.caloriesGreen,
-        proteinChip: theme.today.macroProteinBg,
-        shadowOpacity: 0.02,
-        text: theme.today.textPrimary,
-        valueText: theme.today.textPrimary,
-      }
-    : {
-        avatar: theme.today.cardGreenIconBg,
-        avatarIcon: theme.today.foodIconGreen,
-        border: theme.today.foodCardBorder,
-        carbs: theme.today.accentBlue,
-        carbsChip: theme.today.macroCarbsBg,
-        calories: theme.today.caloriesGreen,
-        card: theme.today.foodCardBg,
-        fat: theme.today.accentOrange,
-        fatChip: theme.today.macroFatBg,
-        macro: theme.today.textSecondary,
-        macroDivider: theme.textTertiary,
-        menu: theme.today.menuDots,
-        menuBackground: theme.today.menuBg,
-        muted: theme.today.textSecondary,
-        protein: theme.today.caloriesGreen,
-        proteinChip: theme.today.macroProteinBg,
-        shadowOpacity: 0.055,
+        protein: theme.today.accentBlue,
+        proteinChip: theme.today.cardBlueIconBg,
+        shadowOpacity: isDark ? 0.02 : 0.04,
         text: theme.today.textPrimary,
         valueText: theme.today.textPrimary,
       };
@@ -231,11 +164,11 @@ export function FoodRow({
 
   useEffect(() => {
     Animated.timing(entrance, {
-      duration: 220,
+      duration: reducedMotion ? 0 : 200,
       toValue: 1,
       useNativeDriver: true,
     }).start();
-  }, [entrance]);
+  }, [entrance, reducedMotion]);
 
   const entranceTranslateY = entrance.interpolate({
     inputRange: [0, 1],
@@ -309,7 +242,7 @@ export function FoodRow({
             <MaterialCommunityIcons
               color={rowTheme.avatarIcon}
               name={getFoodIcon(entry.name)}
-              size={32}
+              size={26}
             />
           </View>
           <View style={styles.nameGroup}>
@@ -329,7 +262,7 @@ export function FoodRow({
               </Text>
             ) : (
               <Text style={[styles.quantity, { color: rowTheme.muted }]}>
-                Logged serving
+                {t('food.serving')}
               </Text>
             )}
             <View style={styles.macroChips}>
@@ -369,7 +302,7 @@ export function FoodRow({
             </View>
             {canShowActions ? (
               <Pressable
-                accessibilityLabel="Food actions"
+                accessibilityLabel={t('food.options')}
                 accessibilityRole="button"
                 hitSlop={10}
                 onPress={(event) => {
@@ -444,7 +377,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   row: {
-    minHeight: 92,
+    minHeight: 84,
     borderWidth: 1,
     borderRadius: 0,
     shadowOffset: { width: 0, height: 8 },
@@ -465,8 +398,8 @@ const styles = StyleSheet.create({
     minHeight: 92,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingLeft: 14,
+    gap: 8,
+    paddingLeft: 12,
     paddingRight: 12,
     paddingVertical: 12,
   },
@@ -474,8 +407,8 @@ const styles = StyleSheet.create({
     opacity: 0.82,
   },
   avatar: {
-    width: 58,
-    height: 58,
+    width: 48,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 22,
@@ -512,15 +445,16 @@ const styles = StyleSheet.create({
   macroChips: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 4,
+    flexWrap: "wrap",
     minWidth: 0,
   },
   macroChip: {
     minHeight: 22,
-    maxWidth: 58,
+
     justifyContent: "center",
     borderRadius: 999,
-    paddingHorizontal: 7,
+    paddingHorizontal: 4,
   },
   macroChipText: {
     color: "#374151",
@@ -531,7 +465,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   trailing: {
-    minWidth: 96,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",

@@ -1,3 +1,6 @@
+import { useReducedMotion } from 'react-native-reanimated';
+import { useLanguage } from '@/src/context/LanguageContext';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,39 +19,9 @@ type AppToastProps = {
   duration?: number;
 };
 
-const TOAST_META: Record<
-  AppToastType,
-  { icon: string; accent: string; darkAccent: string; background: string; darkBackground: string }
-> = {
-  success: {
-    icon: '✓',
-    accent: '#2E7D57',
-    darkAccent: '#86EFAC',
-    background: '#EAF7EF',
-    darkBackground: '#123123',
-  },
-  info: {
-    icon: 'i',
-    accent: '#2563EB',
-    darkAccent: '#7DD3FC',
-    background: '#EAF2FF',
-    darkBackground: '#102642',
-  },
-  warning: {
-    icon: '!',
-    accent: '#C76B2A',
-    darkAccent: '#FDBA74',
-    background: '#FFF3E5',
-    darkBackground: '#382515',
-  },
-  error: {
-    icon: '!',
-    accent: '#BE123C',
-    darkAccent: '#FDA4AF',
-    background: '#FFF1F2',
-    darkBackground: '#3B1720',
-  },
-};
+const toastIcons = {
+  success: 'checkmark', info: 'information', warning: 'alert', error: 'alert-circle-outline',
+} as const;
 
 const SWIPE_DISMISS_DISTANCE = 88;
 const SWIPE_DISMISS_VELOCITY = 0.85;
@@ -84,8 +57,8 @@ export function AppToast({
   const isVisible = (visible ?? hasContent) && hasContent && !isDismissed;
   const displayTitle = title ?? message;
   const displayMessage = title ? message : null;
-  const meta = TOAST_META[type];
-  const iconText = type === 'success' ? String.fromCharCode(10003) : meta.icon;
+  const { t } = useLanguage();
+  const reducedMotion = useReducedMotion();
   const accentColor =
     type === 'success'
       ? theme.success
@@ -124,13 +97,13 @@ export function AppToast({
 
     Animated.parallel([
       Animated.timing(opacity, {
-        duration: isVisible ? 300 : 220,
+        duration: reducedMotion ? 0 : isVisible ? 200 : 150,
         easing: isVisible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
         toValue: isVisible ? 1 : 0,
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
-        duration: isVisible ? 300 : 220,
+        duration: reducedMotion ? 0 : isVisible ? 200 : 150,
         easing: isVisible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
         toValue: isVisible ? 0 : -24,
         useNativeDriver: true,
@@ -294,7 +267,7 @@ export function AppToast({
             nativeShadowColor(theme.shadow),
           ]}>
           <View style={[styles.iconBubble, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.72)' }]}>
-            <Text style={[styles.iconText, { color: accentColor }]}>{iconText}</Text>
+            <Ionicons name={toastIcons[type]} color={accentColor} size={20} />
           </View>
           <View style={styles.textBlock}>
             <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>
@@ -307,11 +280,11 @@ export function AppToast({
             ) : null}
           </View>
           <Pressable
-            accessibilityLabel="Dismiss notification"
+            accessibilityLabel={t('common.close')}
             accessibilityRole="button"
             onPress={dismissToast}
             style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}>
-            <Text style={[styles.closeText, { color: theme.mutedText }]}>x</Text>
+            <Ionicons name="close" size={20} color={theme.mutedText} />
           </Pressable>
           {duration > 0 ? (
             <View style={styles.progressTrack}>
@@ -352,11 +325,11 @@ const styles = StyleSheet.create({
     minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     overflow: 'hidden',
     borderRadius: 20,
     paddingHorizontal: 16,
-    paddingBottom: 10,
+    paddingVertical: 8,
     ...platformShadow('0px 8px 16px rgba(15, 23, 42, 0.14)', {
       shadowOffset: { width: 0, height: 8 },
       shadowOpacity: 0.14,
@@ -402,13 +375,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '700',
   },
-  closeButton: {
-    width: 30,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
-  },
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   closeText: {
     fontSize: 20,
     fontWeight: '900',

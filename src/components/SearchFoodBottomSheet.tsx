@@ -1,3 +1,5 @@
+import { useReducedMotion } from 'react-native-reanimated';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -57,6 +59,7 @@ export function SearchFoodBottomSheet({
   visible,
 }: SearchFoodBottomSheetProps) {
   const theme = useAppTheme();
+  const reducedMotion = useReducedMotion();
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const displayTitle = title ?? t('add.searchFood');
@@ -125,6 +128,17 @@ export function SearchFoodBottomSheet({
   ).current;
 
   useEffect(() => {
+    if (reducedMotion) {
+      setIsRendered(visible);
+      backdropOpacity.setValue(visible ? 1 : 0);
+      translateY.setValue(visible ? 0 : SCREEN_HEIGHT);
+      if (!visible) {
+        Keyboard.dismiss();
+        return;
+      }
+      const timer = setTimeout(() => inputRef.current?.focus(), 80);
+      return () => clearTimeout(timer);
+    }
     if (visible) {
       setIsRendered(true);
       translateY.setValue(SCREEN_HEIGHT);
@@ -161,7 +175,7 @@ export function SearchFoodBottomSheet({
     ]).start(() => {
       setIsRendered(false);
     });
-  }, [backdropOpacity, translateY, visible]);
+  }, [backdropOpacity, translateY, visible, reducedMotion]);
 
   return (
     <Modal animationType="none" onRequestClose={onClose} transparent visible={isRendered}>
@@ -199,7 +213,7 @@ export function SearchFoodBottomSheet({
               <View style={styles.header}>
                 <Text style={[styles.title, { color: theme.text }]}>{displayTitle}</Text>
                 <Pressable
-                  accessibilityLabel="Close search"
+                  accessibilityLabel={t('common.close')}
                   accessibilityRole="button"
                   onPress={onClose}
                   style={({ pressed }) => [
@@ -232,7 +246,7 @@ export function SearchFoodBottomSheet({
               />
               {searchQuery.trim() ? (
                 <Pressable
-                  accessibilityLabel="Clear search"
+                  accessibilityLabel={t('food.clearSearch')}
                   accessibilityRole="button"
                   hitSlop={8}
                   onPress={() => setSearchQuery('')}>
@@ -264,7 +278,7 @@ export function SearchFoodBottomSheet({
                         numberOfLines={1}
                         style={[
                           styles.categoryText,
-                          { color: isSelected ? '#FFFFFF' : theme.mutedText },
+                          { color: isSelected ? theme.onPrimary : theme.mutedText },
                         ]}>
                         {category}
                       </Text>
@@ -331,11 +345,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 16,
     paddingTop: 14,
-    shadowColor: '#020617',
-    shadowOffset: { width: 0, height: -10 },
-    shadowOpacity: 0.16,
-    shadowRadius: 30,
-    elevation: 12,
+    ...softShadow,
   },
   sheetHeaderArea: {
     paddingTop: 4,
@@ -351,26 +361,9 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 999,
   },
-  header: {
-    minHeight: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  closeButton: {
-    position: 'absolute',
-    right: 0,
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 17,
-  },
+  header: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { ...designTypography.sectionTitle, flex: 1 },
+  closeButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   searchBox: {
     minHeight: 50,
     flexDirection: 'row',
@@ -381,11 +374,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     marginBottom: 4,
   },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '800',
-  },
+  searchInput: { ...designTypography.body, flex: 1, minHeight: 52 },
   categoryRow: {
     gap: 8,
     paddingVertical: 10,
@@ -395,16 +384,8 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     marginBottom: 14,
   },
-  categoryChip: {
-    minHeight: 34,
-    justifyContent: 'center',
-    borderRadius: 999,
-    paddingHorizontal: 14,
-  },
-  categoryText: {
-    fontSize: 13,
-    fontWeight: '900',
-  },
+  categoryChip: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 24 },
+  categoryText: designTypography.label,
   resultsList: {
     flex: 1,
   },

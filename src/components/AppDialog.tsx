@@ -1,3 +1,5 @@
+import { useLanguage } from '@/src/context/LanguageContext';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -37,6 +39,7 @@ const ICON_BY_VARIANT: Record<AppDialogVariant, keyof typeof Ionicons.glyphMap> 
 
 export function AppDialog({ dialog, isActionPending = false, onActionPress, onDismiss }: AppDialogProps) {
   const theme = useAppTheme();
+  const { t } = useLanguage();
   const variant = dialog?.variant ?? 'info';
   const tone = getVariantTone(variant, theme);
 
@@ -54,7 +57,7 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
           style={styles.backdrop}
         />
         {dialog ? (
-          <View style={[styles.card, { backgroundColor: theme.card, shadowColor: theme.shadow }]}>
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBadge, { backgroundColor: tone.soft }]}>
               <Ionicons name={ICON_BY_VARIANT[variant]} size={26} color={tone.strong} />
             </View>
@@ -70,7 +73,7 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
             <View style={styles.actions}>
               {(dialog.actions?.length
                 ? dialog.actions
-                : ([{ label: 'Done', variant: 'primary' }] satisfies AppDialogAction[])).map((action) => {
+                : ([{ label: t('common.done'), variant: 'primary' }] satisfies AppDialogAction[])).map((action) => {
                 const actionVariant = action.variant ?? 'primary';
                 const actionColors = getActionColors(actionVariant, theme);
 
@@ -133,7 +136,7 @@ function getActionColors(variant: AppDialogActionVariant, theme: ReturnType<type
     return {
       background: theme.danger,
       border: theme.danger,
-      text: '#FFFFFF',
+      text: theme.onPrimary,
     };
   }
 
@@ -146,9 +149,9 @@ function getActionColors(variant: AppDialogActionVariant, theme: ReturnType<type
   }
 
   return {
-    background: theme.success,
-    border: theme.success,
-    text: '#FFFFFF',
+    background: theme.primary,
+    border: theme.primary,
+    text: theme.onPrimary,
   };
 }
 
@@ -163,37 +166,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(20, 23, 20, 0.42)',
   },
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    alignItems: 'center',
-    borderRadius: 24,
-    padding: 22,
-    shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.14,
-    shadowRadius: 30,
-    elevation: 12,
-  },
-  iconBadge: {
-    width: 58,
-    height: 58,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
-    marginBottom: 14,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  message: {
-    marginTop: 8,
-    fontSize: 15,
-    fontWeight: '700',
-    lineHeight: 21,
-    textAlign: 'center',
-  },
+  card: { ...softShadow, width: '100%', maxWidth: 420, alignItems: 'center', borderWidth: 1, borderRadius: 24, padding: 20 },
+  iconBadge: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, marginBottom: 12 },
+  title: { ...designTypography.sectionTitle, textAlign: 'center' },
+  message: { ...designTypography.body, marginTop: 8, textAlign: 'center' },
   helperBox: {
     width: '100%',
     borderRadius: 18,

@@ -1,11 +1,14 @@
+import { AppIllustration } from '@/src/components/AppIllustration';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
+import { useLanguage } from '@/src/context/LanguageContext';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState } from '@/src/components/EmptyState';
 import { FoodRow } from '@/src/components/FoodRow';
 import { Screen } from '@/src/components/Screen';
-import { formatDateLabel, getDateKey } from '@/src/date';
+import { getDateKey } from '@/src/date';
 import { useCalories } from '@/src/context/CalorieContext';
 import { FoodEntry } from '@/src/types';
 import { useAppTheme } from '@/src/theme/appTheme';
@@ -52,6 +55,10 @@ function getGoalStatus(totalCalories: number, dailyGoal: number): GoalStatus {
 
 export default function HistoryScreen() {
   const theme = useAppTheme();
+  const { t, language } = useLanguage();
+  const dateLabel = useMemo(() => new Intl.DateTimeFormat(language, {
+    weekday: 'short', month: 'short', day: 'numeric',
+  }), [language]);
   const { dailyGoal, daySummaries, deleteFood, entries, isLoading } = useCalories();
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const activeDate = selectedDate ?? daySummaries[0]?.date ?? null;
@@ -76,7 +83,7 @@ export default function HistoryScreen() {
 
       return {
         date: dateKey,
-        label: new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(date),
+        label: new Intl.DateTimeFormat(language, { weekday: 'short' }).format(date),
         totalCalories,
         status: getGoalStatus(totalCalories, dailyGoal),
       };
@@ -95,7 +102,7 @@ export default function HistoryScreen() {
       trackedDaysCount: trackedDays.length,
       totalCalories,
     };
-  }, [dailyGoal, entries]);
+  }, [dailyGoal, entries, language]);
 
   function handleEdit(entry: FoodEntry) {
     router.push({ pathname: '/add', params: { entryId: entry.id } });
@@ -105,137 +112,124 @@ export default function HistoryScreen() {
     deleteFood(entry.id);
   }
 
-  if (isLoading) {
-    return (
-      <Screen>
-        <EmptyState title="Loading history" message="Your previous days will appear here." />
-      </Screen>
-    );
-  }
-
-  if (daySummaries.length === 0) {
-    return (
-      <Screen>
-        <WeeklyStatsSection stats={weeklyStats} />
-        <EmptyState title="No history yet" message="Saved foods are grouped by day automatically." />
-      </Screen>
-    );
-  }
-
   return (
     <Screen>
-      <WeeklyStatsSection stats={weeklyStats} />
-
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Previous days</Text>
-        {daySummaries.map((summary) => {
-          const isSelected = summary.date === activeDate;
-
-          return (
-            <Pressable
-              accessibilityRole="button"
-              key={summary.date}
-              onPress={() => setSelectedDate(summary.date)}
-              style={({ pressed }) => [
-                styles.dayRow,
-                {
-                  backgroundColor: isSelected ? theme.text : theme.card,
-                  borderColor: isSelected ? theme.text : theme.cardBorder,
-                  shadowColor: theme.shadow,
-                },
-                isSelected && styles.dayRowSelected,
-                pressed && styles.dayRowPressed,
-              ]}>
-              <View>
-                <Text style={[styles.dayLabel, { color: theme.text }, isSelected && styles.dayLabelSelected]}>
-                  {formatDateLabel(summary.date)}
-                </Text>
-                <Text style={[styles.dayMeta, { color: theme.mutedText }]}>{summary.entries.length} foods</Text>
-              </View>
-              <Text style={[styles.dayCalories, { color: theme.success }, isSelected && styles.dayCaloriesSelected]}>
-                {summary.totalCalories} cal
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {selectedDay ? (
-        <View style={styles.section}>
-          <View style={styles.detailHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>{formatDateLabel(selectedDay.date)}</Text>
-            <Text style={[styles.total, { color: theme.success }]}>{selectedDay.totalCalories} cal</Text>
-          </View>
-          {selectedDay.entries.map((entry) => (
-            <FoodRow
-              key={entry.id}
-              entry={entry}
-              onDelete={handleDelete}
-              onEdit={handleEdit}
-              variant={theme.isDark ? 'dark' : 'light'}
-            />
+      <Text accessibilityRole="header" style={[designTypography.screenTitle, { color: theme.text }]}>
+        {t('tabs.history')}
+      </Text>
+      {isLoading ? (
+        <View accessibilityLabel={t('common.loading')} accessible style={[styles.week, { backgroundColor: theme.card }]}>
+          {[80, 160, 100].map(width => (
+            <View key={width} style={{ width, height: 16, backgroundColor: theme.surfaceMuted, borderRadius: 8 }} />
           ))}
         </View>
-      ) : null}
+      ) : (
+        <>
+          <WeeklyStatsSection stats={weeklyStats} />
+          {!daySummaries.length ? (
+            <EmptyState title={t('history.empty')} message={t('history.hint')}
+              actionLabel={t('add.title')} onAction={() => router.push('/add')} />
+          ) : (
+            <>
+              <Text style={[designTypography.sectionTitle, { color: theme.text }]}>{t('history.logged')}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dates}>
+                {daySummaries.map(summary => {
+                  const selected = summary.date === activeDate;
+                  const color = selected ? theme.onPrimary : theme.text;
+                  return (
+                    <Pressable key={summary.date} accessibilityRole="button" accessibilityState={{ selected }}
+                      onPress={() => setSelectedDate(summary.date)}
+                      style={({ pressed }) => [styles.day, {
+                        backgroundColor: selected ? theme.primary : theme.card,
+                        borderColor: selected ? theme.primary : theme.cardBorder,
+                        opacity: pressed ? 0.8 : 1,
+                      }]}>
+                      <Text style={[designTypography.label, { color }]}>{dateLabel.format(new Date(summary.date + 'T12:00:00'))}</Text>
+                      <Text style={[designTypography.caption, { color }]}>
+                        {summary.totalCalories} kcal · {summary.entries.length}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              {selectedDay && (
+                <View style={styles.entries}>
+                  <View style={styles.split}>
+                    <Text style={[designTypography.cardTitle, { color: theme.text }]}>
+                      {dateLabel.format(new Date(selectedDay.date + 'T12:00:00'))}
+                    </Text>
+                    <Text style={[designTypography.cardTitle, { color: theme.primary }]}>{selectedDay.totalCalories} kcal</Text>
+                  </View>
+                  {selectedDay.entries.map(entry => (
+                    <FoodRow key={entry.id} entry={entry} onDelete={handleDelete}
+                      onEdit={handleEdit} variant={theme.isDark ? 'dark' : 'light'} />
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+        </>
+      )}
     </Screen>
   );
 }
 
+const statusLabels = {
+  'Goal reached': 'history.met',
+  'Over goal': 'history.over',
+  'Under goal': 'history.under',
+} as const;
+
 function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
   const theme = useAppTheme();
+  const { t } = useLanguage();
+  const peak = Math.max(1, ...stats.days.map(day => day.totalCalories));
+  const [selected, setSelected] = useState<string>();
+  const active = stats.days.find(day => day.date === selected);
+  const caption = [designTypography.caption, { color: theme.mutedText }];
 
   return (
-    <View
-      style={[
-        styles.weeklyCard,
-        {
-          backgroundColor: theme.card,
-          borderColor: theme.cardBorder,
-          shadowColor: theme.shadow,
-        },
-      ]}>
-      <View style={styles.weeklyHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>This week</Text>
-        <Text style={[styles.weeklySubtle, { color: theme.mutedText }]}>{stats.trackedDaysCount} days tracked</Text>
+    <View style={[styles.week, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+      <AppIllustration name="leaves" size={100} style={styles.leaves} />
+      <View>
+        <Text style={[designTypography.label, { color: theme.primary }]}>{t('history.week')}</Text>
+        <Text style={[designTypography.screenTitle, { color: theme.text }]}>{stats.averageCalories} kcal</Text>
+        <Text style={caption}>{t('history.average')}</Text>
       </View>
-
-      <View style={styles.statGrid}>
-        <View style={[styles.statTile, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.statLabel, { color: theme.mutedText }]}>Total</Text>
-          <Text style={[styles.statValue, { color: theme.text }]}>{stats.totalCalories} cal</Text>
-        </View>
-        <View style={[styles.statTile, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.statLabel, { color: theme.mutedText }]}>Average/day</Text>
-          <Text style={[styles.statValue, { color: theme.text }]}>{stats.averageCalories} cal</Text>
-        </View>
-        <View style={[styles.statTile, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.statLabel, { color: theme.mutedText }]}>Highest day</Text>
-          <Text style={[styles.statValue, { color: theme.text }]}>
-            {stats.highestDay ? `${stats.highestDay.label}: ${stats.highestDay.totalCalories}` : 'None yet'}
-          </Text>
-        </View>
-        <View style={[styles.statTile, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.statLabel, { color: theme.mutedText }]}>Tracked</Text>
-          <Text style={[styles.statValue, { color: theme.text }]}>{stats.trackedDaysCount} / 7 days</Text>
-        </View>
-      </View>
-
-      <View style={styles.weekList}>
-        {stats.days.map((day) => (
-          <View key={day.date} style={[styles.weekDayRow, { backgroundColor: theme.cardAlt }]}>
-            <Text style={[styles.weekDayLabel, { color: theme.text }]}>{day.label}</Text>
-            <View style={styles.weekDayMeta}>
-              <Text style={[styles.weekDayCalories, { color: theme.text }]}>{day.totalCalories} cal</Text>
-              <Text
-                style={[
-                  styles.goalStatus,
-                  { color: theme.success },
-                  day.status === 'Goal reached' && { color: theme.primary },
-                  day.status === 'Over goal' && { color: theme.warning },
-                ]}>
-                {day.status}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.plot}>
+        {stats.days.map(day => {
+          const focused = day.date === (selected ?? getDateKey());
+          return (
+            <Pressable key={day.date} accessibilityRole="button" accessibilityState={{ selected: focused }}
+              accessibilityLabel={day.label + ', ' + day.totalCalories + ' kcal'}
+              onPress={() => setSelected(day.date)}
+              style={({ pressed }) => [styles.column, { opacity: pressed ? 0.7 : 1 }]}>
+              <View style={[styles.track, { backgroundColor: theme.surfaceMuted }]}>
+                <View style={{ backgroundColor: focused ? theme.primary : theme.success, borderRadius: 8,
+                  opacity: focused ? 1 : 0.55, height: `${(day.totalCalories / peak) * 100}%` }} />
+              </View>
+              <Text style={[designTypography.caption, { color: focused ? theme.primary : theme.mutedText }]}>
+                {day.label}
               </Text>
-            </View>
+              <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.amount, { color: theme.text }]}>{day.totalCalories}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {active && (
+        <Text accessibilityLiveRegion="polite" style={[designTypography.label, { color: theme.primary }]}>
+          {active.label} · {active.totalCalories} kcal{active.totalCalories > 0 ? ' · ' + t(statusLabels[active.status]) : ''}
+        </Text>
+      )}
+      <View style={[styles.split, styles.summary, { borderColor: theme.cardBorder }]}>
+        {[
+          [t('history.total'), stats.totalCalories + ' kcal'],
+          [t('history.logged'), stats.trackedDaysCount + ' / 7'],
+          [t('history.highest'), stats.highestDay ? stats.highestDay.label + ' · ' + stats.highestDay.totalCalories : '—'],
+        ].map(([label, value]) => (
+          <View key={label}>
+            <Text style={caption}>{label}</Text>
+            <Text style={[designTypography.label, { color: theme.text }]}>{value}</Text>
           </View>
         ))}
       </View>
@@ -244,155 +238,15 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
 }
 
 const styles = StyleSheet.create({
-  section: {
-    gap: 14,
-  },
-  sectionTitle: {
-    color: '#1E1F24',
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  dayRow: {
-    minHeight: 74,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.035,
-    shadowRadius: 14,
-    elevation: 1,
-  },
-  dayRowSelected: {
-    backgroundColor: '#1E1F24',
-  },
-  dayRowPressed: {
-    opacity: 0.86,
-  },
-  dayLabel: {
-    color: '#1E1F24',
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  dayLabelSelected: {
-    color: '#FFFFFF',
-  },
-  dayMeta: {
-    marginTop: 4,
-    color: '#8B9098',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  dayCalories: {
-    color: '#2E7D57',
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  dayCaloriesSelected: {
-    color: '#A8E1BE',
-  },
-  detailHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  total: {
-    color: '#2E7D57',
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  weeklyCard: {
-    gap: 18,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
-    padding: 18,
-    shadowColor: '#1E1F24',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 20,
-    elevation: 2,
-  },
-  weeklyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  weeklySubtle: {
-    color: '#6B6F76',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  statGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  statTile: {
-    minWidth: '47%',
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 16,
-    backgroundColor: '#F7F7F2',
-    padding: 13,
-  },
-  statLabel: {
-    color: '#6B6F76',
-    fontSize: 12,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-  },
-  statValue: {
-    marginTop: 6,
-    color: '#1E1F24',
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  weekList: {
-    gap: 8,
-  },
-  weekDayRow: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    borderRadius: 15,
-    backgroundColor: '#FAFAF7',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  weekDayLabel: {
-    color: '#1E1F24',
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  weekDayMeta: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  weekDayCalories: {
-    color: '#1E1F24',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  goalStatus: {
-    color: '#2E7D57',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  goalStatusReached: {
-    color: '#2563eb',
-  },
-  goalStatusOver: {
-    color: '#B95C3A',
-  },
+  week: { ...softShadow, borderRadius: 24, borderWidth: 1, gap: 16, padding: 16 },
+  leaves: { position: 'absolute', top: 0, right: 0, opacity: 0.24 },
+  plot: { flexDirection: 'row', flexGrow: 1 },
+  column: { minWidth: 44, flexGrow: 1, alignItems: 'center', gap: 4 },
+  track: { height: 76, width: 16, justifyContent: 'flex-end', borderRadius: 8 },
+  amount: { fontWeight: '600', fontSize: 12, maxWidth: '100%', fontVariant: ['tabular-nums'] },
+  summary: { borderTopWidth: 1, paddingTop: 12 },
+  dates: { gap: 8 },
+  day: { gap: 4, padding: 12, borderRadius: 16, borderWidth: 1 },
+  entries: { gap: 12 },
+  split: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
 });

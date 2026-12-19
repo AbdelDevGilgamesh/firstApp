@@ -1,3 +1,6 @@
+import { AppIllustration } from '@/src/components/AppIllustration';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +16,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 
 import { useCalories } from '@/src/context/CalorieContext';
 import { useLanguage } from '@/src/context/LanguageContext';
@@ -63,15 +66,15 @@ function addDays(dateKey: string, days: number) {
   return getDateKey(date);
 }
 
-function formatDetailDate(dateKey: string) {
+function formatDetailDate(dateKey: string, language: string, todayLabel: string) {
   const today = getDateKey();
   const date = dateFromKey(dateKey);
-  const formatted = new Intl.DateTimeFormat(undefined, {
+  const formatted = new Intl.DateTimeFormat(language, {
     day: 'numeric',
     month: 'short',
   }).format(date);
 
-  return dateKey === today ? `Today, ${formatted}` : formatted;
+  return dateKey === today ? `${todayLabel}, ${formatted}` : formatted;
 }
 
 function sumMacros(entries: FoodEntry[]): MacroTotals {
@@ -176,7 +179,7 @@ function round(value: number) {
 
 export default function DailyNutritionDetailScreen() {
   const theme = useAppTheme();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const params = useLocalSearchParams<{ date?: string }>();
   const { dailyGoal, getEntriesForDate, macroGoals, waterGoalGlasses } = useCalories();
   const [selectedDate, setSelectedDate] = useState(() => parseDateKey(params.date));
@@ -208,6 +211,7 @@ export default function DailyNutritionDetailScreen() {
       <View style={styles.topBar}>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
           onPress={() => router.back()}
           style={({ pressed }) => [
             styles.iconButton,
@@ -219,13 +223,15 @@ export default function DailyNutritionDetailScreen() {
         <View style={styles.dateSwitcher}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t('dailyDetail.previous')}
             onPress={() => setSelectedDate((date) => addDays(date, -1))}
             style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}>
             <Ionicons color={theme.mutedText} name="chevron-back" size={18} />
           </Pressable>
-          <Text style={[styles.dateTitle, { color: theme.text }]}>{formatDetailDate(selectedDate)}</Text>
+          <Text style={[styles.dateTitle, { color: theme.text }]}>{formatDetailDate(selectedDate, language, t('today.title'))}</Text>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t('dailyDetail.next')}
             onPress={() => setSelectedDate((date) => addDays(date, 1))}
             style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}>
             <Ionicons color={theme.mutedText} name="chevron-forward" size={18} />
@@ -240,22 +246,22 @@ export default function DailyNutritionDetailScreen() {
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('dailyDetail.macroBreakdown')}</Text>
           <MacroProgressCard
-            color="#3B82F6"
-            helper="Helps recovery and muscle maintenance."
+            color={theme.today.accentBlue}
+            helper={t('dailyDetail.proteinHelp')}
             label={t('dailyDetail.protein')}
             value={macros.protein}
             goal={macroGoals.protein}
           />
           <MacroProgressCard
-            color="#C77C2B"
-            helper="Main energy source for daily activity."
+            color={theme.today.accentGreen}
+            helper={t('dailyDetail.carbsHelp')}
             label={t('dailyDetail.carbs')}
             value={macros.carbs}
             goal={macroGoals.carbs}
           />
           <MacroProgressCard
-            color="#B08921"
-            helper="Supports hormones and nutrient absorption."
+            color={theme.today.accentOrange}
+            helper={t('dailyDetail.fatHelp')}
             label={t('dailyDetail.fat')}
             value={macros.fat}
             goal={macroGoals.fat}
@@ -304,7 +310,8 @@ function DailyNutritionHero({
   const theme = useAppTheme();
   const { t } = useLanguage();
   const progress = dailyGoal > 0 ? Math.min(calories / dailyGoal, 1) : 0;
-  const size = 216;
+  const reducedMotion = useReducedMotion();
+  const size = 176;
   const strokeWidth = 16;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -317,33 +324,27 @@ function DailyNutritionHero({
   useEffect(() => {
     animatedProgress.setValue(0);
     Animated.timing(animatedProgress, {
-      duration: 850,
+      duration: reducedMotion ? 0 : 300,
       toValue: progress,
       useNativeDriver: false,
     }).start();
-  }, [animatedProgress, progress]);
+  }, [animatedProgress, progress, reducedMotion]);
 
   return (
     <View
       style={[
         styles.heroCard,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder, shadowColor: theme.shadow },
+        { backgroundColor: theme.card, borderColor: theme.cardBorder },
       ]}>
+      <AppIllustration name="leaves" size={120} style={{ position: 'absolute', bottom: 0, right: -4, opacity: 0.18 }} />
       <View style={styles.heroRingWrap}>
         <Svg height={size} width={size}>
-          <Defs>
-            <LinearGradient id="calorieGradient" x1="0" x2="1" y1="0" y2="1">
-              <Stop offset="0" stopColor="#34D399" />
-              <Stop offset="0.55" stopColor="#2F7D5C" />
-              <Stop offset="1" stopColor="#D6A84F" />
-            </LinearGradient>
-          </Defs>
           <Circle
             cx={size / 2}
             cy={size / 2}
             fill="none"
             r={radius}
-            stroke={theme.isDark ? '#23304A' : '#E7ECE6'}
+            stroke={theme.today.blueTrack}
             strokeWidth={strokeWidth}
           />
           <AnimatedCircle
@@ -351,7 +352,7 @@ function DailyNutritionHero({
             cy={size / 2}
             fill="none"
             r={radius}
-            stroke="url(#calorieGradient)"
+            stroke={theme.today.accentBlue}
             strokeDasharray={`${circumference} ${circumference}`}
             strokeDashoffset={strokeDashoffset}
             strokeLinecap="round"
@@ -388,16 +389,17 @@ function MacroProgressCard({
 }) {
   const theme = useAppTheme();
   const progress = goal > 0 ? Math.min(value / goal, 1) : 0;
+  const reducedMotion = useReducedMotion();
   const animated = useRef(new Animated.Value(0)).current;
   const width = animated.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
   useEffect(() => {
     Animated.timing(animated, {
-      duration: 520,
+      duration: reducedMotion ? 0 : 300,
       toValue: progress,
       useNativeDriver: false,
     }).start();
-  }, [animated, progress]);
+  }, [animated, progress, reducedMotion]);
 
   return (
     <View style={[styles.macroCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
@@ -506,70 +508,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 4,
   },
-  iconButton: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 19,
-  },
-  iconButtonSpacer: {
-    width: 38,
-  },
-  dateSwitcher: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dateButton: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dateTitle: {
-    minWidth: 112,
-    fontSize: 17,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  iconButtonSpacer: { width: 44 },
+  dateSwitcher: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  dateButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  dateTitle: { ...designTypography.bodyStrong, flexShrink: 1, textAlign: 'center' },
   content: {
     gap: 16,
     padding: 16,
-    paddingBottom: 140,
+    paddingBottom: 32,
   },
   section: {
     gap: 10,
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  heroCard: {
-    alignItems: 'center',
-    gap: 14,
-    borderWidth: 1,
-    borderRadius: 26,
-    padding: 20,
-    shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.12,
-    shadowRadius: 30,
-    elevation: 4,
-  },
-  heroRingWrap: {
-    width: 216,
-    height: 216,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  sectionTitle: designTypography.sectionTitle,
+  heroCard: { ...softShadow, alignItems: 'center', overflow: 'hidden', borderRadius: 24, borderWidth: 1, padding: 16, gap: 12 },
+  heroRingWrap: { alignItems: 'center', justifyContent: 'center' },
   heroCenter: {
     position: 'absolute',
     alignItems: 'center',
   },
-  heroCalories: {
-    fontSize: 42,
-    fontWeight: '900',
-  },
+  heroCalories: designTypography.screenTitle,
   heroGoal: {
     fontSize: 15,
     fontWeight: '800',
@@ -584,11 +543,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 14,
   },
-  macroHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  macroHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   macroIcon: {
     width: 36,
     height: 36,
@@ -596,27 +551,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 14,
   },
-  macroTitleGroup: {
-    flex: 1,
-    gap: 2,
-  },
+  macroTitleGroup: { flexGrow: 1, flexBasis: 104, gap: 4 },
   macroTitle: {
     fontSize: 15,
     fontWeight: '900',
   },
-  macroHelper: {
-    fontSize: 11,
-    fontWeight: '700',
-    lineHeight: 15,
-  },
+  macroHelper: designTypography.caption,
   macroNumbers: {
     alignItems: 'flex-end',
     gap: 2,
   },
-  macroValue: {
-    fontSize: 12,
-    fontWeight: '900',
-  },
+  macroValue: designTypography.label,
   macroPercent: {
     fontSize: 12,
     fontWeight: '900',
@@ -669,15 +614,8 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 4,
   },
-  mealTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  mealSubtitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    lineHeight: 16,
-  },
+  mealTitle: designTypography.cardTitle,
+  mealSubtitle: designTypography.caption,
   mealRight: {
     alignItems: 'flex-end',
     gap: 4,
@@ -703,10 +641,7 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 3,
   },
-  foodName: {
-    fontSize: 14,
-    fontWeight: '900',
-  },
+  foodName: designTypography.bodyStrong,
   foodMeta: {
     fontSize: 12,
     fontWeight: '700',

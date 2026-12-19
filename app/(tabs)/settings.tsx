@@ -1,3 +1,5 @@
+import { AppIllustration } from '@/src/components/AppIllustration';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactNode } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -55,16 +57,16 @@ const GOAL_OPTIONS: Array<{ value: NutritionGoal; subtitleKey: string }> = [
   { value: 'custom', subtitleKey: 'nutritionProfile.customSubtitle' },
 ];
 
-const STYLE_OPTIONS: Array<{ value: NutritionStyle; icon: string; descriptionKey: string }> = [
-  { value: 'balanced', icon: '🍽️', descriptionKey: 'nutritionProfile.balancedDescription' },
-  { value: 'high_protein', icon: '🥚', descriptionKey: 'nutritionProfile.highProteinDescription' },
-  { value: 'low_carb', icon: '🥑', descriptionKey: 'nutritionProfile.lowCarbDescription' },
-  { value: 'keto', icon: '🧀', descriptionKey: 'nutritionProfile.ketoDescription' },
-  { value: 'mediterranean', icon: '🫒', descriptionKey: 'nutritionProfile.mediterraneanDescription' },
-  { value: 'vegetarian', icon: '🌿', descriptionKey: 'nutritionProfile.vegetarianDescription' },
-  { value: 'bulking', icon: '🏋️', descriptionKey: 'nutritionProfile.bulkingDescription' },
-  { value: 'cutting', icon: '🎯', descriptionKey: 'nutritionProfile.cuttingDescription' },
-  { value: 'custom', icon: '🎚️', descriptionKey: 'nutritionProfile.customStyleDescription' },
+const STYLE_OPTIONS: Array<{ value: NutritionStyle; icon: React.ComponentProps<typeof Ionicons>['name']; descriptionKey: string }> = [
+  { value: 'balanced', icon: 'restaurant-outline', descriptionKey: 'nutritionProfile.balancedDescription' },
+  { value: 'high_protein', icon: 'egg-outline', descriptionKey: 'nutritionProfile.highProteinDescription' },
+  { value: 'low_carb', icon: 'leaf-outline', descriptionKey: 'nutritionProfile.lowCarbDescription' },
+  { value: 'keto', icon: 'water-outline', descriptionKey: 'nutritionProfile.ketoDescription' },
+  { value: 'mediterranean', icon: 'sunny-outline', descriptionKey: 'nutritionProfile.mediterraneanDescription' },
+  { value: 'vegetarian', icon: 'nutrition-outline', descriptionKey: 'nutritionProfile.vegetarianDescription' },
+  { value: 'bulking', icon: 'barbell-outline', descriptionKey: 'nutritionProfile.bulkingDescription' },
+  { value: 'cutting', icon: 'flag-outline', descriptionKey: 'nutritionProfile.cuttingDescription' },
+  { value: 'custom', icon: 'options-outline', descriptionKey: 'nutritionProfile.customStyleDescription' },
 ];
 
 const SEX_OPTIONS: Array<{ value: NutritionSex; labelKey: string }> = [
@@ -558,7 +560,7 @@ export default function SettingsScreen() {
             </View>
             <View style={styles.tokenBalanceTextGroup}>
               <Text style={[styles.sectionTitle, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
-              <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.testModeNoPayment')}</Text>
+              <Text style={[styles.subtitle, { color: headerPillColors.tokenLabel }]}>{t('settings.testModeNoPayment')}</Text>
             </View>
             <View style={[styles.tokenBalancePlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
               <Ionicons name="add" size={20} color="#FFFFFF" />
@@ -637,7 +639,7 @@ export default function SettingsScreen() {
             onPress={handleSaveGoal}
             style={({ pressed }) => [
               styles.button,
-              { backgroundColor: theme.success },
+              { backgroundColor: theme.actionFill },
               (!isGoalValid || isSaving) && styles.buttonDisabled,
               pressed && isGoalValid ? styles.buttonPressed : null,
             ]}>
@@ -682,7 +684,7 @@ export default function SettingsScreen() {
                 onPress={handleSaveWaterGoal}
                 style={({ pressed }) => [
                   styles.button,
-                  { backgroundColor: theme.success },
+                  { backgroundColor: theme.actionFill },
                   !isWaterGoalValid && styles.buttonDisabled,
                   pressed && isWaterGoalValid ? styles.buttonPressed : null,
                 ]}>
@@ -701,7 +703,7 @@ export default function SettingsScreen() {
                 onPress={handleUnlockWater}
                 style={({ pressed }) => [
                   styles.button,
-                  { backgroundColor: theme.primary },
+                  { backgroundColor: theme.actionFill },
                   isUnlockingWater && styles.buttonDisabled,
                   pressed && !isUnlockingWater ? styles.buttonPressed : null,
                 ]}>
@@ -1045,7 +1047,7 @@ export default function SettingsScreen() {
             onPress={isLastStep ? handleApplyNutritionTargets : goToNextNutritionStep}
             style={({ pressed }) => [
               styles.wizardPrimaryButton,
-              { backgroundColor: isLastStep ? theme.success : theme.primary },
+              { backgroundColor: theme.actionFill },
               (!canGoNext || isSavingNutritionProfile) && styles.buttonDisabled,
               pressed && canGoNext ? styles.buttonPressed : null,
             ]}>
@@ -1133,71 +1135,57 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <View style={styles.mainHeader}>
-        <View style={styles.headerSpacer} />
-        <Text style={[styles.mainHeaderTitle, { color: theme.text }]}>{t('settings.title')}</Text>
-        <Text style={[styles.headerIcon, { color: theme.mutedText }]}>⚙</Text>
-      </View>
-
+      <Text accessibilityRole="header" style={[designTypography.screenTitle, { color: theme.text }]}>
+        {t('settings.title')}
+      </Text>
       <PressableScale
         accessibilityRole="button"
         onPress={handleOpenNutritionProfile}
-        style={[styles.profileHeader, { backgroundColor: theme.card, shadowColor: theme.shadow }]}>
-        <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-          <Text style={styles.avatarText}>YP</Text>
-        </View>
-        <View style={styles.rowText}>
-          <Text style={[styles.profileName, { color: theme.text }]}>{t('settings.yourProfile')}</Text>
-          <Text style={[styles.profileSubtitle, { color: theme.mutedText }]}>{nutritionStyleSummary}</Text>
-        </View>
-        <Text style={[styles.profileEdit, { color: theme.primary }]}>✎</Text>
-      </PressableScale>
-
-      <PressableScale
-        accessibilityRole="button"
-        onPress={handleOpenNutritionProfile}
-        style={[styles.insightCard, { backgroundColor: theme.isDark ? '#13243A' : '#EAF3FF', shadowColor: theme.shadow }]}>
-        <View style={styles.rowText}>
-          <Text style={[styles.insightTitle, { color: theme.text }]}>{t('settings.yourNutritionSetup')}</Text>
-          <Text style={[styles.insightSubtitle, { color: theme.mutedText }]}>
-            {t('settings.nutritionSetupDescription')}
-          </Text>
-          <View style={[styles.insightButton, { backgroundColor: theme.primary }]}>
-            <Text style={styles.insightButtonText}>{t('settings.updateProfile')}</Text>
+        style={[styles.profileHeader, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <AppIllustration name="leaves" size={116} style={{ position: 'absolute', right: -8, top: -8, opacity: 0.35 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={[styles.avatar, { backgroundColor: theme.primarySoft }]}>
+            <Ionicons name="person-outline" size={24} color={theme.primary} />
+          </View>
+          <View style={styles.rowText}>
+            <Text style={[designTypography.cardTitle, { color: theme.text }]}>{t('settings.yourProfile')}</Text>
+            <Text style={[designTypography.label, { color: theme.primary }]}>{nutritionStyleSummary}</Text>
           </View>
         </View>
-        <View style={[styles.insightGlyph, { backgroundColor: theme.isDark ? 'rgba(56,189,248,0.18)' : 'rgba(37,99,235,0.12)' }]}>
-          <Text style={[styles.insightGlyphText, { color: theme.primary }]}>◎</Text>
+        <Text style={[designTypography.caption, { color: theme.mutedText }]}>{t('settings.nutritionSetupDescription')}</Text>
+        <View style={[styles.insightButton, { backgroundColor: theme.primarySoft }]}>
+          <Text style={[designTypography.label, { color: theme.primary }]}>{t('settings.updateProfile')}</Text>
+          <Ionicons name="arrow-forward" size={18} color={theme.primary} />
         </View>
       </PressableScale>
 
       <SettingsSection title={t('settings.account')}>
-        <SettingsRow icon="◉" onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
-        <SettingsRow icon="◍" onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />
-        <SettingsRow icon="◇" onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />
+        <SettingsRow icon="person-outline" onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
+        <SettingsRow icon="nutrition-outline" onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />
+        <SettingsRow icon="wallet-outline" onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.preferences')}>
-        <SettingsRow icon="A" onPress={() => setActivePanel('language')} subtitle={currentLanguageLabel} title={t('settings.language')} />
-        <SettingsRow icon="◐" onPress={() => setActivePanel('appearance')} subtitle={todayDashboardStyle === 'premiumDark' ? t('settings.premiumDarkTheme') : t('settings.classicTheme')} title={t('settings.appearance')} />
+        <SettingsRow icon="language-outline" onPress={() => setActivePanel('language')} subtitle={currentLanguageLabel} title={t('settings.language')} />
+        <SettingsRow icon="moon-outline" onPress={() => setActivePanel('appearance')} subtitle={todayDashboardStyle === 'premiumDark' ? t('settings.premiumDarkTheme') : t('settings.classicTheme')} title={t('settings.appearance')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.tracking')}>
-        <SettingsRow icon="◎" onPress={() => setActivePanel('dailyGoal')} subtitle={t('settings.goalsSubtitle')} title={t('settings.goals')} />
-        <SettingsRow icon="◌" onPress={() => setActivePanel('dailyGoal')} subtitle={waterSummary} title={t('settings.waterIntake')} />
-        <SettingsRow icon="◇" subtitle={streakSummary} title={t('settings.dailyStreak')} />
+        <SettingsRow icon="flag-outline" onPress={() => setActivePanel('dailyGoal')} subtitle={t('settings.goalsSubtitle')} title={t('settings.goals')} />
+        <SettingsRow icon="water-outline" onPress={() => setActivePanel('dailyGoal')} subtitle={waterSummary} title={t('settings.waterIntake')} />
+        <SettingsRow icon="flame-outline" subtitle={streakSummary} title={t('settings.dailyStreak')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.supportAbout')}>
-        <SettingsRow icon="?" subtitle={t('settings.aboutSubtitle')} title={t('settings.contactSupport')} />
-        <SettingsRow icon="i" onPress={() => setActivePanel('about')} subtitle={t('settings.aboutSubtitle')} title={t('settings.aboutTestMode')} />
-        <SettingsRow icon="§" subtitle={t('settings.aboutSubtitle')} title={t('settings.termsConditions')} />
-        <SettingsRow icon="◫" subtitle={t('settings.aboutSubtitle')} title={t('settings.privacy')} />
+        <SettingsRow icon="chatbubble-outline" subtitle={t('settings.aboutSubtitle')} title={t('settings.contactSupport')} />
+        <SettingsRow icon="information-circle-outline" onPress={() => setActivePanel('about')} subtitle={t('settings.aboutSubtitle')} title={t('settings.aboutTestMode')} />
+        <SettingsRow icon="document-text-outline" subtitle={t('settings.aboutSubtitle')} title={t('settings.termsConditions')} />
+        <SettingsRow icon="shield-checkmark-outline" subtitle={t('settings.aboutSubtitle')} title={t('settings.privacy')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.developerTestMode')}>
-        <SettingsRow icon="↻" onPress={() => setActivePanel('sync')} subtitle={t('settings.syncSubtitle')} title={t('settings.databaseSync')} />
-        <SettingsRow icon="+" onPress={() => setActivePanel('tokens')} subtitle={t('settings.testModeNoPayment')} title={t('settings.tokens')} />
+        <SettingsRow icon="sync-outline" onPress={() => setActivePanel('sync')} subtitle={t('settings.syncSubtitle')} title={t('settings.databaseSync')} />
+        <SettingsRow icon="add-circle-outline" onPress={() => setActivePanel('tokens')} subtitle={t('settings.testModeNoPayment')} title={t('settings.tokens')} />
       </SettingsSection>
 
       <AppConfirmSheet
@@ -1300,7 +1288,7 @@ function NutritionStyleCard({
   title,
 }: {
   description: string;
-  icon: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
   isSelected: boolean;
   onPress: () => void;
   title: string;
@@ -1319,11 +1307,11 @@ function NutritionStyleCard({
         },
       ]}>
       <View style={[styles.styleIcon, { backgroundColor: theme.inputBackground }]}>
-        <Text style={styles.styleIconText}>{icon}</Text>
+        <Ionicons name={icon} size={22} color={theme.primary} />
       </View>
       <View style={styles.styleText}>
         <Text style={[styles.styleTitle, { color: theme.text }]}>{title}</Text>
-        <Text numberOfLines={2} style={[styles.styleDescription, { color: theme.mutedText }]}>
+        <Text style={[styles.styleDescription, { color: theme.mutedText }]}>
           {description}
         </Text>
       </View>
@@ -1355,7 +1343,7 @@ function SmallChip({
       style={({ pressed }) => [
         styles.smallChip,
         {
-          backgroundColor: isSelected ? theme.primary : theme.chipBackground,
+          backgroundColor: isSelected ? theme.actionFill : theme.chipBackground,
           borderColor: isSelected ? theme.primary : theme.cardBorder,
           opacity: disabled ? 0.45 : 1,
         },
@@ -1487,7 +1475,7 @@ function SettingsRow({
   subtitle,
   title,
 }: {
-  icon?: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
   onPress?: () => void;
   subtitle: string;
   title: string;
@@ -1495,14 +1483,14 @@ function SettingsRow({
   const theme = useAppTheme();
   const content = (
     <>
-      <View style={[styles.settingsIconBubble, { backgroundColor: theme.chipBackground }]}>
-        <Text style={[styles.settingsIconText, { color: theme.primary }]}>{icon ?? '•'}</Text>
+      <View style={[styles.settingsIconBubble, { backgroundColor: theme.primarySoft }]}>
+        <Ionicons name={icon} size={20} color={theme.primary} />
       </View>
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
-        <Text numberOfLines={1} style={[styles.rowSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>
+        <Text style={[styles.rowSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>
       </View>
-      {onPress ? <Text style={[styles.chevron, { color: theme.mutedText }]}>›</Text> : null}
+      {onPress ? <Ionicons name="chevron-forward" size={18} color={theme.mutedText} /> : null}
     </>
   );
 
@@ -1537,7 +1525,7 @@ function DashboardStyleButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.segmentButton,
-        isSelected && { backgroundColor: theme.primary },
+        isSelected && { backgroundColor: theme.actionFill },
         pressed && styles.buttonPressed,
       ]}>
       <Text style={[styles.segmentButtonText, { color: isSelected ? '#FFFFFF' : theme.mutedText }]}>
@@ -1559,10 +1547,11 @@ function TokenPlan({
   price: string;
 }) {
   const theme = useAppTheme();
+  const { t } = useLanguage();
 
   return (
     <View style={[styles.planCard, { backgroundColor: theme.cardAlt }]}>
-      <Text style={[styles.planTitle, { color: theme.text }]}>{amount} tokens</Text>
+      <Text style={[styles.planTitle, { color: theme.text }]}>{t('today.tokens', { count: amount })}</Text>
       <Text style={[styles.planPrice, { color: theme.success }]}>{price}</Text>
       <Pressable
         accessibilityRole="button"
@@ -1570,11 +1559,11 @@ function TokenPlan({
         onPress={onPress}
         style={({ pressed }) => [
           styles.planButton,
-          { backgroundColor: theme.success },
+          { backgroundColor: theme.actionFill },
           disabled && styles.buttonDisabled,
           pressed && !disabled ? styles.buttonPressed : null,
         ]}>
-        <Text style={styles.buttonText}>Add test tokens</Text>
+        <Text style={styles.buttonText}>{t('settings.addTestTokens')}</Text>
       </Pressable>
     </View>
   );
@@ -1599,146 +1588,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  backButton: {
-    minHeight: 36,
-    justifyContent: 'center',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-  },
+  backButton: { minHeight: 44, justifyContent: 'center', borderRadius: 16, paddingHorizontal: 12 },
   backButtonText: {
     fontSize: 14,
     fontWeight: '900',
   },
-  screenTitle: {
-    fontSize: 30,
-    fontWeight: '900',
-  },
-  mainHeader: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headerSpacer: {
-    width: 32,
-  },
-  mainHeaderTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  headerIcon: {
-    width: 32,
-    textAlign: 'right',
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  profileHeader: {
-    minHeight: 86,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    borderRadius: 22,
-    padding: 16,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.07,
-    shadowRadius: 18,
-    elevation: 2,
-  },
-  avatar: {
-    width: 54,
-    height: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
-  },
-  avatarText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  profileName: {
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  profileSubtitle: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  profileEdit: {
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  insightCard: {
-    minHeight: 132,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    overflow: 'hidden',
-    borderRadius: 24,
-    padding: 18,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 22,
-    elevation: 2,
-  },
-  insightTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  insightSubtitle: {
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: '700',
-  },
-  insightButton: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  insightButtonText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  insightGlyph: {
-    width: 72,
-    height: 72,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 24,
-  },
-  insightGlyphText: {
-    fontSize: 34,
-    fontWeight: '900',
-  },
+  screenTitle: { ...designTypography.sectionTitle, flex: 1 },
+  profileHeader: { ...softShadow, overflow: 'hidden', borderWidth: 1, borderRadius: 24, padding: 16, gap: 12 },
+  avatar: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  insightButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44, paddingHorizontal: 16, borderRadius: 16 },
   settingsSection: {
     gap: 10,
   },
-  settingsSectionTitle: {
-    marginLeft: 4,
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  settingsGroup: {
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderRadius: 22,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.045,
-    shadowRadius: 18,
-    elevation: 1,
-  },
-  settingsRow: {
-    minHeight: 62,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
+  settingsSectionTitle: { ...designTypography.label, marginStart: 4 },
+  settingsGroup: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
+  settingsRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   settingsIconBubble: {
     width: 38,
     height: 38,
@@ -1754,28 +1618,13 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 4,
   },
-  rowTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-  },
-  rowSubtitle: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
+  rowTitle: designTypography.bodyStrong,
+  rowSubtitle: designTypography.caption,
   chevron: {
     fontSize: 28,
     fontWeight: '700',
   },
-  card: {
-    gap: 18,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 20,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.045,
-    shadowRadius: 20,
-    elevation: 2,
-  },
+  card: { ...softShadow, gap: 16, padding: 16, borderRadius: 20, borderWidth: 1 },
   sectionTitle: {
     fontSize: 22,
     fontWeight: '900',
@@ -1794,15 +1643,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: 6,
   },
-  stepCounter: {
-    fontSize: 12,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-  },
-  stepTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-  },
+  stepCounter: designTypography.caption,
+  stepTitle: designTypography.sectionTitle,
   stepDots: {
     height: 6,
     flexDirection: 'row',
@@ -1918,17 +1760,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  styleTitle: {
-    fontSize: 16,
-    lineHeight: 21,
-    fontWeight: '900',
-  },
-  styleDescription: {
-    marginTop: 5,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '700',
-  },
+  styleTitle: designTypography.bodyStrong,
+  styleDescription: designTypography.caption,
   twoColumnRow: {
     flexDirection: 'row',
     gap: 12,
@@ -1945,13 +1778,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  smallChip: {
-    minHeight: 38,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-  },
+  smallChip: { minHeight: 44, justifyContent: 'center', borderRadius: 24, paddingHorizontal: 12, borderWidth: 1 },
   smallChipText: {
     fontSize: 13,
     fontWeight: '900',
@@ -2084,7 +1911,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   segmentButton: {
-    minHeight: 42,
+    minHeight: 48,
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2096,6 +1923,7 @@ const styles = StyleSheet.create({
   },
   planRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
   },
   tokenBalanceHeader: {
@@ -2133,7 +1961,8 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   planCard: {
-    flex: 1,
+    flexBasis: 132,
+    flexGrow: 1,
     gap: 10,
     borderRadius: 10,
     padding: 14,
@@ -2147,7 +1976,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   planButton: {
-    minHeight: 42,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
@@ -2183,21 +2012,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
   },
-  button: {
-    minHeight: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-  },
+  button: { minHeight: 52, padding: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   buttonDisabled: {
     opacity: 0.55,
   },
   buttonPressed: {
     opacity: 0.86,
   },
-  buttonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
-  },
+  buttonText: { ...designTypography.bodyStrong, textAlign: 'center', color: '#FFFFFF' },
 });

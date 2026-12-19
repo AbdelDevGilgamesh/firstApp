@@ -1,3 +1,5 @@
+import { useLanguage } from '@/src/context/LanguageContext';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/src/components/PressableScale';
@@ -68,6 +70,7 @@ function formatValue(value: number) {
 }
 
 export function ProductRatingCard({ food, onAddToToday, onDismiss }: ProductRatingCardProps) {
+  const { t } = useLanguage();
   const theme = useAppTheme();
   const rating = rateProductHealth(food);
   const description = describeProductNutrition(food, rating);
@@ -89,7 +92,7 @@ export function ProductRatingCard({ food, onAddToToday, onDismiss }: ProductRati
       <View style={styles.summaryShell}>
         <View style={styles.badgeRow}>
           <View style={[styles.badge, { backgroundColor: theme.chipBackground }]}>
-            <Text style={[styles.badgeText, { color: theme.primary }]}>Nutrition Review</Text>
+            <Text style={[styles.badgeText, { color: theme.primary }]}>{t('food.review')}</Text>
           </View>
           <View style={[styles.badge, { backgroundColor: theme.chipBackground }]}>
             <Text style={[styles.badgeText, { color: theme.mutedText }]}>{dataQualityLabel}</Text>
@@ -122,7 +125,7 @@ export function ProductRatingCard({ food, onAddToToday, onDismiss }: ProductRati
       </View>
 
       <View style={[styles.section, styles.macroSection]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Macronutrient profile</Text>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('dailyDetail.macroBreakdown')}</Text>
         <View style={styles.nutrientList}>
           <NutrientCard label="Protein" maxValue={30} tone="success" value={food.protein} />
           <NutrientCard label="Carbohydrates" maxValue={80} value={food.carbs} />
@@ -142,7 +145,7 @@ export function ProductRatingCard({ food, onAddToToday, onDismiss }: ProductRati
       </View>
 
       <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Nutrition findings</Text>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('food.findings')}</Text>
         <View style={styles.findingList}>
           {description.findings.map((finding) => {
             const markerColor =
@@ -168,7 +171,7 @@ export function ProductRatingCard({ food, onAddToToday, onDismiss }: ProductRati
       </View>
 
       <View style={[styles.dataBox, { backgroundColor: theme.cardAlt }]}>
-        <Text style={[styles.dataTitle, { color: theme.text }]}>Based on available nutrition data</Text>
+        <Text style={[styles.dataTitle, { color: theme.text }]}>{t('food.available')}</Text>
         <Text style={[styles.dataText, { color: theme.mutedText }]}>
           {description.availableDataLabels.join(', ')}
         </Text>
@@ -182,8 +185,8 @@ export function ProductRatingCard({ food, onAddToToday, onDismiss }: ProductRati
         <PressableScale
           accessibilityRole="button"
           onPress={onAddToToday}
-          style={[styles.primaryButton, { backgroundColor: theme.success }]}>
-          <Text style={styles.primaryButtonText}>Add to today</Text>
+          style={[styles.primaryButton, { backgroundColor: theme.actionFill }]}>
+          <Text style={styles.primaryButtonText}>{t('scanMeal.saveToToday')}</Text>
         </PressableScale>
         <PressableScale
           accessibilityRole="button"
@@ -192,7 +195,7 @@ export function ProductRatingCard({ food, onAddToToday, onDismiss }: ProductRati
             styles.secondaryButton,
             { backgroundColor: theme.chipBackground },
           ]}>
-          <Text style={[styles.secondaryButtonText, { color: theme.text }]}>Not now</Text>
+          <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('food.notNow')}</Text>
         </PressableScale>
       </View>
     </View>
@@ -229,16 +232,7 @@ function NutrientCard({ label, maxValue, tone = 'neutral', unit = 'g', value }: 
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: 18,
-    borderRadius: 24,
-    padding: 20,
-    paddingBottom: 30,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.055,
-    shadowRadius: 24,
-    elevation: 2,
-  },
+  card: { ...softShadow, padding: 16, gap: 16, borderRadius: 24, borderWidth: 1 },
   summaryShell: {
     gap: 14,
   },
@@ -266,15 +260,8 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 5,
   },
-  name: {
-    fontSize: 24,
-    fontWeight: '900',
-    lineHeight: 30,
-  },
-  meta: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
+  name: designTypography.sectionTitle,
+  meta: designTypography.caption,
   scoreBadge: {
     width: 86,
     height: 86,
@@ -325,10 +312,7 @@ const styles = StyleSheet.create({
   section: {
     gap: 10,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-  },
+  sectionTitle: designTypography.cardTitle,
   macroSection: {
     paddingTop: 2,
   },
@@ -359,10 +343,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
   },
-  nutrientLabel: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
+  nutrientLabel: designTypography.label,
   nutrientTrack: {
     height: 5,
     overflow: 'hidden',
@@ -389,24 +370,14 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  findingTitle: {
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  findingDescription: {
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
-  },
+  findingTitle: designTypography.bodyStrong,
+  findingDescription: designTypography.caption,
   dataBox: {
     gap: 4,
     borderRadius: 16,
     padding: 12,
   },
-  dataTitle: {
-    fontSize: 13,
-    fontWeight: '900',
-  },
+  dataTitle: designTypography.label,
   dataText: {
     fontSize: 12,
     fontWeight: '700',
@@ -422,17 +393,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 4,
   },
-  primaryButton: {
-    minHeight: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-    elevation: 2,
-  },
+  primaryButton: { flex: 1, minHeight: 52, padding: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 15,

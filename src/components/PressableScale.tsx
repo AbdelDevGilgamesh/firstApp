@@ -1,3 +1,5 @@
+import { useReducedMotion } from 'react-native-reanimated';
+import { interaction, motion } from '@/src/theme/designSystem';
 import { PropsWithChildren, useEffect, useRef } from 'react';
 import {
   Animated,
@@ -26,19 +28,24 @@ export function PressableScale({
   wrapperStyle,
   ...props
 }: PressableScaleProps) {
+  const reducedMotion = useReducedMotion();
   const scale = useRef(new Animated.Value(1)).current;
   const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     if (disabled) {
       scale.setValue(1);
-      opacity.setValue(0.55);
+      opacity.setValue(interaction.disabled);
     } else {
       opacity.setValue(1);
     }
   }, [disabled, opacity, scale]);
 
   function animate(toValue: number, toOpacity: number) {
+    if (reducedMotion) {
+      opacity.setValue(toOpacity);
+      return;
+    }
     Animated.parallel([
       Animated.spring(scale, {
         friction: 7,
@@ -47,7 +54,7 @@ export function PressableScale({
         useNativeDriver: true,
       }),
       Animated.timing(opacity, {
-        duration: 120,
+        duration: motion.press,
         toValue: toOpacity,
         useNativeDriver: true,
       }),

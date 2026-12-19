@@ -16,7 +16,7 @@ import {
 import { useLanguage } from '@/src/context/LanguageContext';
 import { useTokens } from '@/src/context/TokenContext';
 import { useAppTheme } from '@/src/theme/appTheme';
-import { headerPillColors } from '@/src/theme/designSystem';
+import { designTypography, interaction, softShadow, headerPillColors } from '@/src/theme/designSystem';
 
 type AppCardProps = PropsWithChildren<{
   muted?: boolean;
@@ -77,7 +77,7 @@ export function AppCard({ children, muted = false, style }: AppCardProps) {
           borderColor: theme.cardBorder,
           borderRadius: theme.radii.xl,
           padding: theme.spacing.cardPadding,
-          shadowColor: theme.shadow,
+
         },
         style,
       ]}>
@@ -106,11 +106,12 @@ export function AppButton({
           : variant === 'ghost'
             ? theme.chipBackground
             : theme.primary;
-  const foregroundColor = isFilled ? '#FFFFFF' : theme.text;
+  const foregroundColor = isFilled ? theme.onPrimary : theme.text;
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -119,7 +120,7 @@ export function AppButton({
           backgroundColor: disabled ? theme.chipBackground : backgroundColor,
           borderColor: isFilled ? 'transparent' : theme.cardBorder,
           borderRadius: theme.radii.large,
-          shadowColor: isFilled ? backgroundColor : theme.shadow,
+
         },
         disabled && styles.disabled,
         pressed && !disabled ? styles.pressed : null,
@@ -150,7 +151,7 @@ export function AppChip({ active = false, children, style, tone = 'neutral' }: A
         },
         style,
       ]}>
-      <Text style={[styles.chipText, { color: active ? '#FFFFFF' : theme.mutedText }]}>
+      <Text style={[styles.chipText, { color: active ? theme.onPrimary : theme.mutedText }]}>
         {children}
       </Text>
     </View>
@@ -172,7 +173,7 @@ export function TokenPill() {
         {
           backgroundColor: headerPillColors.tokenBg,
           borderColor: headerPillColors.tokenBorder,
-          shadowColor: theme.shadow,
+
         },
         pressed && styles.pressed,
       ]}>
@@ -191,6 +192,7 @@ export function TokenPill() {
 
 export function AppHeader({ onBack, showTokenPill = false, subtitle, title }: AppHeaderProps) {
   const theme = useAppTheme();
+  const { t } = useLanguage();
 
   return (
     <View style={styles.header}>
@@ -201,7 +203,7 @@ export function AppHeader({ onBack, showTokenPill = false, subtitle, title }: Ap
             onPress={onBack}
             style={({ pressed }) => [styles.headerBack, pressed && styles.pressed]}>
             <Ionicons color={theme.primary} name="chevron-back" size={17} />
-            <Text style={[styles.headerBackText, { color: theme.primary }]}>Back</Text>
+            <Text style={[styles.headerBackText, { color: theme.primary }]}>{t('common.back')}</Text>
           </Pressable>
         ) : (
           <View />
@@ -248,6 +250,7 @@ export function AppTextInput({
         {unit ? <Text style={[styles.inputUnit, { color: theme.mutedText }]}>{unit}</Text> : null}
       </View>
       <TextInput
+        accessibilityLabel={label}
         multiline={multiline}
         placeholderTextColor={theme.textTertiary}
         style={[
@@ -325,10 +328,7 @@ const styles = StyleSheet.create({
   card: {
     gap: 14,
     borderWidth: 1,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.045,
-    shadowRadius: 18,
-    elevation: 1,
+    ...softShadow,
   },
   button: {
     minHeight: 52,
@@ -338,14 +338,13 @@ const styles = StyleSheet.create({
     gap: 8,
     borderWidth: 1,
     paddingHorizontal: 18,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    elevation: 2,
+    ...softShadow,
   },
   buttonText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   chip: {
     minHeight: 34,
@@ -356,7 +355,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   errorState: {
     gap: 8,
@@ -375,7 +374,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   headerBack: {
-    minHeight: 36,
+    minHeight: interaction.target,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -384,16 +383,12 @@ const styles = StyleSheet.create({
   },
   headerBackText: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   headerTextBlock: {
     gap: 5,
   },
-  headerTitle: {
-    fontSize: 30,
-    fontWeight: '900',
-    lineHeight: 36,
-  },
+  headerTitle: designTypography.screenTitle,
   headerSubtitle: {
     maxWidth: 380,
     fontSize: 14,
@@ -410,7 +405,7 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   inputLabelRow: {
     flexDirection: 'row',
@@ -420,7 +415,7 @@ const styles = StyleSheet.create({
   },
   inputUnit: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   macroDot: {
     width: 9,
@@ -429,7 +424,7 @@ const styles = StyleSheet.create({
   },
   macroLabel: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   macroPill: {
     minHeight: 34,
@@ -452,11 +447,11 @@ const styles = StyleSheet.create({
   },
   macroRowValue: {
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   macroValue: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   sectionCaption: {
     fontSize: 13,
@@ -466,11 +461,7 @@ const styles = StyleSheet.create({
   sectionHeader: {
     gap: 4,
   },
-  sectionTitle: {
-    fontSize: 19,
-    fontWeight: '900',
-    lineHeight: 24,
-  },
+  sectionTitle: designTypography.sectionTitle,
   textArea: {
     minHeight: 140,
     paddingTop: 14,
@@ -478,8 +469,8 @@ const styles = StyleSheet.create({
   textInput: {
     minHeight: 52,
     borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 14,
+    borderRadius: 16,
+    paddingHorizontal: 16,
     fontSize: 15,
     fontWeight: '800',
   },
@@ -492,14 +483,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingLeft: 10,
     paddingRight: 0,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
+    ...softShadow,
   },
   tokenPillText: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   tokenCoin: {
     width: 22,
@@ -515,13 +503,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: -1,
     borderRadius: 18,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 7,
-    elevation: 3,
+    ...softShadow,
   },
   disabled: {
-    shadowOpacity: 0,
+    opacity: interaction.disabled,
     elevation: 0,
   },
   pressed: {

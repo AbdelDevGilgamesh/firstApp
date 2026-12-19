@@ -1,3 +1,6 @@
+import { useLanguage } from '@/src/context/LanguageContext';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '@/src/theme/appTheme';
@@ -21,6 +24,8 @@ export function FoodActionSheet({
   visible,
 }: FoodActionSheetProps) {
   const theme = useAppTheme();
+  const { t } = useLanguage();
+  const insets = useSafeAreaInsets();
 
   return (
     <Modal animationType="fade" transparent visible={visible} onRequestClose={onCancel}>
@@ -29,22 +34,23 @@ export function FoodActionSheet({
           style={[
             styles.sheet,
             {
+              paddingBottom: insets.bottom + 16,
               backgroundColor: theme.card,
               borderColor: theme.cardBorder,
             },
           ]}>
           <View style={styles.handle} />
           <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-            {entry?.name ?? 'Food'}
+            {entry?.name ?? t('add.foodName')}
           </Text>
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>Choose an action</Text>
+          <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('food.options')}</Text>
 
           <View style={styles.actions}>
-            <ActionRow label="Edit food" onPress={() => entry && onEdit(entry)} />
+            <ActionRow icon="create-outline" label={t('common.edit')} onPress={() => entry && onEdit(entry)} />
             {onDuplicate ? (
-              <ActionRow label="Duplicate food" onPress={() => entry && onDuplicate(entry)} />
+              <ActionRow icon="copy-outline" label={t('food.duplicate')} onPress={() => entry && onDuplicate(entry)} />
             ) : null}
-            <ActionRow danger label="Delete food" onPress={() => entry && onDelete(entry)} />
+            <ActionRow danger icon="trash-outline" label={t('common.delete')} onPress={() => entry && onDelete(entry)} />
           </View>
 
           <Pressable
@@ -55,7 +61,7 @@ export function FoodActionSheet({
               { backgroundColor: theme.chipBackground },
               pressed && styles.pressed,
             ]}>
-            <Text style={[styles.cancelText, { color: theme.text }]}>Cancel</Text>
+            <Text style={[styles.cancelText, { color: theme.text }]}>{t('common.cancel')}</Text>
           </Pressable>
         </Pressable>
       </Pressable>
@@ -63,7 +69,7 @@ export function FoodActionSheet({
   );
 }
 
-function ActionRow({ danger, label, onPress }: { danger?: boolean; label: string; onPress: () => void }) {
+function ActionRow({ danger, icon, label, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; danger?: boolean; label: string; onPress: () => void }) {
   const theme = useAppTheme();
 
   return (
@@ -75,7 +81,8 @@ function ActionRow({ danger, label, onPress }: { danger?: boolean; label: string
         { borderColor: theme.cardBorder },
         pressed && styles.pressed,
       ]}>
-      <Text style={[styles.actionText, { color: danger ? '#EF4444' : theme.text }]}>{label}</Text>
+      <Ionicons name={icon} size={20} color={danger ? theme.danger : theme.primary} />
+      <Text style={[styles.actionText, { color: danger ? theme.danger : theme.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -104,7 +111,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   subtitle: {
     fontSize: 13,
@@ -117,13 +124,15 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     minHeight: 52,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     borderBottomWidth: 1,
     paddingHorizontal: 14,
   },
   actionText: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   cancelButton: {
     minHeight: 50,
@@ -134,7 +143,7 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   pressed: {
     opacity: 0.78,
