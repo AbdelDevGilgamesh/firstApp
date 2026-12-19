@@ -1,3 +1,6 @@
+import { useReducedMotion } from 'react-native-reanimated';
+import { Ionicons } from '@expo/vector-icons';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useEffect, useRef } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,12 +29,18 @@ export function AppConfirmSheet({
   visible,
 }: AppConfirmSheetProps) {
   const theme = useAppTheme();
+  const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(28)).current;
   const accentColor = type === 'warning' ? theme.warning : theme.primary;
 
   useEffect(() => {
+    if (reducedMotion) {
+      opacity.setValue(visible ? 1 : 0);
+      translateY.setValue(0);
+      return;
+    }
     Animated.parallel([
       Animated.timing(opacity, {
         duration: visible ? 180 : 140,
@@ -45,7 +54,7 @@ export function AppConfirmSheet({
         useNativeDriver: true,
       }),
     ]).start();
-  }, [opacity, translateY, visible]);
+  }, [opacity, translateY, visible, reducedMotion]);
 
   return (
     <Modal animationType="none" onRequestClose={onCancel} transparent visible={visible}>
@@ -60,12 +69,11 @@ export function AppConfirmSheet({
               backgroundColor: theme.card,
               borderColor: theme.cardBorder,
               paddingBottom: insets.bottom + 18,
-              shadowColor: theme.shadow,
               transform: [{ translateY }],
             },
           ]}>
           <View style={[styles.iconBubble, { backgroundColor: `${accentColor}22` }]}>
-            <Text style={[styles.iconText, { color: accentColor }]}>{type === 'warning' ? '!' : 'i'}</Text>
+            <Ionicons name={type === 'warning' ? 'alert-circle-outline' : 'information-circle-outline'} color={accentColor} size={24} />
           </View>
           <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
           <Text style={[styles.message, { color: theme.mutedText }]}>{message}</Text>
@@ -88,7 +96,7 @@ export function AppConfirmSheet({
                 { backgroundColor: accentColor },
                 pressed && styles.pressed,
               ]}>
-              <Text style={styles.primaryText}>{confirmLabel}</Text>
+              <Text style={[styles.primaryText, { color: theme.onPrimary }]}>{confirmLabel}</Text>
             </Pressable>
           </View>
         </Animated.View>
@@ -106,18 +114,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(2, 6, 23, 0.46)',
   },
-  sheet: {
-    gap: 12,
-    borderTopWidth: 1,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    shadowOffset: { width: 0, height: -10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 24,
-    elevation: 12,
-  },
+  sheet: { ...softShadow, gap: 12, borderTopWidth: 1, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 20 },
   iconBubble: {
     width: 44,
     height: 44,
@@ -129,15 +126,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '900',
   },
-  title: {
-    fontSize: 22,
-    fontWeight: '900',
-  },
-  message: {
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '700',
-  },
+  title: designTypography.sectionTitle,
+  message: designTypography.body,
   actions: {
     flexDirection: 'row',
     gap: 12,

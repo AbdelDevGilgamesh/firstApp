@@ -1,3 +1,6 @@
+import { FoodThumbnail, MacroBadgeGroup } from '@/src/components/FoodVisuals';
+import { useLanguage } from '@/src/context/LanguageContext';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -12,40 +15,9 @@ type FoodSearchRowProps = {
   onToggleFavorite: (food: FoodDefinition) => void;
 };
 
-function getIconName(category: string): React.ComponentProps<typeof Ionicons>['name'] {
-  const normalized = category.toLowerCase();
-
-  if (normalized.includes('meat') || normalized.includes('seafood')) {
-    return 'restaurant-outline';
-  }
-
-  if (normalized.includes('grain') || normalized.includes('bakery')) {
-    return 'leaf-outline';
-  }
-
-  if (normalized.includes('drink') || normalized.includes('dairy')) {
-    return 'cafe-outline';
-  }
-
-  if (normalized.includes('fruit') || normalized.includes('vegetable')) {
-    return 'nutrition-outline';
-  }
-
-  return 'sparkles-outline';
-}
-
-function MacroPill({ color, label, value }: { color: string; label: string; value: number }) {
-  return (
-    <View style={[styles.macroPill, { backgroundColor: `${color}14` }]}>
-      <Text style={[styles.macroText, { color }]}>
-        {label} {value}g
-      </Text>
-    </View>
-  );
-}
-
 export function FoodSearchRow({ food, isFavorite, onPress, onToggleFavorite }: FoodSearchRowProps) {
   const theme = useAppTheme();
+  const { t } = useLanguage();
   const calorieColor = theme.success;
 
   return (
@@ -60,23 +32,17 @@ export function FoodSearchRow({ food, isFavorite, onPress, onToggleFavorite }: F
           borderBottomColor: theme.cardBorder,
         },
       ]}>
-      <View style={[styles.iconTile, { backgroundColor: theme.primarySoft }]}>
-        <Ionicons color={theme.primary} name={getIconName(food.category)} size={19} />
-      </View>
+      <FoodThumbnail category={food.category} size={40} />
 
       <View style={styles.content}>
         <Text numberOfLines={2} style={[styles.name, { color: theme.text }]}>
           {food.name}
         </Text>
         <Text numberOfLines={1} style={[styles.meta, { color: theme.mutedText }]}>
-          {food.category} - per {food.baseQuantity}
+          {food.category} · {food.baseQuantity}
           {food.unit}
         </Text>
-        <View style={styles.macroRow}>
-          <MacroPill color={theme.primary} label="P" value={food.protein} />
-          <MacroPill color={theme.warning} label="C" value={food.carbs} />
-          <MacroPill color={theme.successDark} label="F" value={food.fat} />
-        </View>
+        <MacroBadgeGroup food={food} />
       </View>
 
       <View style={styles.trailing}>
@@ -86,7 +52,7 @@ export function FoodSearchRow({ food, isFavorite, onPress, onToggleFavorite }: F
         </View>
         <View style={styles.actionRow}>
           <PressableScale
-            accessibilityLabel={isFavorite ? 'Remove favorite' : 'Add favorite'}
+            accessibilityLabel={t(isFavorite ? 'food.unstar' : 'food.star')}
             accessibilityRole="button"
             hitSlop={8}
             onPress={(event) => {
@@ -101,7 +67,7 @@ export function FoodSearchRow({ food, isFavorite, onPress, onToggleFavorite }: F
               size={18}
             />
           </PressableScale>
-          <View style={[styles.addButton, { backgroundColor: theme.primary }]}>
+          <View style={[styles.addButton, { backgroundColor: theme.actionFill }]}>
             <Ionicons color="#FFFFFF" name="add" size={16} />
           </View>
         </View>
@@ -112,6 +78,7 @@ export function FoodSearchRow({ food, isFavorite, onPress, onToggleFavorite }: F
 
 const styles = StyleSheet.create({
   row: {
+    ...softShadow,
     minHeight: 76,
     flexDirection: 'row',
     alignItems: 'center',
@@ -120,55 +87,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     paddingVertical: 9,
   },
-  iconTile: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 13,
-  },
   content: {
     flex: 1,
     gap: 3,
     minWidth: 0,
   },
-  name: {
-    fontSize: 14,
-    fontWeight: '900',
-    lineHeight: 17,
-  },
-  meta: {
-    fontSize: 11,
-    fontWeight: '800',
-    lineHeight: 14,
-  },
-  macroRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
-  },
-  macroPill: {
-    borderRadius: 999,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-  },
-  macroText: {
-    fontSize: 10,
-    fontWeight: '900',
-  },
-  trailing: {
-    width: 64,
-    alignItems: 'flex-end',
-    gap: 6,
-  },
+  name: { ...designTypography.bodyStrong, fontWeight: '700' },
+  meta: designTypography.caption,
+  trailing: { minWidth: 78, alignItems: 'flex-end', gap: 4 },
   calorieBlock: {
     alignItems: 'flex-end',
   },
-  calories: {
-    fontSize: 18,
-    fontWeight: '900',
-    lineHeight: 20,
-  },
+  calories: designTypography.metric,
   calorieLabel: {
     marginTop: -2,
     fontSize: 10,
@@ -180,14 +110,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   starButton: {
-    width: 26,
-    height: 26,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   addButton: {
-    width: 26,
-    height: 26,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 13,

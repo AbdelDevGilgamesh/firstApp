@@ -1,3 +1,5 @@
+import { useLanguage } from '@/src/context/LanguageContext';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAppTheme } from '@/src/theme/appTheme';
@@ -27,9 +29,10 @@ export function MealPhotoEstimateCard({
   onSave,
 }: MealPhotoEstimateCardProps) {
   const theme = useAppTheme();
+  const { t } = useLanguage();
   const providerLabel = estimate.isDemo
-    ? 'Demo estimate - for testing only'
-    : `AI estimate - ${estimate.provider === 'gemini' ? 'Gemini' : 'Vision'}`;
+    ? t('scanMeal.demoEstimate')
+    : `${t('scanMeal.aiEstimate')} · ${estimate.provider === 'gemini' ? 'Gemini' : 'Vision'}`;
 
   function updateEstimate(patch: Partial<MealPhotoEstimate>) {
     onEstimateChange?.({ ...estimate, ...patch });
@@ -115,11 +118,11 @@ export function MealPhotoEstimateCard({
           <TextInput
             value={estimate.name}
             onChangeText={(value) => updateEstimate({ name: value })}
-            placeholder="Meal name"
+            placeholder={t('scanMeal.name')}
             placeholderTextColor={theme.mutedText}
             style={[styles.titleInput, { color: theme.text }]}
           />
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>Review and edit before saving.</Text>
+          <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('ai.reviewBeforeSaving')}</Text>
         </View>
         <View style={[styles.calorieBadge, { backgroundColor: theme.successSoft, borderColor: theme.cardBorder }]}>
           <Text style={[styles.calories, { color: theme.text }]}>{estimate.calories}</Text>
@@ -128,9 +131,9 @@ export function MealPhotoEstimateCard({
       </View>
 
       <View style={styles.macroRow}>
-        <MacroPill label="Protein" value={`${estimate.protein}g`} />
-        <MacroPill label="Carbs" value={`${estimate.carbs}g`} />
-        <MacroPill label="Fat" value={`${estimate.fat}g`} />
+        <MacroPill label={t('today.protein')} value={`${estimate.protein}g`} />
+        <MacroPill label={t('today.carbs')} value={`${estimate.carbs}g`} />
+        <MacroPill label={t('today.fat')} value={`${estimate.fat}g`} />
       </View>
 
       <View style={[styles.notice, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
@@ -140,9 +143,9 @@ export function MealPhotoEstimateCard({
 
       <View style={styles.itemsSection}>
         <View style={styles.itemsHeader}>
-          <Text style={[styles.itemsTitle, { color: theme.text }]}>Detected items</Text>
-          <Pressable accessibilityRole="button" onPress={addItem} style={({ pressed }) => pressed && styles.pressed}>
-            <Text style={[styles.addItemText, { color: theme.primary }]}>Add item</Text>
+          <Text style={[styles.itemsTitle, { color: theme.text }]}>{t('scanMeal.detectedItems')}</Text>
+          <Pressable accessibilityRole="button" onPress={addItem} style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center' }, pressed && styles.pressed]}>
+            <Text style={[styles.addItemText, { color: theme.primary }]}>{t('scanMeal.addItem')}</Text>
           </Pressable>
         </View>
         {(estimate.items ?? []).map((item, index) => (
@@ -151,30 +154,30 @@ export function MealPhotoEstimateCard({
               <TextInput
                 value={item.name}
                 onChangeText={(value) => updateItem(index, { name: value })}
-                placeholder="Food name"
+                placeholder={t('add.foodName')}
                 placeholderTextColor={theme.mutedText}
                 style={[styles.itemNameInput, { color: theme.text }]}
               />
               <Pressable
-                accessibilityLabel={`Remove ${item.name}`}
+                accessibilityLabel={`${t('common.remove')} ${item.name}`}
                 accessibilityRole="button"
                 onPress={() => removeItem(index)}
                 style={({ pressed }) => [styles.removeButton, { backgroundColor: theme.dangerSoft }, pressed && styles.pressed]}>
-                <Text style={[styles.removeButtonText, { color: theme.danger }]}>Remove</Text>
+                <Text style={[styles.removeButtonText, { color: theme.danger }]}>{t('common.remove')}</Text>
               </Pressable>
             </View>
             <TextInput
               value={item.estimatedQuantity}
               onChangeText={(value) => updateItem(index, { estimatedQuantity: value })}
-              placeholder="Quantity"
+              placeholder={t('add.quantity')}
               placeholderTextColor={theme.mutedText}
               style={[styles.quantityInput, { backgroundColor: theme.inputBackground, borderColor: theme.cardBorder, color: theme.text }]}
             />
             <View style={styles.nutritionGrid}>
-              <NutritionInput label="Cal" value={item.calories} onChange={(value) => updateItem(index, { calories: value })} />
-              <NutritionInput label="P" value={item.protein} onChange={(value) => updateItem(index, { protein: value })} />
-              <NutritionInput label="C" value={item.carbs} onChange={(value) => updateItem(index, { carbs: value })} />
-              <NutritionInput label="F" value={item.fat} onChange={(value) => updateItem(index, { fat: value })} />
+              <NutritionInput label={t('nutrition.calories')} value={item.calories} onChange={(value) => updateItem(index, { calories: value })} />
+              <NutritionInput label={t('today.protein')} value={item.protein} onChange={(value) => updateItem(index, { protein: value })} />
+              <NutritionInput label={t('today.carbs')} value={item.carbs} onChange={(value) => updateItem(index, { carbs: value })} />
+              <NutritionInput label={t('today.fat')} value={item.fat} onChange={(value) => updateItem(index, { fat: value })} />
             </View>
           </View>
         ))}
@@ -182,13 +185,13 @@ export function MealPhotoEstimateCard({
 
       {!canSave ? (
         <View style={[styles.notice, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.noticeTitle, { color: theme.warning }]}>Not enough tokens</Text>
-          <Text style={[styles.noticeText, { color: theme.mutedText }]}>Meal photo estimates cost 5 tokens.</Text>
+          <Text style={[styles.noticeTitle, { color: theme.warning }]}>{t('scanMeal.notEnoughTokens')}</Text>
+          <Text style={[styles.noticeText, { color: theme.mutedText }]}>{t('scanMeal.cost')}</Text>
           <Pressable
             accessibilityRole="button"
             onPress={onGetTokens}
             style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.chipBackground }, pressed && styles.pressed]}>
-            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>Get tokens</Text>
+            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('settings.tokens')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -201,30 +204,30 @@ export function MealPhotoEstimateCard({
           style={({ pressed }) => [
             styles.primaryButton,
             {
-              backgroundColor: theme.primary,
+              backgroundColor: theme.actionFill,
               shadowColor: theme.primary,
             },
             !canSave && styles.disabledButton,
             pressed && canSave ? styles.pressed : null,
           ]}>
-          <Text style={styles.primaryButtonText}>Save to Today</Text>
+          <Text style={styles.primaryButtonText}>{t('scanMeal.saveToToday')}</Text>
         </Pressable>
         <View style={styles.secondaryRow}>
           <Pressable
             accessibilityRole="button"
             onPress={onEdit}
             style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.chipBackground }, pressed && styles.pressed]}>
-            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>Edit photo</Text>
+            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('scanMeal.editPhoto')}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={onRetake}
             style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.chipBackground }, pressed && styles.pressed]}>
-            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>Retake photo</Text>
+            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('scanMeal.retakePhoto')}</Text>
           </Pressable>
         </View>
-        <Pressable accessibilityRole="button" onPress={onCancel} style={({ pressed }) => pressed && styles.pressed}>
-          <Text style={[styles.cancelText, { color: theme.mutedText }]}>Cancel</Text>
+        <Pressable accessibilityRole="button" onPress={onCancel} style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center' }, pressed && styles.pressed]}>
+          <Text style={[styles.cancelText, { color: theme.mutedText }]}>{t('common.cancel')}</Text>
         </Pressable>
       </View>
     </View>
@@ -276,16 +279,7 @@ function NutritionInput({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: 16,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 18,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 20,
-    elevation: 2,
-  },
+  card: { ...softShadow, padding: 16, borderRadius: 24, gap: 16, borderWidth: 1 },
   image: {
     width: '100%',
     height: 220,
@@ -310,16 +304,8 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '900',
   },
-  titleInput: {
-    margin: 0,
-    padding: 0,
-    fontSize: 24,
-    fontWeight: '900',
-  },
-  subtitle: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
+  titleInput: designTypography.sectionTitle,
+  subtitle: designTypography.caption,
   calorieBadge: {
     minWidth: 86,
     alignItems: 'center',
@@ -335,10 +321,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
   },
-  macroRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
+  macroRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   macroPill: {
     flex: 1,
     gap: 3,
@@ -378,20 +361,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  itemsTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-  },
+  itemsTitle: { ...designTypography.cardTitle, flexShrink: 1 },
   addItemText: {
     fontSize: 13,
     fontWeight: '900',
   },
-  itemCard: {
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 12,
-  },
+  itemCard: { padding: 12, borderRadius: 16, gap: 8 },
   itemTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -404,12 +379,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '900',
   },
-  removeButton: {
-    minHeight: 36,
-    justifyContent: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-  },
+  removeButton: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', borderRadius: 12 },
   removeButtonText: {
     fontSize: 12,
     fontWeight: '900',
@@ -422,27 +392,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
   },
-  nutritionGrid: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  nutritionInputWrap: {
-    flex: 1,
-    gap: 5,
-  },
+  nutritionGrid: { gap: 8, flexDirection: 'row', flexWrap: 'wrap' },
+  nutritionInputWrap: { flexBasis: '46%', flexGrow: 1, gap: 4 },
   nutritionLabel: {
     fontSize: 11,
     fontWeight: '900',
   },
-  nutritionInput: {
-    minHeight: 42,
-    borderWidth: 1,
-    borderRadius: 13,
-    paddingHorizontal: 8,
-    textAlign: 'center',
-    fontSize: 14,
-    fontWeight: '900',
-  },
+  nutritionInput: { ...designTypography.bodyStrong, minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },
   actions: {
     gap: 10,
   },

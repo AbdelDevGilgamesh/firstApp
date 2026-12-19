@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { useAppTheme } from '@/src/theme/appTheme';
 import { CalorieProvider } from '@/src/context/CalorieContext';
 import { AppDialogProvider } from '@/src/context/AppDialogContext';
 import { LanguageProvider } from '@/src/context/LanguageContext';
@@ -51,25 +51,36 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+  return (
+    <LanguageProvider>
+      <TokenProvider>
+        <CalorieProvider>
+          <ThemedStack />
+        </CalorieProvider>
+      </TokenProvider>
+    </LanguageProvider>
+  );
+}
+
+function ThemedStack() {
+  const theme = useAppTheme();
+  const base = theme.isDark ? DarkTheme : DefaultTheme;
+  const colors = {
+    ...base.colors, primary: theme.primary, background: theme.background,
+    card: theme.card, border: theme.cardBorder, text: theme.text,
+  };
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <LanguageProvider>
-        <TokenProvider>
-          <CalorieProvider>
-            <ToastProvider>
-              <AppDialogProvider>
-                <Stack>
-                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                  <Stack.Screen name="daily-nutrition-detail" options={{ headerShown: false }} />
-                  <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-                </Stack>
-              </AppDialogProvider>
-            </ToastProvider>
-          </CalorieProvider>
-        </TokenProvider>
-      </LanguageProvider>
+    <ThemeProvider value={{ ...base, colors }}>
+      <ToastProvider>
+        <AppDialogProvider>
+          <Stack>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="daily-nutrition-detail" options={{ headerShown: false }} />
+            <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+          </Stack>
+        </AppDialogProvider>
+      </ToastProvider>
     </ThemeProvider>
   );
 }

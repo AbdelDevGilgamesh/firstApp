@@ -1,13 +1,18 @@
+import { AppIllustration } from '@/src/components/AppIllustration';
+import { designTypography, softShadow } from '@/src/theme/designSystem';
+import { AppButton } from '@/src/components/AppPrimitives';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '@/src/theme/appTheme';
 
 type EmptyStateProps = {
+  actionLabel?: string;
+  onAction?: () => void;
   title: string;
   message: string;
 };
 
-export function EmptyState({ title, message }: EmptyStateProps) {
+export function EmptyState({ title, message, onAction, actionLabel }: EmptyStateProps) {
   const theme = useAppTheme();
 
   return (
@@ -18,37 +23,20 @@ export function EmptyState({ title, message }: EmptyStateProps) {
           backgroundColor: theme.card,
           borderColor: theme.cardBorder,
           borderRadius: theme.radii.xl,
-          shadowColor: theme.shadow,
         },
       ]}>
+      <AppIllustration name="leaves" size={56} />
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.message, { color: theme.mutedText }]}>{message}</Text>
+      {onAction && actionLabel ? (
+        <AppButton icon="add" label={actionLabel} onPress={onAction} />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    borderWidth: 1,
-    backgroundColor: '#FFFFFF',
-    padding: 24,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.04,
-    shadowRadius: 18,
-    elevation: 1,
-  },
-  title: {
-    color: '#1E1F24',
-    fontSize: 17,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  message: {
-    marginTop: 8,
-    color: '#6B6F76',
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-  },
+  container: { ...softShadow, alignItems: 'center', borderWidth: 1, gap: 8, padding: 16 },
+  title: { ...designTypography.cardTitle, textAlign: 'center' },
+  message: { ...designTypography.body, textAlign: 'center', marginBottom: 4 },
 });

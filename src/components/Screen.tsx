@@ -1,5 +1,5 @@
 import { PropsWithChildren } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '@/src/theme/appTheme';
@@ -11,10 +11,13 @@ type ScreenProps = PropsWithChildren<{
 export function Screen({ children, scroll = true }: ScreenProps) {
   const theme = useAppTheme();
 
+  const { width } = useWindowDimensions();
+  const paddingHorizontal = width < 380 ? theme.spacing.lg : theme.spacing.screenHorizontal;
+
   if (!scroll) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
-        <View style={[styles.content, { paddingHorizontal: theme.spacing.screenHorizontal }]}>
+        <View style={[styles.content, { paddingHorizontal }]}>
           {children}
         </View>
       </SafeAreaView>
@@ -29,7 +32,7 @@ export function Screen({ children, scroll = true }: ScreenProps) {
           styles.scrollContent,
           {
             gap: theme.spacing.lg,
-            paddingHorizontal: theme.spacing.screenHorizontal,
+            paddingHorizontal,
           },
         ]}
         keyboardDismissMode="on-drag"

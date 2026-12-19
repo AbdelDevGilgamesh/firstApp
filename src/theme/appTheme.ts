@@ -23,6 +23,8 @@ export type AppTheme = {
   mutedText: string;
   textTertiary: string;
   primary: string;
+  onPrimary: string;
+  actionFill: string;
   primarySoft: string;
   warning: string;
   warningSoft: string;
@@ -71,6 +73,8 @@ export const classicTheme: AppTheme = {
   mutedText: designColors.textSecondary,
   textTertiary: designColors.textMuted,
   primary: designColors.primary,
+  onPrimary: '#FFFFFF',
+  actionFill: designColors.primary,
   primarySoft: designColors.primarySoft,
   warning: designColors.warning,
   warningSoft: designColors.warningSoft,
@@ -94,16 +98,18 @@ export const classicTheme: AppTheme = {
 export const premiumDarkTheme: AppTheme = {
   mode: 'premiumDark',
   isDark: true,
-  background: '#09111E',
-  card: '#111A29',
-  cardAlt: '#172235',
-  cardBorder: '#26344A',
-  surfaceMuted: '#141F31',
-  text: '#F8FAFC',
-  mutedText: '#A3AEC0',
-  textTertiary: '#748197',
-  primary: '#38BDF8',
-  primarySoft: '#102642',
+  background: '#101915',
+  card: '#18231E',
+  cardAlt: '#202E27',
+  cardBorder: '#324239',
+  surfaceMuted: '#24332B',
+  text: '#F2F6F2',
+  mutedText: '#B7C5BC',
+  textTertiary: '#A1B1A7',
+  primary: '#7DDBA5',
+  onPrimary: '#10251A',
+  actionFill: '#176B45',
+  primarySoft: '#183C2B',
   warning: '#F97316',
   warningSoft: '#3B2415',
   success: '#86EFAC',
@@ -113,10 +119,10 @@ export const premiumDarkTheme: AppTheme = {
   dangerSoft: '#3B1720',
   purple: '#A78BFA',
   purpleSoft: '#2E2355',
-  inputBackground: '#172033',
-  chipBackground: '#1E293B',
-  tabBarBackground: '#0F172A',
-  tabBarBorder: '#1E293B',
+  inputBackground: '#202E27',
+  chipBackground: '#324239',
+  tabBarBackground: '#18231E',
+  tabBarBorder: '#324239',
   shadow: '#020617',
   today: todayDarkColors,
   radii: designRadii,
