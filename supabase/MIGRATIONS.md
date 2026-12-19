@@ -1,30 +1,31 @@
 # firstApp database upgrades
 
-Use PostgreSQL 15+ and the Supabase CLI. Treat schema.sql as a legacy test fixture only. Running it against a hosted project reinstalls broad anonymous policies. New changes belong in supabase/migrations with unique UTC timestamps. Do not edit a migration after deployment.
+These migrations target PostgreSQL 15+ with Supabase Auth. Use the CLI or a migration runner that records each SQL file in order in its own transaction. The original schema.sql is a historical test fixture. Never rerun it on a hosted project because it reinstalls permissive test policies.
 
-## Existing dev project
+## Deployment order
 
-1. Back up the database and verify a restore in a disposable project. Run checks/firstapp-audit.sql in the Supabase SQL editor. Confirm the nine tables, column types, indexes, foreign key names, and owner IDs match the dev model. Then run checks/firstapp-owners.sql. Investigate any nonzero result without deleting data. Check for nulls in required columns if the live schema allows them.
-2. Verify the linked project and run supabase migration list. If there are unknown remote versions, reconcile the history before proceeding. Never reset the linked project. The baseline skips all nine existing tables and stops on a partial installation. It cannot repair schema drift.
-3. Test the restore first. Run supabase db push --dry-run and inspect pending versions. Apply with supabase db push only on the intended test target. Use a quiet window. The index builds and validated keys take locks. The SQL expects a transaction per migration. For large tables plan concurrent indexes and staged validation separately.
-4. Re-run both checks. Confirm row counts, policies and grants are unchanged. Test meal creation with ingredients, embedded meals?select=*,meal_ingredients(*), meal removal, barcode rescan, streak upsert, food history, offline restart and token spending. Exercise the previous app build as well. Verify no sync errors and no data loss. The offline test does not run PostgREST or Expo.
-5. To undo an applied change, copy rollback/ownership.sql and then rollback/recent-lists.sql into separate newer timestamped migrations as appropriate. Verify the original FK definitions before reversal. Never roll back the baseline by dropping tables.
+1. Check the linked project and its migration history with supabase migration list. Resolve unknown remote versions first. Take a restorable backup and test in a disposable copy. Never reset a linked project.
+2. Run checks/firstapp-audit.sql and checks/firstapp-owners.sql. Expect nine existing tables and no owner mismatches or a completely empty app schema. Investigate unknown keys, policies, negative calories or partial installs. Do not delete mismatched rows. The first migration skips a complete existing installation.
+3. Enable anonymous sign-ins under Supabase Auth in the test environment. These create an authenticated guest identity. Protect signup with rate limits. Do not ship public guest signup without reviewing abuse controls. Guest sessions are device-bound. Clearing app data loses access unless an account recovery method was linked separately.
+4. Prepare the matching app build and stop older clients writing during rollout. Run supabase db push --dry-run and inspect the target and five versions. Apply with supabase db push to the verified test target. The first four changes are compatible with the previous client. The last migration revokes direct anonymous access and requires the matching client. Do not deploy that migration on its own to old clients.
+5. Run checks/firstapp-cutover.sql. Confirm nine protected tables, empty anon grants and read-only token access. Check counts against the backup. Verify PostgREST meal embedding, editing and deleting food, offline restart, profile updates, barcode and streak upserts, wallet history and two separate guest sessions. Never put a service-role key in Expo.
+6. For recovery, pause writes. Rehearse restore in an isolated project. Keep the restrictive access boundary. Prefer a forward fix over enabling anonymous access. The rollback files only reverse indexes and composite keys from versions 120000 and 130000 on the matching legacy schema. Do not drop the baseline or auth ownership columns.
 
-## Access boundary
+## Test profiles and access
 
-An existing project retains its current permissions. The test profile ID is not proof of identity. If anon has table access and permissive policies or RLS is disabled, do not store real user data. The composite keys enforce relationships only. They cannot authorize the caller.
+Legacy profiles and balances are retained with a null auth_owner. A local test ID is not proof of ownership. The first authenticated launch creates an isolated profile with 50 starter tokens. To keep an old test wallet, an administrator must first verify the association and bind its unclaimed profile to a known auth.users ID before its first bootstrap. Never accept a device-provided ID for automatic linking. If a new profile already exists, reconcile it offline before moving any data. The app retains cached food entries on the device and does not bulk upload another profile's history.
 
-Fresh installs omit the legacy temporary anon policies. The current no-auth test sync will not work on a fresh private project. Keep local storage enabled. Before using hosted sync with real people, add authenticated sessions, migrate ownership from a verified mapping, deny anonymous access, and move wallet mutations to trusted atomic operations with idempotency keys. Test two accounts and the anonymous role over the API. Never embed privileged keys in Expo.
+New guest profiles cannot issue credits. The original test buttons require firstapp_tester set to boolean true in trusted Auth app_metadata and a refreshed session. Do not grant this to real customers. Token prices are fixed in firstapp_token. The database serializes each wallet change and records its transaction together. A transport retry reuses the same key. Food saves, provider usage and wallet changes are separate operations. Do not rely on a client-side call as payment enforcement for an AI service.
 
-## Repeatable checks
+## Future changes and testing
 
-From the repository root in a disposable checkout run
+Create new files with supabase migration new short_name. Never edit applied migrations. Add tests that exercise clean installs and upgrades. For local checks in a disposable checkout with dependencies installed run
 
     npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3
     node scripts/firstapp-db-test.mjs
+    node scripts/firstapp-auth-test.mjs
+    node scripts/firstapp-client-test.mjs
+    npx tsc --noEmit
+    node --import tsx scripts/checkMissingTranslations.ts
 
-The test uses in-memory PostgreSQL, mock roles and an auth.uid stub. It reads the original schema fixture, tests fresh and legacy upgrades, and never connects to the linked project. For the next migration use supabase migration new short_name, add upgrade assertions to this script and test a clean local rebuild and a restored copy. Do not assume the mock validates RLS.
-
-## Query scope
-
-The new indexes serve recent rows by user and creation time. Full sync still fetches every row and may sort. Do not add a global limit to those services. A future recent-only view can page separately using a stable ordering with an ID tie-breaker. Measure the actual plan first.
+The tests use in-memory PostgreSQL and simulated session claims. They never access the linked project. The indexes serve recent-item queries. Existing full sync may still sort. Do not cap the full sync query without a separate paging strategy.

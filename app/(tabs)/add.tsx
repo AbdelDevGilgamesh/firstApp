@@ -11,7 +11,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadProfileId } from '@/src/services/sessionProfile';
 import { useFocusEffect } from '@react-navigation/native';
 import { ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -102,8 +102,6 @@ const PRIORITY_CATEGORIES = [
   'Prepared meals',
 ];
 const CATEGORY_ICON_FALLBACK: ComponentProps<typeof Ionicons>['name'] = 'sparkles-outline';
-const TEST_PROFILE_ID_KEY = 'testProfileId';
-const LEGACY_TEST_PROFILE_ID_KEY = 'calorie-tracker.test-profile-id';
 const MEAL_PHOTO_TOKEN_COST = 5;
 const AI_AUTOFILL_TOKEN_COST = 1;
 const DEFAULT_MEAL_LABELS = [
@@ -425,17 +423,6 @@ function FieldError({ message }: { message?: string | null }) {
   return <Text style={styles.errorText}>{message}</Text>;
 }
 
-async function loadTestProfileId() {
-  try {
-    return (
-      (await AsyncStorage.getItem(TEST_PROFILE_ID_KEY)) ??
-      (await AsyncStorage.getItem(LEGACY_TEST_PROFILE_ID_KEY))
-    );
-  } catch (error) {
-    console.warn('Failed to load testProfileId for scanned food sync.', error);
-    return null;
-  }
-}
 
 type OpenFoodFactsProduct = {
   code?: string;
@@ -1849,16 +1836,16 @@ export default function AddFoodScreen() {
   }
 
   async function saveScannedFoodToSupabase(scannedBarcode: string, product: FoodDefinition) {
-    const testProfileId = await loadTestProfileId();
+    const profileId = await loadProfileId();
 
-    if (!testProfileId) {
+    if (!profileId) {
       return;
     }
 
     const calories = Math.round(product.calories);
     const baseCalories = Math.round(product.baseCalories ?? product.calories);
     const mappedScannedFood = {
-      user_id: testProfileId,
+      user_id: profileId,
       barcode: product.barcode ?? scannedBarcode,
       food_key: product.id ?? scannedBarcode,
       name: product.name,
@@ -1990,7 +1977,10 @@ export default function AddFoodScreen() {
     }
 
     const product = pendingScannedFood;
-    await spendTokens(2, 'scan_food');
+    if (!(await spendTokens(2, 'scan_food'))) {
+      showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
+      return;
+    }
     setPendingScannedFood(null);
     setActiveMode('find');
     openFoodDetails(product);
@@ -2497,7 +2487,10 @@ export default function AddFoodScreen() {
       const cachedFood = templateToFoodDefinition(cachedTemplate);
 
       await saveScannedFoodToSupabase(nutritionFactsBarcode, cachedFood);
-      await spendTokens(2, 'scan_food');
+      if (!(await spendTokens(2, 'scan_food'))) {
+        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
+        return;
+      }
       resetNutritionFactsFlow();
       setPendingScannedFood(cachedFood);
       showToast({
@@ -2880,7 +2873,10 @@ export default function AddFoodScreen() {
     setCommittedMealName(nextMeal.name);
     setMealName(nextMeal.name);
     setIsMealNameEditing(false);
-    await spendTokens(1, 'add_meal');
+    if (!(await spendTokens(1, 'add_meal'))) {
+      showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
+      return;
+    }
     showMealSavedDialog({ meal: nextMeal, totals: mealTotals });
     return nextMeal;
   }
@@ -2985,7 +2981,10 @@ export default function AddFoodScreen() {
       setMealName(nextMeal.name);
       setMealIngredients(nextIngredients);
       setIsMealNameEditing(false);
-      await spendTokens(1, 'add_meal');
+      if (!(await spendTokens(1, 'add_meal'))) {
+        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
+        return;
+      }
       showMealSavedDialog({ meal: nextMeal, totals: nextTotals });
     } finally {
       setIsSaving(false);
@@ -3021,7 +3020,10 @@ export default function AddFoodScreen() {
       baseFat: round(mealTotals.fat),
       mealLabel: effectiveMealLabel,
     });
-    await spendTokens(1, 'add_meal');
+    if (!(await spendTokens(1, 'add_meal'))) {
+      showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
+      return;
+    }
     router.push('/');
   }
 
@@ -3056,7 +3058,10 @@ export default function AddFoodScreen() {
 
     if (manualBarcode) {
       await saveScannedFoodToSupabase(manualBarcode, nextFood);
-      await spendTokens(2, 'scan_food');
+      if (!(await spendTokens(2, 'scan_food'))) {
+        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
+        return;
+      }
     }
 
     setSelectedFood(nextFood);
@@ -3136,7 +3141,10 @@ export default function AddFoodScreen() {
           };
 
           await saveScannedFoodToSupabase(manualBarcode, scannedFood);
-          await spendTokens(2, 'scan_food');
+          if (!(await spendTokens(2, 'scan_food'))) {
+            showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
+            return;
+          }
         }
         resetForm();
       }

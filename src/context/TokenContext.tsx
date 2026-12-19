@@ -9,14 +9,8 @@ import {
   useState,
 } from 'react';
 
-import {
-  create as createTokenWallet,
-  createProfile,
-  createTransaction as createDbTokenTransaction,
-  getProfile,
-  listByUserId,
-  update as updateTokenWallet,
-} from '@/src/services/tokenDbService';
+import { isSupabaseConfigured } from '@/src/lib/supabase';
+import { changeWallet, readWallet } from '@/src/services/tokenDbService';
 
 export type TokenTransaction = {
   id: string;
@@ -36,7 +30,10 @@ type SpendReason =
   | 'internet_product_lookup';
 
 type TokenContextValue = {
-  addTokens: (amount: number) => Promise<void>;
+  walletReady: boolean;
+  retryWallet: () => void;
+  canAddTestTokens: boolean;
+  addTokens: (amount: number) => Promise<boolean>;
   canSpendTokens: (amount: number) => boolean;
   getTokenBalance: () => number;
   isLoading: boolean;
@@ -46,10 +43,8 @@ type TokenContextValue = {
   transactions: TokenTransaction[];
 };
 
-const TOKEN_BALANCE_KEY = 'calorie-tracker.token-balance';
-const TOKEN_TRANSACTIONS_KEY = 'calorie-tracker.token-transactions';
-const TEST_PROFILE_ID_KEY = 'testProfileId';
-const LEGACY_TEST_PROFILE_ID_KEY = 'calorie-tracker.test-profile-id';
+const TOKEN_BALANCE_KEY = isSupabaseConfigured ? 'firstapp.session-balance' : 'calorie-tracker.token-balance';
+const TOKEN_TRANSACTIONS_KEY = isSupabaseConfigured ? 'firstapp.session-transactions' : 'calorie-tracker.token-transactions';
 const INITIAL_TOKENS = 50;
 const INITIAL_REASON = 'Free starter tokens';
 const SPEND_REASON_LABELS: Record<SpendReason, string> = {
@@ -78,14 +73,6 @@ function createTransaction(
     reason,
     createdAt: now.toISOString(),
   };
-}
-
-function createUuid() {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
-    const value = Math.floor(Math.random() * 16);
-    const nextValue = char === 'x' ? value : (value & 0x3) | 0x8;
-    return nextValue.toString(16);
-  });
 }
 
 async function safeGetItem(key: string) {
@@ -126,10 +113,6 @@ function parseTransactions(value: string | null) {
   }
 }
 
-function hasInitialTransaction(transactions: TokenTransaction[]) {
-  return transactions.some((transaction) => transaction.type === 'initial');
-}
-
 function mapDbTransaction(transaction: {
   id: string;
   type: TokenTransaction['type'];
@@ -141,88 +124,9 @@ function mapDbTransaction(transaction: {
     id: transaction.id,
     type: transaction.type,
     amount: transaction.amount,
-    reason: transaction.reason,
+    reason: Object.prototype.hasOwnProperty.call(SPEND_REASON_LABELS, transaction.reason)
+      ? SPEND_REASON_LABELS[transaction.reason as SpendReason] : transaction.reason,
     createdAt: transaction.created_at,
-  };
-}
-
-async function loadOrCreateTestProfileId() {
-  const storedProfileId =
-    (await safeGetItem(TEST_PROFILE_ID_KEY)) ?? (await safeGetItem(LEGACY_TEST_PROFILE_ID_KEY));
-
-  if (storedProfileId) {
-    const existingProfile =
-      (await getProfile(storedProfileId)) ??
-      (await createProfile({
-        id: storedProfileId,
-        display_name: 'Local Test User',
-      }));
-
-    if (existingProfile) {
-      await safeSetItem(TEST_PROFILE_ID_KEY, storedProfileId);
-      return storedProfileId;
-    }
-  }
-
-  const requestedProfileId = createUuid();
-  const profile = await createProfile({
-    id: requestedProfileId,
-    display_name: 'Local Test User',
-  });
-
-  if (!profile) {
-    return null;
-  }
-
-  await safeSetItem(TEST_PROFILE_ID_KEY, profile.id);
-  return profile.id;
-}
-
-async function syncWalletFromSupabase(
-  localBalance: number,
-  localTransactions: TokenTransaction[],
-) {
-  const profileId = await loadOrCreateTestProfileId();
-
-  if (!profileId) {
-    return null;
-  }
-
-  const { wallet, transactions: dbTransactions } = await listByUserId(profileId);
-
-  if (wallet) {
-    return {
-      profileId,
-      walletId: wallet.id,
-      balance: wallet.balance,
-      transactions: dbTransactions.map(mapDbTransaction),
-    };
-  }
-
-  const nextWallet = await createTokenWallet(
-    {
-      user_id: profileId,
-      balance: INITIAL_TOKENS,
-    },
-    {
-      user_id: profileId,
-      type: 'initial',
-      amount: INITIAL_TOKENS,
-      reason: INITIAL_REASON,
-    },
-  );
-
-  if (!nextWallet) {
-    return null;
-  }
-
-  const { transactions: nextDbTransactions } = await listByUserId(profileId);
-
-  return {
-    profileId,
-    walletId: nextWallet.id,
-    balance: nextWallet.balance,
-    transactions: nextDbTransactions.map(mapDbTransaction),
   };
 }
 
@@ -230,210 +134,96 @@ export function TokenProvider({ children }: PropsWithChildren) {
   const [tokenBalance, setTokenBalance] = useState(INITIAL_TOKENS);
   const [transactions, setTransactions] = useState<TokenTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [testProfileId, setTestProfileId] = useState<string | null>(null);
-  const [walletId, setWalletId] = useState<string | null>(null);
-  const mutationVersionRef = useRef(0);
+  const [attempt, retry] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [canAddTestTokens, setTester] = useState(!isSupabaseConfigured);
+  const current = useRef({ balance: 0, history: [] as TokenTransaction[] });
+  const busy = useRef(false);
+
+  async function commit(balance: number, history: TokenTransaction[]) {
+    current.current = { balance, history };
+    setTokenBalance(balance);
+    setTransactions(history);
+    await saveTokenState(balance, history);
+  }
 
   useEffect(() => {
-    let isMounted = true;
-
+    let mounted = true;
     async function hydrate() {
       try {
-        const [rawBalance, rawTransactions] = await Promise.all([
-          safeGetItem(TOKEN_BALANCE_KEY),
-          safeGetItem(TOKEN_TRANSACTIONS_KEY),
-        ]);
-        const parsedTransactions = parseTransactions(rawTransactions);
-
-        let localBalance = INITIAL_TOKENS;
-        let localTransactions = parsedTransactions;
-
-        if (rawBalance === null || rawBalance === undefined) {
-          const initialTransaction = createTransaction('initial', INITIAL_TOKENS, INITIAL_REASON);
-          localTransactions = [initialTransaction];
-
-          if (isMounted) {
-            setTokenBalance(INITIAL_TOKENS);
-            setTransactions(localTransactions);
-          }
-
-          await saveTokenState(INITIAL_TOKENS, localTransactions);
-        } else {
-          const savedBalance = Number(rawBalance);
-
-          if (Number.isFinite(savedBalance)) {
-            localBalance = savedBalance;
-          }
-
-          if (localBalance === 0 && !hasInitialTransaction(parsedTransactions)) {
-            localBalance = INITIAL_TOKENS;
-            localTransactions = [
-              createTransaction('initial', INITIAL_TOKENS, INITIAL_REASON),
-              ...parsedTransactions,
-            ];
-            await saveTokenState(localBalance, localTransactions);
-          }
-
-          if (isMounted) {
-            setTokenBalance(localBalance);
-            setTransactions(localTransactions);
-          }
+        const raw = await safeGetItem(TOKEN_BALANCE_KEY);
+        const history = parseTransactions(await safeGetItem(TOKEN_TRANSACTIONS_KEY));
+        const balance = raw !== null && Number.isSafeInteger(Number(raw)) && Number(raw) >= 0
+          ? Number(raw) : INITIAL_TOKENS;
+        if (!mounted) return;
+        setTokenBalance(balance);
+        setTransactions(history);
+        if (!isSupabaseConfigured) {
+          await commit(balance, raw === null ? [createTransaction('initial', balance, INITIAL_REASON)] : history);
+          if (mounted) setReady(true);
+          return;
         }
-
-        if (!Number.isFinite(Number(rawBalance)) && rawBalance !== null && rawBalance !== undefined) {
-          const initialTransaction = createTransaction('initial', INITIAL_TOKENS, INITIAL_REASON);
-          localBalance = INITIAL_TOKENS;
-          localTransactions = [initialTransaction, ...parsedTransactions];
-
-          if (isMounted) {
-            setTokenBalance(localBalance);
-            setTransactions(localTransactions);
-          }
-
-          await saveTokenState(localBalance, localTransactions);
-        }
-
-        if (isMounted) {
-          setIsLoading(false);
-        }
-
-        const syncMutationVersion = mutationVersionRef.current;
-        const remoteState = await syncWalletFromSupabase(localBalance, localTransactions);
-
-        if (remoteState && isMounted) {
-          setTestProfileId(remoteState.profileId);
-          setWalletId(remoteState.walletId);
-
-          if (mutationVersionRef.current !== syncMutationVersion) {
-            return;
-          }
-
-          setTokenBalance(remoteState.balance);
-          setTransactions(remoteState.transactions.length > 0 ? remoteState.transactions : localTransactions);
-          await saveTokenState(
-            remoteState.balance,
-            remoteState.transactions.length > 0 ? remoteState.transactions : localTransactions,
-          );
-        }
-      } catch (error) {
-        console.warn('Failed to load token state.', error);
-        const initialTransaction = createTransaction('initial', INITIAL_TOKENS, INITIAL_REASON);
-
-        if (isMounted) {
-          setTokenBalance(INITIAL_TOKENS);
-          setTransactions([initialTransaction]);
-        }
+        const remote = await readWallet();
+        if (!mounted || !remote) return;
+        setTester(remote.tester);
+        await commit(remote.balance, remote.transactions.map(mapDbTransaction));
+        if (mounted) setReady(true);
+      } catch {
+        console.warn('Wallet unavailable. Cached balance is read-only.');
       } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        if (mounted) setIsLoading(false);
       }
     }
-
-    hydrate();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    void hydrate();
+    return () => { mounted = false; };
+  }, [attempt]);
 
   function getTokenBalance() {
     return tokenBalance;
   }
 
   function canSpendTokens(amount: number) {
-    return tokenBalance >= amount;
+    return ready && !busy.current && Number.isSafeInteger(amount) && amount > 0 && current.current.balance >= amount;
+  }
+
+  async function mutate(amount: number, action: SpendReason | 'test_100' | 'test_200') {
+    if (!ready || busy.current) return false;
+    busy.current = true;
+    try {
+      const local = createTransaction(amount > 0 ? 'purchase_test' : 'spend', amount,
+        action === 'test_100' || action === 'test_200' ? 'Test purchase' : SPEND_REASON_LABELS[action]);
+      if (!isSupabaseConfigured) {
+        await commit(current.current.balance + amount, [local, ...current.current.history]);
+        return true;
+      }
+      const result = await changeWallet(action, local.id);
+      if (!result) return false;
+      const item = mapDbTransaction(result.transaction);
+      await commit(result.balance, [item, ...current.current.history.filter(t => t.id !== item.id)]);
+      return true;
+    } catch {
+      console.warn('Wallet change could not be confirmed.');
+      return false;
+    } finally {
+      busy.current = false;
+    }
   }
 
   async function addTokens(amount: number) {
-    mutationVersionRef.current += 1;
-    const transaction = createTransaction('purchase_test', amount, 'Test purchase');
-    const nextBalance = tokenBalance + amount;
-    const nextTransactions = [transaction, ...transactions];
-
-    setTokenBalance(nextBalance);
-    setTransactions(nextTransactions);
-    await saveTokenState(nextBalance, nextTransactions);
-
-    if (!testProfileId || !walletId) {
-      console.warn('Supabase token wallet unavailable. Saved token purchase locally only.');
-      return;
-    }
-
-    try {
-      const updatedWallet = await updateTokenWallet(walletId, { balance: nextBalance });
-
-      if (!updatedWallet) {
-        return;
-      }
-
-      const dbTransaction = await createDbTokenTransaction({
-        user_id: testProfileId,
-        wallet_id: walletId,
-        type: 'purchase_test',
-        amount,
-        reason: 'Test purchase',
-      });
-
-      if (dbTransaction) {
-        const syncedTransactions = [mapDbTransaction(dbTransaction), ...transactions];
-        setTransactions(syncedTransactions);
-        await saveTokenState(nextBalance, syncedTransactions);
-      }
-    } catch (error) {
-      console.warn('Failed to sync token purchase to Supabase.', error);
-    }
+    if (!canAddTestTokens || (amount !== 100 && amount !== 200)) return false;
+    return mutate(amount, amount === 100 ? 'test_100' : 'test_200');
   }
 
   async function spendTokens(amount: number, reason: SpendReason) {
-    if (!canSpendTokens(amount)) {
-      return false;
-    }
-
-    mutationVersionRef.current += 1;
-    const label = SPEND_REASON_LABELS[reason];
-    const transaction = createTransaction('spend', -amount, label);
-    const nextBalance = tokenBalance - amount;
-    const nextTransactions = [transaction, ...transactions];
-
-    setTokenBalance(nextBalance);
-    setTransactions(nextTransactions);
-    await saveTokenState(nextBalance, nextTransactions);
-
-    if (!testProfileId || !walletId) {
-      console.warn('Supabase token wallet unavailable. Saved token spend locally only.');
-      return true;
-    }
-
-    try {
-      const updatedWallet = await updateTokenWallet(walletId, { balance: nextBalance });
-
-      if (!updatedWallet) {
-        return true;
-      }
-
-      const dbTransaction = await createDbTokenTransaction({
-        user_id: testProfileId,
-        wallet_id: walletId,
-        type: 'spend',
-        amount: -amount,
-        reason: label,
-      });
-
-      if (dbTransaction) {
-        const syncedTransactions = [mapDbTransaction(dbTransaction), ...transactions];
-        setTransactions(syncedTransactions);
-        await saveTokenState(nextBalance, syncedTransactions);
-      }
-    } catch (error) {
-      console.warn('Failed to sync token spend to Supabase.', error);
-    }
-
-    return true;
+    if (!canSpendTokens(amount)) return false;
+    return mutate(-amount, reason);
   }
 
   const value = useMemo(
     () => ({
+      walletReady: ready,
+      retryWallet: () => { setIsLoading(true); retry(n => n + 1); },
+      canAddTestTokens,
       addTokens,
       canSpendTokens,
       getTokenBalance,
@@ -443,7 +233,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
       tokenBalance,
       transactions,
     }),
-    [isLoading, testProfileId, tokenBalance, transactions, walletId],
+    [isLoading, ready, canAddTestTokens, tokenBalance, transactions],
   );
 
   return <TokenContext.Provider value={value}>{children}</TokenContext.Provider>;

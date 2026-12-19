@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState, Platform } from 'react-native';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
@@ -7,6 +9,7 @@ export type Database = {
     Tables: {
       profiles: {
         Row: {
+          auth_owner: string | null;
           id: string;
           display_name: string | null;
           nutrition_goal: string | null;
@@ -83,6 +86,7 @@ export type Database = {
       };
       token_transactions: {
         Row: {
+          request_key: string | null;
           id: string;
           user_id: string;
           wallet_id: string | null;
@@ -190,7 +194,7 @@ export type Database = {
           category: string | null;
           base_quantity: number;
           unit: string;
-          calories: number;
+          calories: number | null;
           base_calories: number | null;
           protein: number;
           carbs: number;
@@ -245,10 +249,10 @@ export type Database = {
           id: string;
           user_id: string;
           name: string;
-          category: string;
-          source: string;
-          base_quantity: number;
-          unit: string;
+          category: string | null;
+          source: string | null;
+          base_quantity: number | null;
+          unit: string | null;
           calories: number;
           protein: number;
           carbs: number;
@@ -290,6 +294,8 @@ export type Database = {
       };
       meal_ingredients: {
         Row: {
+          food_key: string | null;
+          quantity_value: number | null;
           id: string;
           meal_id: string;
           user_id: string;
@@ -365,9 +371,9 @@ export type Database = {
           protein: number;
           carbs: number;
           fat: number;
-          base_protein: number;
-          base_carbs: number;
-          base_fat: number;
+          base_protein: number | null;
+          base_carbs: number | null;
+          base_fat: number | null;
           keywords: string[];
           serving_presets: Json | null;
           source: 'barcode';
@@ -454,5 +460,19 @@ const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl as string, supabaseAnonKey as string)
+  ? createClient(supabaseUrl as string, supabaseAnonKey as string, {
+      auth: {
+        ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: false,
+      },
+    })
   : null;
+
+if (supabase && Platform.OS !== 'web') {
+  AppState.addEventListener('change', state => {
+    if (state === 'active') void supabase.auth.startAutoRefresh();
+    else void supabase.auth.stopAutoRefresh();
+  });
+}

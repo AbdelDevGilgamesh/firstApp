@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactNode } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadProfileId } from '@/src/services/sessionProfile';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -43,8 +43,6 @@ type SettingsPanel =
   | 'about';
 type NutritionProfileStep = 'goal' | 'style' | 'bodyInfo' | 'targets';
 const WATER_UNLOCK_COST = 20;
-const TEST_PROFILE_ID_KEY = 'testProfileId';
-const LEGACY_TEST_PROFILE_ID_KEY = 'calorie-tracker.test-profile-id';
 
 const GOAL_OPTIONS: Array<{ value: NutritionGoal; subtitleKey: string }> = [
   { value: 'maintain', subtitleKey: 'nutritionProfile.maintainSubtitle' },
@@ -87,17 +85,6 @@ const PACE_OPTIONS: Array<{ value: TargetPace; labelKey: string }> = [
   { value: 'aggressive', labelKey: 'nutritionProfile.aggressive' },
 ];
 
-async function loadTestProfileId() {
-  try {
-    return (
-      (await AsyncStorage.getItem(TEST_PROFILE_ID_KEY)) ??
-      (await AsyncStorage.getItem(LEGACY_TEST_PROFILE_ID_KEY))
-    );
-  } catch (error) {
-    console.warn('Failed to load testProfileId for nutrition profile sync.', error);
-    return null;
-  }
-}
 
 export default function SettingsScreen() {
   const theme = useAppTheme();
@@ -118,7 +105,7 @@ export default function SettingsScreen() {
     waterGoalGlasses,
     waterIntakeUnlocked,
   } = useCalories();
-  const { addTokens, canSpendTokens, spendTokens, tokenBalance, transactions } = useTokens();
+  const { walletReady, retryWallet, isLoading: walletLoading, canAddTestTokens, addTokens, canSpendTokens, spendTokens, tokenBalance, transactions } = useTokens();
   const [activePanel, setActivePanel] = useState<SettingsPanel>('main');
   const [goal, setGoal] = useState(String(dailyGoal));
   const [waterGoal, setWaterGoal] = useState(String(waterGoalGlasses));
@@ -404,10 +391,10 @@ export default function SettingsScreen() {
         fat: nextTargets.fat,
       });
 
-      const testProfileId = await loadTestProfileId();
+      const profileId = await loadProfileId();
 
-      if (testProfileId) {
-        await updateProfileNutrition(testProfileId, nextProfile);
+      if (profileId) {
+        await updateProfileNutrition(profileId, nextProfile);
       }
 
       setHasSavedNutritionTargets(true);
@@ -487,7 +474,7 @@ export default function SettingsScreen() {
     setIsAddingTokens(true);
 
     try {
-      await addTokens(amount);
+      if (!(await addTokens(amount))) showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
     } finally {
       setIsAddingTokens(false);
     }
@@ -558,13 +545,19 @@ export default function SettingsScreen() {
             </View>
             <View style={styles.tokenBalanceTextGroup}>
               <Text style={[styles.sectionTitle, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
-              <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.testModeNoPayment')}</Text>
+              {canAddTestTokens && <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.testModeNoPayment')}</Text>}
             </View>
             <View style={[styles.tokenBalancePlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
               <Ionicons name="add" size={20} color="#FFFFFF" />
             </View>
           </View>
-          <View style={styles.planRow}>
+          {!walletReady && !walletLoading && (
+            <Pressable accessibilityRole="button" onPress={retryWallet}>
+              <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.walletUnavailable')}</Text>
+              <Text style={[styles.sectionTitle, { color: theme.success }]}>{t('scanProduct.tryAgain')}</Text>
+            </Pressable>
+          )}
+          {canAddTestTokens && <View style={styles.planRow}>
             <TokenPlan
               amount={100}
               disabled={isAddingTokens}
@@ -577,7 +570,7 @@ export default function SettingsScreen() {
               price="$5"
               onPress={() => handleAddTestTokens(200)}
             />
-          </View>
+          </View>}
         </SettingsCard>
         <SettingsCard>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.recentTransactions')}</Text>

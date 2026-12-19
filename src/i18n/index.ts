@@ -13,6 +13,7 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'settings.walletUnavailable': 'Token change could not be confirmed. Check your balance.',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
@@ -389,6 +390,7 @@ const en: TranslationMap = {
 
 const fr: TranslationMap = {
   ...en,
+  'settings.walletUnavailable': 'Modification non confirmée. Vérifiez votre solde.',
   'common.save': 'Enregistrer',
   'common.cancel': 'Annuler',
   'common.close': 'Fermer',
@@ -514,6 +516,7 @@ const fr: TranslationMap = {
 
 const es: TranslationMap = {
   ...en,
+  'settings.walletUnavailable': 'Cambio sin confirmar. Revisa tu saldo.',
   'common.save': 'Guardar',
   'common.cancel': 'Cancelar',
   'common.close': 'Cerrar',
@@ -622,6 +625,7 @@ const es: TranslationMap = {
 
 const ar: TranslationMap = {
   ...en,
+  'settings.walletUnavailable': 'تعذر تأكيد العملية. تحقق من رصيدك.',
   'common.save': 'حفظ',
   'common.cancel': 'إلغاء',
   'common.close': 'إغلاق',
@@ -730,6 +734,7 @@ const ar: TranslationMap = {
 
 const zh: TranslationMap = {
   ...en,
+  'settings.walletUnavailable': '未能确认代币变动，请检查余额。',
   'common.save': '保存',
   'common.cancel': '取消',
   'common.close': '关闭',
@@ -838,6 +843,7 @@ const zh: TranslationMap = {
 
 const pt: TranslationMap = {
   ...en,
+  'settings.walletUnavailable': 'Alteração não confirmada. Confira seu saldo.',
   'common.save': 'Salvar',
   'common.cancel': 'Cancelar',
   'common.close': 'Fechar',
@@ -946,6 +952,7 @@ const pt: TranslationMap = {
 
 const de: TranslationMap = {
   ...en,
+  'settings.walletUnavailable': 'Änderung nicht bestätigt. Bitte Guthaben prüfen.',
   'common.save': 'Speichern',
   'common.cancel': 'Abbrechen',
   'common.close': 'Schließen',
