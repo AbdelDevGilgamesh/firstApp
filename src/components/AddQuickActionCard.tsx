@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { PressableScale } from '@/src/components/PressableScale';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { designTypography } from '@/src/theme/designSystem';
@@ -14,19 +14,15 @@ type Props = {
 
 export function AddQuickActionCard({ icon, onPress, style, subtitle, title }: Props) {
   const theme = useAppTheme();
+  const scan = icon === 'barcode-outline' || icon === 'camera-outline';
   return (
-    <PressableScale accessibilityRole="button" onPress={onPress} wrapperStyle={style}
-      style={[styles.row, { borderColor: theme.cardBorder }]}>
-      <Ionicons color={theme.primary} name={icon} size={23} />
-      <View style={styles.copy}>
-        <Text style={[designTypography.label, {color: theme.text}]}>{title}</Text>
-        <Text style={[designTypography.caption, {color: theme.mutedText}]}>{subtitle}</Text>
+    <PressableScale accessibilityRole="button" accessibilityHint={subtitle} onPress={onPress} wrapperStyle={style}
+      style={{ alignItems: 'center', gap: 8, paddingVertical: 4 }}>
+      <View style={{ width: 52, height: 52, borderRadius: 18, justifyContent: 'center', alignItems: 'center',
+        backgroundColor: scan ? theme.actionFill : theme.surfaceMuted }}>
+        <Ionicons color={scan ? '#FFF' : theme.text} name={icon} size={26} />
       </View>
+      <Text style={[designTypography.caption, { color: theme.text, textAlign: 'center' }]}>{title}</Text>
     </PressableScale>
   );
 }
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 72,
-    flex: 1, paddingVertical: 12, borderBottomWidth: 1 },
-  copy: { flex: 1, gap: 2 },
-});

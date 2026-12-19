@@ -14,6 +14,8 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 
 const en: TranslationMap = {
   'add.browse': 'Browse foods',
+  'add.emptyFavorites': 'Tap the star beside a food to save it here.',
+  'add.emptyRecent': 'Foods you log from the list will appear here.',
   'settings.walletUnavailable': 'Token change could not be confirmed. Check your balance.',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
@@ -449,6 +451,21 @@ const en: TranslationMap = {
 const fr: TranslationMap = {
   ...en,
   'add.browse': 'Aliments',
+  'today.recent': 'Récents',
+  'today.favorites': 'Favoris',
+  'today.foodsToday': 'Repas du jour',
+  'today.scanFood': 'Scanner',
+  'today.prepareMeal': 'Préparer',
+  'today.noFoodsYet': 'Aucun repas enregistré',
+  'today.addFirstFood': 'Ajoutez un aliment pour commencer.',
+  'settings.account': 'Compte',
+  'settings.yourProfile': 'Votre profil',
+  'settings.preferences': 'Préférences',
+  'settings.tracking': 'Suivi',
+  'settings.supportAbout': 'Aide et informations',
+  'settings.dailyStreak': 'Série en cours',
+  'add.emptyFavorites': 'Touchez l’étoile pour ajouter un favori.',
+  'add.emptyRecent': 'Vos aliments enregistrés apparaîtront ici.',
   'settings.walletUnavailable': 'Modification non confirmée. Vérifiez votre solde.',
   'common.save': 'Enregistrer',
   'common.cancel': 'Annuler',
@@ -633,6 +650,8 @@ const fr: TranslationMap = {
 const es: TranslationMap = {
   ...en,
   'add.browse': 'Alimentos',
+  'add.emptyFavorites': 'Toca la estrella para guardar un favorito.',
+  'add.emptyRecent': 'Aquí aparecerán los alimentos que registres.',
   'settings.walletUnavailable': 'Cambio sin confirmar. Revisa tu saldo.',
   'common.save': 'Guardar',
   'common.cancel': 'Cancelar',
@@ -800,6 +819,8 @@ const es: TranslationMap = {
 const ar: TranslationMap = {
   ...en,
   'add.browse': 'تصفح الأطعمة',
+  'add.emptyFavorites': 'اضغط على النجمة لحفظ الطعام هنا.',
+  'add.emptyRecent': 'ستظهر هنا الأطعمة التي تسجلها.',
   'settings.walletUnavailable': 'تعذر تأكيد العملية. تحقق من رصيدك.',
   'common.save': 'حفظ',
   'common.cancel': 'إلغاء',
@@ -967,6 +988,8 @@ const ar: TranslationMap = {
 const zh: TranslationMap = {
   ...en,
   'add.browse': '浏览食物',
+  'add.emptyFavorites': '点按星标即可收藏食物。',
+  'add.emptyRecent': '你记录的食物会显示在这里。',
   'settings.walletUnavailable': '未能确认代币变动，请检查余额。',
   'common.save': '保存',
   'common.cancel': '取消',
@@ -1134,6 +1157,8 @@ const zh: TranslationMap = {
 const pt: TranslationMap = {
   ...en,
   'add.browse': 'Alimentos',
+  'add.emptyFavorites': 'Toque na estrela para guardar um favorito.',
+  'add.emptyRecent': 'Os alimentos registrados aparecerão aqui.',
   'settings.walletUnavailable': 'Alteração não confirmada. Confira seu saldo.',
   'common.save': 'Salvar',
   'common.cancel': 'Cancelar',
@@ -1301,6 +1326,8 @@ const pt: TranslationMap = {
 const de: TranslationMap = {
   ...en,
   'add.browse': 'Lebensmittel',
+  'add.emptyFavorites': 'Tippe auf den Stern, um ein Lebensmittel zu speichern.',
+  'add.emptyRecent': 'Hier erscheinen deine protokollierten Lebensmittel.',
   'settings.walletUnavailable': 'Änderung nicht bestätigt. Bitte Guthaben prüfen.',
   'common.save': 'Speichern',
   'common.cancel': 'Abbrechen',

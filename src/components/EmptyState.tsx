@@ -1,4 +1,4 @@
-import { Harvest } from '@/src/components/Harvest';
+import { Ionicons } from '@expo/vector-icons';
 import { designTypography } from '@/src/theme/designSystem';
 import { AppButton } from '@/src/components/AppPrimitives';
 import { StyleSheet, Text, View } from 'react-native';
@@ -25,7 +25,7 @@ export function EmptyState({ title, message, onAction, actionLabel }: EmptyState
           borderRadius: theme.radii.xl,
         },
       ]}>
-      <Harvest width={132} />
+      <Ionicons name="restaurant-outline" size={36} color={theme.primary} />
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.message, { color: theme.mutedText }]}>{message}</Text>
       {onAction && actionLabel ? (

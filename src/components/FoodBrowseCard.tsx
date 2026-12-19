@@ -23,7 +23,7 @@ export function FoodBrowseCard({
 }: FoodBrowseCardProps) {
   const theme = useAppTheme();
   const { t } = useLanguage();
-  const calorieColor = theme.today.caloriesGreen;
+  const calorieColor = theme.text;
 
   return (
     <PressableScale
@@ -37,7 +37,7 @@ export function FoodBrowseCard({
           borderColor: theme.cardBorder,
         },
       ]}>
-      <FoodThumbnail category={food.category} size={40} />
+      <FoodThumbnail category={food.category} name={food.name} size={46} />
 
       <View style={styles.content}>
         <Text ellipsizeMode="tail" numberOfLines={2} style={[styles.name, { color: theme.text }]}>
@@ -84,11 +84,11 @@ export function FoodBrowseCard({
             style={[
               styles.addButton,
               {
-                backgroundColor: theme.actionFill,
+                backgroundColor: theme.primarySoft,
                 shadowColor: theme.primary,
               },
             ]}>
-            <Ionicons color="#FFFFFF" name="add" size={19} />
+            <Ionicons color={theme.primary} name="add" size={19} />
           </View>
         </View>
       </View>
@@ -101,10 +101,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, paddingVertical: 12 },
   content: {
     flex: 1,
-    gap: 4,
+    gap: 2,
     minWidth: 0,
   },
-  name: { ...designTypography.bodyStrong, fontWeight: '700' },
+  name: { ...designTypography.bodyStrong, fontWeight: '600' },
   meta: designTypography.caption,
   trailing: { alignItems: 'center', flexDirection: 'row', gap: 4 },
   calorieBlock: {
@@ -127,14 +127,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 0,
-    borderRadius: 21,
+    borderRadius: 11,
   },
   addButton: {
     width: 34,
     height: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 21,
+    borderRadius: 11,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0,
     shadowRadius: 10,

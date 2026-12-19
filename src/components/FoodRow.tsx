@@ -1,7 +1,8 @@
+import { FoodThumbnail } from './FoodVisuals';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { ComponentProps, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   Animated,
   PanResponder,
@@ -30,57 +31,6 @@ function formatMacro(value?: number) {
   return Math.round(Number(value ?? 0) * 10) / 10;
 }
 
-type FoodIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
-
-function getFoodIcon(name: string): FoodIconName {
-  const normalizedName = name.toLowerCase();
-
-  if (
-    normalizedName.includes("water") ||
-    normalizedName.includes("milk") ||
-    normalizedName.includes("juice")
-  ) {
-    return "cup-water";
-  }
-
-  if (
-    normalizedName.includes("rice") ||
-    normalizedName.includes("pasta") ||
-    normalizedName.includes("oat")
-  ) {
-    return "rice";
-  }
-
-  if (
-    normalizedName.includes("chicken") ||
-    normalizedName.includes("beef") ||
-    normalizedName.includes("tuna")
-  ) {
-    return "food-drumstick-outline";
-  }
-
-  if (
-    normalizedName.includes("apple") ||
-    normalizedName.includes("banana") ||
-    normalizedName.includes("fruit")
-  ) {
-    return "food-apple-outline";
-  }
-
-  if (normalizedName.includes("egg")) {
-    return "egg-outline";
-  }
-
-  if (
-    normalizedName.includes("salad") ||
-    normalizedName.includes("vegetable")
-  ) {
-    return "leaf";
-  }
-
-  return "silverware-fork-knife";
-}
-
 export function FoodRow({
   deleteMode = "swipe",
   entry,
@@ -100,18 +50,18 @@ export function FoodRow({
         avatarIcon: theme.today.foodIconGreen,
         border: theme.today.foodCardBorder,
         carbs: theme.primary,
-        carbsChip: theme.primarySoft,
-        calories: theme.today.caloriesGreen,
+        carbsChip: "transparent",
+        calories: theme.text,
         card: theme.today.foodCardBg,
         fat: theme.today.accentOrange,
-        fatChip: theme.today.macroFatBg,
+        fatChip: "transparent",
         macro: theme.today.textSecondary,
         macroDivider: theme.textTertiary,
         menu: theme.today.menuDots,
         menuBackground: theme.today.menuBg,
         muted: theme.today.textSecondary,
         protein: theme.today.accentBlue,
-        proteinChip: theme.today.cardBlueIconBg,
+        proteinChip: "transparent",
         shadowOpacity: isDark ? 0.02 : 0.04,
         text: theme.today.textPrimary,
         valueText: theme.today.textPrimary,
@@ -216,10 +166,10 @@ export function FoodRow({
         style={[
           styles.row,
           {
-            backgroundColor: rowTheme.card,
+            backgroundColor: theme.background,
             borderColor: rowTheme.border,
             shadowColor: theme.shadow,
-            shadowOpacity: rowTheme.shadowOpacity,
+            shadowOpacity: 0,
             transform: [{ translateX }],
           },
         ]}
@@ -238,17 +188,11 @@ export function FoodRow({
           style={styles.rowPressable}
           wrapperStyle={styles.rowPressableWrapper}
         >
-          <View style={[styles.avatar, { backgroundColor: rowTheme.avatar }]}>
-            <MaterialCommunityIcons
-              color={rowTheme.avatarIcon}
-              name={getFoodIcon(entry.name)}
-              size={26}
-            />
-          </View>
+          <FoodThumbnail name={entry.name} category="" size={46} />
           <View style={styles.nameGroup}>
             <Text
               ellipsizeMode="tail"
-              numberOfLines={1}
+              numberOfLines={2}
               style={[styles.name, { color: rowTheme.text }]}
             >
               {entry.name}
@@ -268,21 +212,21 @@ export function FoodRow({
             <View style={styles.macroChips}>
               <MacroChip
                 backgroundColor={rowTheme.proteinChip}
-                color={rowTheme.protein}
+                color={rowTheme.muted}
                 label="P"
                 textColor={rowTheme.valueText}
                 value={formatMacro(entry.protein)}
               />
               <MacroChip
                 backgroundColor={rowTheme.carbsChip}
-                color={rowTheme.carbs}
+                color={rowTheme.muted}
                 label="C"
                 textColor={rowTheme.valueText}
                 value={formatMacro(entry.carbs)}
               />
               <MacroChip
                 backgroundColor={rowTheme.fatChip}
-                color={rowTheme.fat}
+                color={rowTheme.muted}
                 label="F"
                 textColor={rowTheme.valueText}
                 value={formatMacro(entry.fat)}
@@ -355,7 +299,7 @@ function MacroChip({
 const styles = StyleSheet.create({
   swipeContainer: {
     overflow: "hidden",
-    borderRadius: 24,
+    borderRadius: 0,
     marginBottom: 12,
   },
   swipeDelete: {
@@ -374,16 +318,16 @@ const styles = StyleSheet.create({
   swipeDeleteText: {
     color: "#FFFFFF",
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "600",
   },
   row: {
     minHeight: 84,
-    borderWidth: 1,
+    borderBottomWidth: 1,
     borderRadius: 0,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0,
     shadowRadius: 18,
-    elevation: 2,
+    elevation: 0,
   },
   rowDark: {
     borderColor: "#253047",
@@ -395,12 +339,12 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   rowPressable: {
-    minHeight: 92,
+    minHeight: 80,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingLeft: 12,
-    paddingRight: 12,
+    paddingLeft: 0,
+    paddingRight: 0,
     paddingVertical: 12,
   },
   rowPressed: {
@@ -429,7 +373,7 @@ const styles = StyleSheet.create({
   name: {
     color: "#1E1F24",
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   nameDark: {
     color: "#F8FAFC",
@@ -454,15 +398,15 @@ const styles = StyleSheet.create({
 
     justifyContent: "center",
     borderRadius: 999,
-    paddingHorizontal: 4,
+    paddingHorizontal: 0,
   },
   macroChipText: {
     color: "#374151",
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   macroChipLabel: {
-    fontWeight: "900",
+    fontWeight: "600",
   },
   trailing: {
     minWidth: 0,
@@ -473,7 +417,7 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   calorieGroup: {
-    minWidth: 50,
+    minWidth: 40,
     alignItems: "flex-end",
   },
   menuButton: {
@@ -487,7 +431,7 @@ const styles = StyleSheet.create({
   menuText: {
     color: "#6B6F76",
     fontSize: 20,
-    fontWeight: "900",
+    fontWeight: "600",
     lineHeight: 20,
   },
   menuTextDark: {
@@ -495,8 +439,8 @@ const styles = StyleSheet.create({
   },
   calories: {
     color: "#2E7D57",
-    fontSize: 26,
-    fontWeight: "800",
+    fontSize: 20,
+    fontWeight: "600",
   },
   caloriesDark: {
     color: "#7DD3FC",
@@ -505,7 +449,7 @@ const styles = StyleSheet.create({
     marginTop: -2,
     color: "#6B6F76",
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   calorieLabelDark: {
     color: "#94A3B8",

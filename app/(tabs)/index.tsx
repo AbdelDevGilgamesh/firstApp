@@ -1,3 +1,4 @@
+import { DailyBalance } from "@/src/components/DailyBalance";
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -22,7 +23,6 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from "react-native-svg";
 
 import { FoodActionSheet } from "@/src/components/FoodActionSheet";
 import { FoodRow } from "@/src/components/FoodRow";
@@ -41,7 +41,6 @@ import {
   type MacroInsightKind,
 } from "@/src/utils/dailyMacroInsight";
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const STREAK_BANNER_DISMISSED_DATE_KEY = "streakBanner.dismissedDate";
 
 if (Platform.OS === "android") {
@@ -86,8 +85,7 @@ function platformShadow(
 export default function HomeScreen() {
   const theme = useAppTheme();
   const { t, language } = useLanguage();
-  const { width, fontScale } = useWindowDimensions();
-  const stackNutrition = width < 320 || fontScale > 1.15;
+  const { width } = useWindowDimensions();
   const pagerRef = useRef<ScrollView>(null);
   const {
     addFood,
@@ -105,13 +103,11 @@ export default function HomeScreen() {
   const today = getDateKey();
   const entries = getEntriesForDate(today);
   const totalCalories = getTotalForDate(today);
-  const remainingCalories = dailyGoal - totalCalories;
   const macros = useMemo(() => getMacroTotals(entries), [entries]);
   const macroInsight = useMemo(
     () => getDailyMacroInsight(macros, macroGoals),
     [macroGoals, macros],
   );
-  const calorieRingSize = width < 350 ? 92 : width < 380 ? 110 : 122;
   const [pageIndex, setPageIndex] = useState(0);
   const [actionEntry, setActionEntry] = useState<FoodEntry | null>(null);
   const [deletedEntry, setDeletedEntry] = useState<FoodEntry | null>(null);
@@ -305,24 +301,6 @@ export default function HomeScreen() {
           <TokenPill isDark={theme.isDark} tokenBalance={tokenBalance} />
         </View>
       </View>
-      {isLoading ? (
-        <View style={darkStyles.headerStatsRow}>
-          <StreakBannerSkeleton />
-        </View>
-      ) : streakBannerVisible || shouldShowMacroInsight ? (
-        <View style={darkStyles.headerStatsRow}>
-          {streakBannerVisible ? (
-            <LoggingStreakBanner onDismiss={dismissStreakBanner} streak={loggingStreak} />
-          ) : null}
-          {shouldShowMacroInsight ? (
-            <TodayInsightCard
-              insight={macroInsight}
-              onDismiss={() => setDismissedMacroInsightDate(today)}
-            />
-          ) : null}
-        </View>
-      ) : null}
-
       <View style={darkStyles.pagerArea}>
         <ScrollView
           horizontal
@@ -338,97 +316,20 @@ export default function HomeScreen() {
             keyboardShouldPersistTaps="handled"
             style={darkStyles.pageScrollView}
           >
-          <View
-            style={[
-              darkStyles.mainCard,
-              {
-                backgroundColor: theme.today.cardBase,
-                borderColor: theme.today.foodCardBorder,
-              },
-              nativeShadowColor(theme.shadow),
-            ]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push({ pathname: "/daily-nutrition-detail", params: { date: today } })}
-              style={({ pressed }) => [
-                darkStyles.calorieDetailButton,
-                pressed && darkStyles.quickPressed,
-              ]}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={{flex: 1}}>
-                  <Text style={[designTypography.label, {color: theme.mutedText}]}>
-                    {t(remainingCalories < 0 ? 'today.overGoal' : 'today.remaining')}
-                  </Text>
-                  <Text style={{fontFamily: 'Fraunces', fontSize: 40, lineHeight: 50, color: remainingCalories < 0 ? theme.warning : theme.text}}>
-                    {Math.abs(remainingCalories)}<Text style={{fontFamily: undefined, fontSize: 18}}> kcal</Text>
-                  </Text>
-                </View>
-                <Ionicons name="arrow-forward" size={21} color={theme.primary} />
-              </View>
-              <View style={[darkStyles.ringAndMacros, stackNutrition && { flexDirection: 'column' }]}>
-                <CalorieRing
-                  dailyGoal={dailyGoal}
-                  isDark={theme.isDark}
-                  isOverGoal={remainingCalories < 0}
-                  size={calorieRingSize}
-                  totalCalories={totalCalories}
-                />
-                <View style={[darkStyles.macroPanel, stackNutrition && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '100%' }]}>
-                  <MacroProgressBar
-                    color={theme.today.accentBlue}
-                    gradientColors={[theme.today.accentBlue, theme.today.accentBlue]}
-                    goal={macroGoals.protein}
-                    icon="barbell-outline"
-                    label={t("today.protein")}
-                    trackColor={theme.today.blueTrack}
-                    value={macros.protein}
-                  />
-                  <MacroProgressBar
-                    color={theme.today.accentGreen}
-                    gradientColors={[theme.today.accentGreen, theme.today.accentGreen]}
-                    goal={macroGoals.carbs}
-                    icon="leaf-outline"
-                    label={t("today.carbs")}
-                    trackColor={theme.today.greenDecoration}
-                    value={macros.carbs}
-                  />
-                  <MacroProgressBar
-                    color={theme.today.accentOrange}
-                    gradientColors={[theme.today.accentOrange, theme.today.accentOrange]}
-                    goal={macroGoals.fat}
-                    icon="water-outline"
-                    label={t("today.fat")}
-                    trackColor={theme.today.macroFatBg}
-                    value={macros.fat}
-                  />
-                </View>
-              </View>
-
-              <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6, paddingTop: 12, borderTopWidth: 1, borderColor: theme.cardBorder}}>
-                <Text style={[designTypography.label, { color: theme.mutedText }]}>{t('today.netCalories')}</Text>
-                <Text style={[designTypography.label, { color: theme.text }]}>{totalCalories} / {dailyGoal} kcal</Text>
-              </View>
-            </Pressable>
-          </View>
-
-          <WaterPreview
-            isUnlocked={waterIntakeUnlocked}
-            onOpen={openWaterPage}
-            stats={waterStats}
+          <DailyBalance
+            consumed={totalCalories}
+            goal={dailyGoal}
+            macros={macros}
+            goals={macroGoals}
+            onPress={() => router.push({ pathname: "/daily-nutrition-detail", params: { date: today } })}
           />
 
           <View style={darkStyles.quickCard}>
-            <Text style={[darkStyles.cardTitle, { color: theme.text }]}>
-              {t("today.quickAdd")}
-            </Text>
             <View style={darkStyles.quickGrid}>
               <QuickAction
                 icon="scan-outline"
                 label={t("today.scanFood")}
                 subtitle={t("today.fastBarcode")}
-                tone="blue"
                 onPress={() =>
                   router.push({ pathname: "/add", params: { mode: "scan" } })
                 }
@@ -437,25 +338,22 @@ export default function HomeScreen() {
                 icon="time-outline"
                 label={t("today.recent")}
                 subtitle={t("today.logAgain")}
-                tone="green"
                 onPress={() =>
-                  router.push({ pathname: "/add", params: { mode: "find" } })
+                  router.push({ pathname: "/add", params: { mode: "find", list: "recent" } })
                 }
               />
               <QuickAction
-                icon="heart"
+                icon="heart-outline"
                 label={t("today.favorites")}
                 subtitle={t("today.savedMeals")}
-                tone="rose"
                 onPress={() =>
-                  router.push({ pathname: "/add", params: { mode: "find" } })
+                  router.push({ pathname: "/add", params: { mode: "find", list: "favorites" } })
                 }
               />
               <QuickAction
                 icon="restaurant-outline"
                 label={t("today.prepareMeal")}
                 subtitle={t("today.planAhead")}
-                tone="orange"
                 onPress={() =>
                   router.push({ pathname: "/add", params: { mode: "meal" } })
                 }
@@ -467,14 +365,12 @@ export default function HomeScreen() {
             <Text style={[darkStyles.cardTitle, { color: theme.text }]}>
               {t("today.foodsToday")}
             </Text>
-            <Text
-              style={[
-                darkStyles.foodCount,
-                { backgroundColor: theme.chipBackground, color: theme.primary },
-              ]}
-            >
-              {entries.length}
-            </Text>
+            <Pressable accessibilityLabel={t('add.title')} accessibilityRole="button"
+              hitSlop={6} onPress={() => router.push('/add')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 }}>
+              <Ionicons name="add" size={19} color={theme.primary} />
+              <Text style={[designTypography.label, { color: theme.primary }]}>{t('tabs.add')}</Text>
+            </Pressable>
           </View>
 
           {isLoading ? (
@@ -501,6 +397,30 @@ export default function HomeScreen() {
               />
             ))
           )}
+          <WaterPreview
+            isUnlocked={waterIntakeUnlocked}
+            onOpen={openWaterPage}
+            stats={waterStats}
+          />
+
+      {isLoading ? (
+        <View style={darkStyles.headerStatsRow}>
+          <StreakBannerSkeleton />
+        </View>
+      ) : streakBannerVisible || shouldShowMacroInsight ? (
+        <View style={darkStyles.headerStatsRow}>
+          {streakBannerVisible ? (
+            <LoggingStreakBanner onDismiss={dismissStreakBanner} streak={loggingStreak} />
+          ) : null}
+          {shouldShowMacroInsight ? (
+            <TodayInsightCard
+              insight={macroInsight}
+              onDismiss={() => setDismissedMacroInsightDate(today)}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
           </ScrollView>
 
           <ScrollView
@@ -886,10 +806,8 @@ function TokenPill({
         style={[
           styles.tokenBar,
           {
-            backgroundColor: theme.card,
-            borderColor: theme.cardBorder,
+            backgroundColor: theme.surfaceMuted, borderWidth: 0, elevation: 0, shadowOpacity: 0,
           },
-          nativeShadowColor(theme.shadow),
           { transform: [{ scale: pulse }] },
         ]}
       >
@@ -902,201 +820,6 @@ function TokenPill({
         <Ionicons color={theme.mutedText} name="chevron-forward" size={14} />
       </Animated.View>
     </Pressable>
-  );
-}
-
-function CalorieRing({
-  dailyGoal,
-  isDark,
-  isOverGoal,
-  size = 152,
-  totalCalories,
-}: {
-  dailyGoal: number;
-  isDark: boolean;
-  isOverGoal: boolean;
-  size?: number;
-  totalCalories: number;
-}) {
-  const theme = useAppTheme();
-  const { t } = useLanguage();
-  const reducedMotion = useReducedMotion();
-  const animatedProgress = useRef(new Animated.Value(0)).current;
-  const strokeWidth = size >= 130 ? 10 : 8;
-  const centerCaloriesFontSize = size < 100 ? 22 : 30;
-  const centerLabelFontSize = size >= 130 ? 12 : 11;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const progress = dailyGoal > 0 ? Math.min(totalCalories / dailyGoal, 1) : 0;
-  const visibleProgress = totalCalories > 0 ? Math.max(progress, 0.025) : 0;
-  const trackColor = theme.primarySoft;
-  const progressStroke = isOverGoal ? theme.warning : theme.primary;
-  const staticStrokeDashoffset = circumference * (1 - visibleProgress);
-  const strokeDashoffset = animatedProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [circumference, 0],
-  });
-
-  useEffect(() => {
-    Animated.timing(animatedProgress, {
-      duration: reducedMotion ? 0 : 300,
-      toValue: visibleProgress,
-      useNativeDriver: false,
-    }).start();
-  }, [animatedProgress, visibleProgress, reducedMotion]);
-
-  return (
-    <View
-      style={[
-        styles.ringWrap,
-        {
-          height: size,
-          width: size,
-        },
-        nativeShadowColor(theme.today.accentBlue),
-      ]}
-    >
-      <Svg height={size} width={size}>
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          fill="none"
-          r={radius}
-          stroke={trackColor}
-          strokeLinecap="round"
-          strokeWidth={strokeWidth}
-        />
-        {Platform.OS === "web" ? (
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            fill="none"
-            r={radius}
-            stroke={progressStroke}
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={staticStrokeDashoffset}
-            strokeLinecap="round"
-            strokeWidth={strokeWidth}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        ) : (
-          <AnimatedCircle
-            cx={size / 2}
-            cy={size / 2}
-            fill="none"
-            r={radius}
-            stroke={progressStroke}
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={strokeDashoffset}
-            strokeLinecap="round"
-            strokeWidth={strokeWidth}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        )}
-      </Svg>
-      <View style={styles.ringCenter}>
-        <Text
-          style={[
-            styles.ringCalories,
-            isDark && darkStyles.ringCalories,
-            { fontSize: centerCaloriesFontSize },
-          ]}
-        >
-          {totalCalories}
-        </Text>
-        <Text
-          style={[
-            styles.ringLabel,
-            isDark && darkStyles.ringLabel,
-            { fontSize: centerLabelFontSize },
-          ]}
-        >
-          {t("today.eaten")}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-function MacroProgressBar({
-  color,
-  gradientColors,
-  goal,
-  icon,
-  label,
-  trackColor,
-  value,
-}: {
-  color: string;
-  gradientColors: readonly [string, string];
-  goal: number;
-  icon: ComponentProps<typeof Ionicons>["name"];
-  label: string;
-  trackColor: string;
-  value: number;
-}) {
-  const theme = useAppTheme();
-  const progress = goal > 0 ? Math.min(value / goal, 1) : 0;
-  const progressPercent = progress * 100;
-  const gradientId = `macro-${icon}-gradient`;
-
-  return (
-    <View style={darkStyles.macroRow}>
-      <View style={darkStyles.macroContent}>
-        <View style={darkStyles.macroHeader}>
-          <Text
-            style={[darkStyles.macroLabel, { color: theme.today.textPrimary }]}
-          >
-            {label}
-          </Text>
-          <Text
-            adjustsFontSizeToFit
-            minimumFontScale={0.82}
-            numberOfLines={1}
-            style={[darkStyles.macroValue, { color: theme.today.textSecondary }]}
-          >
-            {round(value)} / {goal}g
-          </Text>
-        </View>
-        <View
-          style={[
-            darkStyles.macroTrack,
-            { backgroundColor: theme.surfaceMuted },
-          ]}
-        >
-          <View
-            style={[
-              darkStyles.macroFillClip,
-              {
-                minWidth: value > 0 ? 8 : 0,
-                width: `${progressPercent}%`,
-              },
-            ]}
-          >
-            <Svg height="100%" width="100%">
-              <Defs>
-                <SvgLinearGradient id={gradientId} x1="0" x2="1" y1="0" y2="0">
-                  <Stop offset="0" stopColor={gradientColors[0]} />
-                  <Stop offset="1" stopColor={gradientColors[1]} />
-                </SvgLinearGradient>
-              </Defs>
-              <Rect
-                fill={`url(#${gradientId})`}
-                height="100%"
-                rx="4"
-                ry="4"
-                width="100%"
-                x="0"
-                y="0"
-              />
-            </Svg>
-          </View>
-        </View>
-        <Text style={[darkStyles.macroPercent, { color }]}>
-          {Math.round(progressPercent)}%
-        </Text>
-      </View>
-    </View>
   );
 }
 
@@ -1781,49 +1504,20 @@ function getHydrationTip(progress: number) {
   return "water.start";
 }
 
-function QuickAction({
-  icon,
-  label,
-  onPress,
-  subtitle,
-  tone,
-}: {
+function QuickAction({ icon, label, onPress, subtitle }: {
   icon: QuickActionIconName;
   label: string;
   onPress: () => void;
   subtitle: string;
-  tone: TodayAccentTone;
 }) {
   const theme = useAppTheme();
-  const palette = getTodayAccentPalette(theme, tone);
-  const { width, fontScale } = useWindowDimensions();
-
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        darkStyles.quickButton,
-        (width < 370 || fontScale > 1.15) && { flexBasis: "100%" },
-        {
-          backgroundColor: theme.card,
-          borderColor: theme.cardBorder,
-        },
-        pressed && darkStyles.quickPressed,
-      ]}
-    >
-      <View style={[darkStyles.quickIconWell, { backgroundColor: "transparent" }]}>
-        <Ionicons color={theme.primary} name={icon} size={21} />
+    <Pressable accessibilityRole="button" accessibilityHint={subtitle} onPress={onPress}
+      style={({ pressed }) => [{ flex: 1, minWidth: 62, gap: 7, alignItems: 'center' }, pressed && darkStyles.quickPressed]}>
+      <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: theme.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons color={theme.text} name={icon} size={22} />
       </View>
-      <View style={darkStyles.quickTextGroup}>
-        <Text style={[darkStyles.quickButtonText, { color: theme.today.textPrimary }]}>
-          {label}
-        </Text>
-        <Text style={[darkStyles.quickButtonSubtitle, { color: theme.today.textSecondary }]}>
-          {subtitle}
-        </Text>
-      </View>
-
+      <Text style={[designTypography.caption, { textAlign: 'center', color: theme.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -1896,8 +1590,8 @@ const darkStyles = StyleSheet.create({
     backgroundColor: "#0A1020",
   },
   content: {
-    gap: 12,
-    paddingHorizontal: 16,
+    gap: 16,
+    paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 36,
   },

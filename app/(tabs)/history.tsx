@@ -1,5 +1,5 @@
 
-import { designTypography, softShadow } from '@/src/theme/designSystem';
+import { designTypography } from '@/src/theme/designSystem';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
@@ -120,7 +120,7 @@ export default function HistoryScreen() {
       {isLoading ? (
         <View accessibilityLabel={t('common.loading')} accessible style={[styles.week, { backgroundColor: theme.card }]}>
           {[80, 160, 100].map(width => (
-            <View key={width} style={{ width, height: 16, backgroundColor: theme.surfaceMuted, borderRadius: 8 }} />
+            <View key={width} style={{ width, height: 16, backgroundColor: 'transparent', borderRadius: 8 }} />
           ))}
         </View>
       ) : (
@@ -140,7 +140,7 @@ export default function HistoryScreen() {
                     <Pressable key={summary.date} accessibilityRole="button" accessibilityState={{ selected }}
                       onPress={() => setSelectedDate(summary.date)}
                       style={({ pressed }) => [styles.day, {
-                        backgroundColor: selected ? theme.primary : theme.card,
+                        backgroundColor: selected ? theme.primary : theme.surfaceMuted,
                         borderColor: selected ? theme.primary : theme.cardBorder,
                         opacity: pressed ? 0.8 : 1,
                       }]}>
@@ -190,7 +190,7 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
   const caption = [designTypography.caption, { color: theme.mutedText }];
 
   return (
-    <View style={[styles.week, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+    <View style={[styles.week, { backgroundColor: theme.background, borderColor: theme.cardBorder }]}>
 
       <View>
         <Text style={[designTypography.label, { color: theme.primary }]}>{t('history.week')}</Text>
@@ -205,9 +205,9 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
               accessibilityLabel={day.label + ', ' + day.totalCalories + ' kcal'}
               onPress={() => setSelected(day.date)}
               style={({ pressed }) => [styles.column, { opacity: pressed ? 0.7 : 1 }]}>
-              <View style={[styles.track, { backgroundColor: theme.surfaceMuted }]}>
-                <View style={{ backgroundColor: focused ? theme.warning : theme.success, borderRadius: 8,
-                  opacity: focused ? 1 : 0.55, height: `${(day.totalCalories / peak) * 100}%` }} />
+              <View style={[styles.track, { backgroundColor: 'transparent' }]}>
+                <View style={{ backgroundColor: theme.primary, borderTopLeftRadius: 6, borderTopRightRadius: 6,
+                  opacity: focused ? 1 : 0.38, height: `${(day.totalCalories / peak) * 100}%` }} />
               </View>
               <Text style={[designTypography.caption, { color: focused ? theme.primary : theme.mutedText }]}>
                 {day.label}
@@ -239,15 +239,15 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
 }
 
 const styles = StyleSheet.create({
-  week: { ...softShadow, borderRadius: 16, borderWidth: 1, gap: 16, padding: 16 },
+  week: { gap: 16, paddingVertical: 8 },
   leaves: { position: 'absolute', top: 0, right: 0, opacity: 0.24 },
   plot: { flexDirection: 'row', flexGrow: 1 },
-  column: { minWidth: 44, flexGrow: 1, alignItems: 'center', gap: 4 },
-  track: { height: 76, width: 16, justifyContent: 'flex-end', borderRadius: 8 },
+  column: { minWidth: 36, flexGrow: 1, alignItems: 'center', gap: 4 },
+  track: { height: 102, width: 26, justifyContent: 'flex-end', borderRadius: 8 },
   amount: { fontWeight: '600', fontSize: 12, maxWidth: '100%', fontVariant: ['tabular-nums'] },
   summary: { borderTopWidth: 1, paddingTop: 12 },
   dates: { gap: 8 },
-  day: { gap: 4, padding: 12, borderRadius: 16, borderWidth: 1 },
-  entries: { gap: 12 },
+  day: { gap: 4, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12 },
+  entries: { gap: 4 },
   split: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
 });

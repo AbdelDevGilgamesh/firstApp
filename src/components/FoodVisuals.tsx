@@ -1,3 +1,4 @@
+import { Harvest } from './Harvest';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text, View } from 'react-native';
 import { useAppTheme } from '@/src/theme/appTheme';
@@ -16,12 +17,12 @@ function categoryIcon(category: string) {
   return 'silverware-fork-knife';
 }
 
-export function FoodThumbnail({ category, size = 48 }: { category: string; size?: number }) {
+export function FoodThumbnail({ category, name = '', size = 48 }: { category: string; name?: string; size?: number }) {
   const theme = useAppTheme();
   return (
     <View style={{ width: size, height: size, borderRadius: 16, alignItems: 'center',
-      justifyContent: 'center', backgroundColor: theme.primarySoft }}>
-      <MaterialCommunityIcons color={theme.primary} name={categoryIcon(category)} size={size / 2} />
+      justifyContent: 'center', backgroundColor: theme.surfaceMuted }}>
+      <Harvest name={name} size={size * 0.86} fallback={<MaterialCommunityIcons color={theme.mutedText} name={categoryIcon(category)} size={size / 2} />} />
     </View>
   );
 }
