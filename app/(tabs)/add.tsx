@@ -1,3 +1,4 @@
+import { Harvest } from '@/src/components/Harvest';
 import { FoodThumbnail } from '@/src/components/FoodVisuals';
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designColors, designTypography, softShadow } from '@/src/theme/designSystem';
@@ -878,9 +879,18 @@ export default function AddFoodScreen() {
       return pinnedFoods;
     }
 
-    return [...categoryFoods]
-      .sort((a, b) => (foodUsageCounts[getFoodKey(b)] ?? 0) - (foodUsageCounts[getFoodKey(a)] ?? 0))
-      .slice(0, 2);
+    const ranked = [...categoryFoods]
+      .sort((a, b) => (foodUsageCounts[getFoodKey(b)] ?? 0) - (foodUsageCounts[getFoodKey(a)] ?? 0));
+    // With no history, show a selection across categories instead of twelve cuts of chicken.
+    if (selectedCategory === 'All' && !ranked.some(food => foodUsageCounts[getFoodKey(food)])) {
+      const firstByCategory = new Map<string, FoodDefinition>();
+      for (const food of ranked) {
+        if (!firstByCategory.has(food.category)) firstByCategory.set(food.category, food);
+        if (firstByCategory.size === 12) break;
+      }
+      return Array.from(firstByCategory.values());
+    }
+    return ranked.slice(0, 12);
   }, [allFoods, foodUsageCounts, pinnedFoodKeys, search, selectedCategory]);
 
   const isSearching = search.trim().length > 0;
@@ -5233,16 +5243,8 @@ export default function AddFoodScreen() {
           renderItem={renderPremiumFoodResult}
           ListHeaderComponent={
             <View style={styles.addHubStack}>
-              <View
-                style={[
-                  styles.addIntroCard,
-                  {
-                    backgroundColor: theme.isDark ? theme.card : theme.today.cardBase,
-                    borderColor: theme.isDark ? theme.cardBorder : '#F1E4D3',
-                    shadowColor: theme.shadow,
-                  },
-                ]}>
-                <AppIllustration name="leaves" size={104} style={[styles.addSprig, { opacity: theme.isDark ? 0.32 : 0.75 }]} />
+              <View style={styles.addIntroCard}>
+                <View style={styles.addSprig}><Harvest /></View>
                 <View style={styles.addHubTitleGroup}>
                   <Text style={[styles.addHeroTitle, { color: theme.text }]}>{t('add.title')}</Text>
                   <Text style={[styles.addHeroSubtitle, { color: theme.mutedText }]}>{t('add.subtitle')}</Text>
@@ -5254,7 +5256,7 @@ export default function AddFoodScreen() {
                     styles.searchLauncher,
                     {
                       backgroundColor: theme.inputBackground,
-                      borderColor: theme.isDark ? theme.cardBorder : '#EFE1D1',
+                      borderColor: theme.cardBorder,
                       shadowColor: theme.shadow,
                     },
                     pressed && styles.buttonPressed,
@@ -5320,11 +5322,9 @@ export default function AddFoodScreen() {
                     shadowOpacity: 0,
                   },
                 ]}>
-                <Text style={[styles.resultsTitle, textStyle]}>{t('add.scanOptions')}</Text>
+                <Text style={[styles.resultsTitle, textStyle]}>{t('today.quickAdd')}</Text>
                 <View style={styles.primaryScanGrid}>
                   <AddQuickActionCard
-                    accentColor={theme.today.accentBlue}
-                    delay={0}
                     icon="barcode-outline"
                     onPress={() => {
                       Keyboard.dismiss();
@@ -5335,8 +5335,6 @@ export default function AddFoodScreen() {
                     title={t('add.scanProduct')}
                   />
                   <AddQuickActionCard
-                    accentColor={theme.success}
-                    delay={70}
                     icon="camera-outline"
                     onPress={() => {
                       Keyboard.dismiss();
@@ -5347,8 +5345,6 @@ export default function AddFoodScreen() {
                     title={t('add.scanMeal')}
                   />
                   <AddQuickActionCard
-                    accentColor={theme.warning}
-                    delay={140}
                     icon="restaurant-outline"
                     onPress={() => {
                       Keyboard.dismiss();
@@ -5359,8 +5355,6 @@ export default function AddFoodScreen() {
                     title={t('add.buildMeal')}
                   />
                   <AddQuickActionCard
-                    accentColor={theme.purple}
-                    delay={210}
                     icon="create-outline"
                     onPress={() => {
                       Keyboard.dismiss();
@@ -5375,7 +5369,7 @@ export default function AddFoodScreen() {
 
               <View style={styles.categoryBlock}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={[styles.resultsTitle, textStyle]}>{t('add.recentlyLogged')}</Text>
+                  <Text style={[styles.resultsTitle, textStyle]}>{t(visibleFoods.length && visibleFoods.every(food => pinnedFoodKeys.includes(getFoodKey(food))) ? 'today.favorites' : 'add.browse')}</Text>
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => setSearchSheetVisible(true)}
@@ -6706,17 +6700,10 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 2,
   },
-  addHubStack: { gap: 16 },
-  addIntroCard: {
-    ...softShadow,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderRadius: 24,
-    gap: 12,
-    padding: 16,
-  },
+  addHubStack: { gap: 17 },
+  addIntroCard: { gap: 16, paddingTop: 3 },
   addSectionCard: {
-    gap: 12,
+    gap: 2,
     borderRadius: 0,
     backgroundColor: 'transparent',
     padding: 0,
@@ -6741,10 +6728,10 @@ const styles = StyleSheet.create({
     shadowRadius: 26,
     elevation: 3,
   },
-  addHubTitleGroup: { paddingEnd: 68, gap: 4 },
+  addHubTitleGroup: { paddingEnd: 110, minHeight: 80, justifyContent: 'center', gap: 2 },
   addHeroTitle: designTypography.screenTitle,
   addHeroSubtitle: designTypography.label,
-  addSprig: { position: 'absolute', right: -4, top: -6 },
+  addSprig: { position: 'absolute', end: -4, top: 0 },
   addHubSearchInput: {
     minHeight: 56,
     borderRadius: 20,
@@ -6770,9 +6757,9 @@ const styles = StyleSheet.create({
   primaryScanGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    columnGap: 14,
   },
-  quickActionGridCard: { flexBasis: '47%', flexGrow: 1, minWidth: 0 },
+  quickActionGridCard: { flexBasis: '45%', flexGrow: 1, minWidth: 136 },
   aiDescriptionInput: {
     minHeight: 116,
     paddingTop: 12,
@@ -8373,19 +8360,8 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   categoryButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: 999,
-    backgroundColor: '#F1F3EF',
-    paddingHorizontal: 16,
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    elevation: 1,
+    minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7,
+    justifyContent: 'center', borderWidth: 1, borderRadius: 22, paddingHorizontal: 13,
   },
   categoryButtonSelected: {
     backgroundColor: '#2E7D57',
@@ -8393,14 +8369,13 @@ const styles = StyleSheet.create({
   },
   categoryButtonText: {
     flexShrink: 1,
-    color: '#6B6F76',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '600',
   },
   categoryButtonTextSelected: {
     color: '#FFFFFF',
   },
-  resultsTitle: { ...designTypography.label, textTransform: 'uppercase' },
+  resultsTitle: designTypography.sectionTitle,
   sectionHeaderRow: {
     minHeight: 34,
     flexDirection: 'row',

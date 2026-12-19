@@ -5,37 +5,37 @@ export const iconSizes = { inline: 16, action: 20, navigation: 24, feature: 28 }
 export const interaction = { target: 44, pressed: 0.84, disabled: 0.55 } as const;
 
 export const softShadow: ViewStyle = Platform.select({
-  web: { boxShadow: '0 3px 12px rgba(24, 52, 37, 0.06)' },
-  ios: { shadowColor: '#183425', shadowOffset: { width: 0, height: 3 }, shadowRadius: 8, shadowOpacity: 0.07 },
+  web: { boxShadow: '0 1px 2px rgba(39, 37, 28, 0.04)' },
+  ios: { shadowColor: '#183425', shadowOffset: { width: 0, height: 3 }, shadowRadius: 8, shadowOpacity: 0.035 },
   default: { elevation: 1 },
 })!;
 
 export const designColors = {
-  appBackground: '#FBFAF5',
-  surface: '#FFFDF8',
+  appBackground: '#F9F6ED',
+  surface: '#FFFEF9',
   surfaceSoft: '#F2F4ED',
   surfaceMuted: '#ECEFE8',
-  textPrimary: '#151922',
-  textSecondary: '#58635D',
+  textPrimary: '#252921',
+  textSecondary: '#595D50',
   textMuted: '#68736D',
-  border: '#E9E4D9',
-  primary: '#176B45',
-  primarySoft: '#EAF7EE',
-  success: '#2F855A',
+  border: '#DDD9C9',
+  primary: '#28563F',
+  primarySoft: '#E3EBDC',
+  success: '#306146',
   successDark: '#1F5E3F',
-  successSoft: '#E7F3EA',
+  successSoft: '#E3EBDC',
   warning: '#B96935',
   warningSoft: '#FFF0E6',
   danger: '#C2413A',
   dangerSoft: '#FDECEC',
-  purple: '#7C4DFF',
+  purple: '#74566C',
   purpleSoft: '#EFE9FF',
 } as const;
 
 export const headerPillColors = {
-  streakBg: '#EAF7EE',
+  streakBg: '#E3EBDC',
   streakBorder: '#2E8B57',
-  streakIcon: '#F59E0B',
+  streakIcon: '#BC542D',
   streakText: '#14532D',
   tokenBg: '#FFF9F0',
   tokenBorder: '#E7DDCF',
@@ -43,13 +43,13 @@ export const headerPillColors = {
   tokenCoinIcon: '#D97706',
   tokenText: '#111827',
   tokenLabel: '#374151',
-  addTokenBg: '#2F6BFF',
+  addTokenBg: '#28563F',
 } as const;
 
 export const todayLightColors = {
-  background: '#FBFAF5',
-  cardBase: '#FFFDF8',
-  textPrimary: '#151922',
+  background: '#F9F6ED',
+  cardBase: '#FFFEF9',
+  textPrimary: '#252921',
   textSecondary: '#626A73',
   textMuted: '#68736D',
   todayStatLabel: '#5B6068',
@@ -57,8 +57,8 @@ export const todayLightColors = {
 
   cardBlueBg: '#FCFCFF',
   cardBlueBorder: '#CFE1FF',
-  cardBlueIconBg: '#EEF5FF',
-  accentBlue: '#2F6BFF',
+  cardBlueIconBg: '#E4EEED',
+  accentBlue: '#366B79',
   accentBlueSecondary: '#4BA3FF',
   waterBorder: '#B9DAFF',
   blueTrack: '#DDEBFF',
@@ -67,10 +67,10 @@ export const todayLightColors = {
   cardGreenBg: '#F8FEF8',
   cardGreenBorder: '#B9E8C9',
   cardGreenStrongBorder: '#18A957',
-  cardGreenIconBg: '#EAF8EF',
-  accentGreen: '#0E9B5B',
+  cardGreenIconBg: '#E4EDDF',
+  accentGreen: '#306146',
   accentGreenDark: '#11834E',
-  caloriesGreen: '#168A55',
+  caloriesGreen: '#28563F',
   foodIconGreen: '#0E7A4A',
   greenDecoration: '#DDF4E6',
 
@@ -84,23 +84,23 @@ export const todayLightColors = {
   cardWarmIconBg: '#FFF0E8',
   cardOrangeIconBg: '#FFEFD6',
   cardCoralIconBg: '#FFE8E8',
-  accentOrange: '#F58220',
+  accentOrange: '#B75329',
   accentCoral: '#F97373',
   trendOrange: '#EA580C',
 
-  foodCardBg: '#FFFDF8',
+  foodCardBg: '#FFFEF9',
   foodCardBorder: '#EDE3D4',
   foodGreenBorder: '#D8EEDB',
   menuBg: '#F7F5EF',
   menuDots: '#666A70',
-  macroProteinBg: '#EAF8EF',
-  macroCarbsBg: '#EEF5FF',
+  macroProteinBg: '#E4EDDF',
+  macroCarbsBg: '#E4EEED',
   macroFatBg: '#FFF3E2',
 } as const;
 
 export const todayDarkColors = {
-  background: '#101915',
-  cardBase: '#18231E',
+  background: '#171B18',
+  cardBase: '#222A24',
   textPrimary: '#F8FAFC',
   textSecondary: '#B7C5BC',
   textMuted: '#A1B1A7',
@@ -120,10 +120,10 @@ export const todayDarkColors = {
   cardGreenBorder: '#247B4F',
   cardGreenStrongBorder: '#22C55E',
   cardGreenIconBg: '#123322',
-  accentGreen: '#86EFAC',
-  accentGreenDark: '#86EFAC',
-  caloriesGreen: '#86EFAC',
-  foodIconGreen: '#86EFAC',
+  accentGreen: '#B9D6A2',
+  accentGreenDark: '#B9D6A2',
+  caloriesGreen: '#B9D6A2',
+  foodIconGreen: '#B9D6A2',
   greenDecoration: '#16432B',
 
   cardWarmBg: '#2B1B0C',
@@ -140,7 +140,7 @@ export const todayDarkColors = {
   accentCoral: '#FDA4AF',
   trendOrange: '#FDBA74',
 
-  foodCardBg: '#18231E',
+  foodCardBg: '#222A24',
   foodCardBorder: '#324239',
   foodGreenBorder: '#247B4F',
   menuBg: '#1E293B',
@@ -151,10 +151,10 @@ export const todayDarkColors = {
 } as const;
 
 export const designRadii = {
-  small: 12,
-  medium: 16,
-  large: 20,
-  xl: 24,
+  small: 8,
+  medium: 12,
+  large: 15,
+  xl: 18,
   full: 999,
 } as const;
 
@@ -163,7 +163,7 @@ export const designSpacing = {
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 24,
+  xl: 18,
   screenHorizontal: 20,
   cardPadding: 16,
   sectionGap: 24,
@@ -171,22 +171,24 @@ export const designSpacing = {
 } as const;
 
 export const designTypography = {
-  display: { fontSize: 40, lineHeight: 48, fontWeight: '800' },
-  metric: { fontSize: 24, lineHeight: 30, fontWeight: '800' },
+  display: { fontSize: 40, lineHeight: 48, fontWeight: '600' },
+  metric: { fontSize: 24, lineHeight: 30, fontWeight: '600' },
   label: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   screenTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    lineHeight: 36,
+    fontFamily: 'Fraunces',
+    fontSize: 36,
+    lineHeight: 44,
+    letterSpacing: -1.2,
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    lineHeight: 24,
+    fontFamily: 'Fraunces',
+    fontSize: 23,
+    lineHeight: 29,
+    letterSpacing: -0.5,
   },
   cardTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '600',
     lineHeight: 22,
   },
   bodyStrong: { fontSize: 16, lineHeight: 22, fontWeight: '600' },

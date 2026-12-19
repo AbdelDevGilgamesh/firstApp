@@ -1,4 +1,4 @@
-import { AppIllustration } from '@/src/components/AppIllustration';
+
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactNode } from 'react';
@@ -230,9 +230,6 @@ export default function SettingsScreen() {
     hasSavedNutritionTargets && nutritionProfile.targets
       ? `${nutritionProfile.targets.calories} kcal · ${t(`nutritionProfile.${goalKeyToTranslation(nutritionProfile.goal)}`)}`
       : t('nutritionProfile.summaryNotSet');
-  const nutritionStyleSummary = hasSavedNutritionTargets
-    ? `${t(`nutritionProfile.${goalKeyToTranslation(nutritionProfile.goal)}`)} · ${t(`nutritionProfile.${styleKeyToTranslation(nutritionProfile.style)}`)}`
-    : t('settings.nutritionProfileSubtitle');
   const currentLanguageLabel = APP_LANGUAGES.find((option) => option.code === language)?.label ?? 'English';
   const waterSummary = waterIntakeUnlocked
     ? t('settings.dailyGoalGlasses', { count: waterGoalGlasses })
@@ -1134,27 +1131,20 @@ export default function SettingsScreen() {
       <PressableScale
         accessibilityRole="button"
         onPress={handleOpenNutritionProfile}
-        style={[styles.profileHeader, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-        <AppIllustration name="leaves" size={116} style={{ position: 'absolute', right: -8, top: -8, opacity: 0.35 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={[styles.avatar, { backgroundColor: theme.primarySoft }]}>
-            <Ionicons name="person-outline" size={24} color={theme.primary} />
+        style={[styles.profileHeader, { backgroundColor: theme.primarySoft, borderColor: theme.primarySoft }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={[styles.avatar, { backgroundColor: theme.card }]}>
+            <Ionicons name="person-outline" size={22} color={theme.primary} />
           </View>
           <View style={styles.rowText}>
-            <Text style={[designTypography.cardTitle, { color: theme.text }]}>{t('settings.yourProfile')}</Text>
-            <Text style={[designTypography.label, { color: theme.primary }]}>{nutritionStyleSummary}</Text>
+            <Text style={[designTypography.sectionTitle, { color: theme.text }]}>{t('settings.yourProfile')}</Text>
+            <Text style={[designTypography.caption, { color: theme.mutedText }]}>{nutritionProfileSummary}</Text>
           </View>
-        </View>
-        <Text style={[designTypography.caption, { color: theme.mutedText }]}>{t('settings.nutritionSetupDescription')}</Text>
-        <View style={[styles.insightButton, { backgroundColor: theme.primarySoft }]}>
-          <Text style={[designTypography.label, { color: theme.primary }]}>{t('settings.updateProfile')}</Text>
-          <Ionicons name="arrow-forward" size={18} color={theme.primary} />
+          <Ionicons name="arrow-forward" size={21} color={theme.primary} />
         </View>
       </PressableScale>
 
       <SettingsSection title={t('settings.account')}>
-        <SettingsRow icon="person-outline" onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
-        <SettingsRow icon="nutrition-outline" onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />
         <SettingsRow icon="wallet-outline" onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />
       </SettingsSection>
 
@@ -1446,12 +1436,12 @@ function SettingsSection({ children, title }: { children: ReactNode; title: stri
 
   return (
     <View style={styles.settingsSection}>
-      <Text style={[styles.settingsSectionTitle, { color: theme.mutedText }]}>{title}</Text>
+      <Text style={[styles.settingsSectionTitle, { color: theme.text }]}>{title}</Text>
       <View
         style={[
           styles.settingsGroup,
           {
-            backgroundColor: theme.card,
+            backgroundColor: theme.background,
             borderColor: theme.cardBorder,
             shadowColor: theme.shadow,
           },
@@ -1476,7 +1466,7 @@ function SettingsRow({
   const theme = useAppTheme();
   const content = (
     <>
-      <View style={[styles.settingsIconBubble, { backgroundColor: theme.primarySoft }]}>
+      <View style={[styles.settingsIconBubble, { backgroundColor: theme.background }]}>
         <Ionicons name={icon} size={20} color={theme.primary} />
       </View>
       <View style={styles.rowText}>
@@ -1488,14 +1478,14 @@ function SettingsRow({
   );
 
   if (!onPress) {
-    return <View style={styles.settingsRow}>{content}</View>;
+    return <View style={[styles.settingsRow, {borderBottomWidth: 1, borderColor: theme.cardBorder}]}>{content}</View>;
   }
 
   return (
     <PressableScale
       accessibilityRole="button"
       onPress={onPress}
-      style={styles.settingsRow}>
+      style={[styles.settingsRow, {borderBottomWidth: 1, borderColor: theme.cardBorder}]}>
       {content}
     </PressableScale>
   );
@@ -1587,15 +1577,15 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   screenTitle: { ...designTypography.sectionTitle, flex: 1 },
-  profileHeader: { ...softShadow, overflow: 'hidden', borderWidth: 1, borderRadius: 24, padding: 16, gap: 12 },
+  profileHeader: { ...softShadow, overflow: 'hidden', borderWidth: 1, borderRadius: 15, padding: 16, gap: 12 },
   avatar: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   insightButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44, paddingHorizontal: 16, borderRadius: 16 },
   settingsSection: {
     gap: 10,
   },
-  settingsSectionTitle: { ...designTypography.label, marginStart: 4 },
-  settingsGroup: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  settingsRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  settingsSectionTitle: designTypography.sectionTitle,
+  settingsGroup: { borderTopWidth: 1, borderRadius: 0, overflow: 'hidden' },
+  settingsRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 0, paddingVertical: 11 },
   settingsIconBubble: {
     width: 38,
     height: 38,

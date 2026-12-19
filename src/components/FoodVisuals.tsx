@@ -29,19 +29,19 @@ export function FoodThumbnail({ category, size = 48 }: { category: string; size?
 export function MacroBadgeGroup({ food }: { food: Pick<FoodDefinition, 'protein' | 'carbs' | 'fat'> }) {
   const theme = useAppTheme();
   const { t } = useLanguage();
-  const { today } = theme;
+
   const colors = [
-    ['protein', 'P', today.cardBlueIconBg, theme.isDark ? today.accentBlue : '#2050B4'],
-    ['carbs', 'C', theme.primarySoft, theme.primary],
-    ['fat', 'F', today.cardOrangeIconBg, theme.isDark ? today.accentOrange : '#914410'],
+    ['protein', 'P', 'transparent', theme.mutedText],
+    ['carbs', 'C', 'transparent', theme.mutedText],
+    ['fat', 'F', 'transparent', theme.mutedText],
   ] as const;
 
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {colors.map(([key, letter, backgroundColor, color]) => (
         <Text key={key} accessibilityLabel={t('today.' + key) + ' ' + food[key] + 'g'}
-          style={{ color, backgroundColor, borderRadius: 8, paddingHorizontal: 4,
-            paddingVertical: 2, fontWeight: '600', fontSize: 12 }}>
+          style={{ color, backgroundColor, borderRadius: 8, paddingHorizontal: 0,
+            paddingVertical: 2, fontWeight: '400', fontSize: 12 }}>
           {letter} {food[key]}g
         </Text>
       ))}

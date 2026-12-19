@@ -20,14 +20,14 @@ function TabBarIcon(props: {
       style={[
         styles.iconContainer,
         props.focused && {
-          backgroundColor: props.theme.primarySoft,
+          backgroundColor: "transparent",
         },
       ]}
     >
       <Ionicons
         color={iconColor}
         name={props.focused ? props.activeName : props.inactiveName}
-        size={23}
+        size={22}
       />
     </View>
   );
@@ -64,8 +64,8 @@ export default function TabLayout() {
               }),
         },
         tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: "800",
+          fontSize: 12,
+          fontWeight: "600",
           marginTop: 0,
         },
       }}

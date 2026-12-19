@@ -13,6 +13,7 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'add.browse': 'Browse foods',
   'settings.walletUnavailable': 'Token change could not be confirmed. Check your balance.',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
@@ -67,8 +68,8 @@ const en: TranslationMap = {
   'history.highest': 'Highest day',
   'history.total': 'Total',
   'history.logged': 'Logged days',
-  'history.empty': 'No history yet',
-  'history.hint': 'Log a food to see your days here.',
+  'history.empty': 'Your first entry',
+  'history.hint': 'Log a meal to start your weekly journal.',
   'history.under': 'Below goal',
   'history.met': 'Goal reached',
   'history.over': 'Above goal',
@@ -136,7 +137,7 @@ const en: TranslationMap = {
   'today.day': 'day',
   'today.days': 'days',
   'add.title': 'Add food',
-  'add.subtitle': 'Search, scan, or build a meal.',
+  'add.subtitle': 'What did you eat?',
   'add.searchPlaceholder': 'Search food or meal',
   'add.scanOptions': 'Scan options',
   'add.scanProduct': 'Scan product',
@@ -447,6 +448,7 @@ const en: TranslationMap = {
 
 const fr: TranslationMap = {
   ...en,
+  'add.browse': 'Aliments',
   'settings.walletUnavailable': 'Modification non confirmée. Vérifiez votre solde.',
   'common.save': 'Enregistrer',
   'common.cancel': 'Annuler',
@@ -630,6 +632,7 @@ const fr: TranslationMap = {
 
 const es: TranslationMap = {
   ...en,
+  'add.browse': 'Alimentos',
   'settings.walletUnavailable': 'Cambio sin confirmar. Revisa tu saldo.',
   'common.save': 'Guardar',
   'common.cancel': 'Cancelar',
@@ -796,6 +799,7 @@ const es: TranslationMap = {
 
 const ar: TranslationMap = {
   ...en,
+  'add.browse': 'تصفح الأطعمة',
   'settings.walletUnavailable': 'تعذر تأكيد العملية. تحقق من رصيدك.',
   'common.save': 'حفظ',
   'common.cancel': 'إلغاء',
@@ -962,6 +966,7 @@ const ar: TranslationMap = {
 
 const zh: TranslationMap = {
   ...en,
+  'add.browse': '浏览食物',
   'settings.walletUnavailable': '未能确认代币变动，请检查余额。',
   'common.save': '保存',
   'common.cancel': '取消',
@@ -1128,6 +1133,7 @@ const zh: TranslationMap = {
 
 const pt: TranslationMap = {
   ...en,
+  'add.browse': 'Alimentos',
   'settings.walletUnavailable': 'Alteração não confirmada. Confira seu saldo.',
   'common.save': 'Salvar',
   'common.cancel': 'Cancelar',
@@ -1294,6 +1300,7 @@ const pt: TranslationMap = {
 
 const de: TranslationMap = {
   ...en,
+  'add.browse': 'Lebensmittel',
   'settings.walletUnavailable': 'Änderung nicht bestätigt. Bitte Guthaben prüfen.',
   'common.save': 'Speichern',
   'common.cancel': 'Abbrechen',

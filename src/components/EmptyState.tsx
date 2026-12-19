@@ -1,5 +1,5 @@
-import { AppIllustration } from '@/src/components/AppIllustration';
-import { designTypography, softShadow } from '@/src/theme/designSystem';
+import { Harvest } from '@/src/components/Harvest';
+import { designTypography } from '@/src/theme/designSystem';
 import { AppButton } from '@/src/components/AppPrimitives';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -20,12 +20,12 @@ export function EmptyState({ title, message, onAction, actionLabel }: EmptyState
       style={[
         styles.container,
         {
-          backgroundColor: theme.card,
+          backgroundColor: 'transparent',
           borderColor: theme.cardBorder,
           borderRadius: theme.radii.xl,
         },
       ]}>
-      <AppIllustration name="leaves" size={56} />
+      <Harvest width={132} />
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.message, { color: theme.mutedText }]}>{message}</Text>
       {onAction && actionLabel ? (
@@ -36,7 +36,7 @@ export function EmptyState({ title, message, onAction, actionLabel }: EmptyState
 }
 
 const styles = StyleSheet.create({
-  container: { ...softShadow, alignItems: 'center', borderWidth: 1, gap: 8, padding: 16 },
-  title: { ...designTypography.cardTitle, textAlign: 'center' },
+  container: { alignItems: 'center', gap: 10, paddingVertical: 32, paddingHorizontal: 20 },
+  title: { ...designTypography.sectionTitle, textAlign: 'center' },
   message: { ...designTypography.body, textAlign: 'center', marginBottom: 4 },
 });

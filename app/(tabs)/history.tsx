@@ -1,8 +1,8 @@
-import { AppIllustration } from '@/src/components/AppIllustration';
+
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState } from '@/src/components/EmptyState';
@@ -125,7 +125,7 @@ export default function HistoryScreen() {
         </View>
       ) : (
         <>
-          <WeeklyStatsSection stats={weeklyStats} />
+          {daySummaries.length > 0 && <WeeklyStatsSection stats={weeklyStats} />}
           {!daySummaries.length ? (
             <EmptyState title={t('history.empty')} message={t('history.hint')}
               actionLabel={t('add.title')} onAction={() => router.push('/add')} />
@@ -183,6 +183,7 @@ const statusLabels = {
 function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
   const theme = useAppTheme();
   const { t } = useLanguage();
+  const graph = useRef<ScrollView>(null);
   const peak = Math.max(1, ...stats.days.map(day => day.totalCalories));
   const [selected, setSelected] = useState<string>();
   const active = stats.days.find(day => day.date === selected);
@@ -190,13 +191,13 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
 
   return (
     <View style={[styles.week, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-      <AppIllustration name="leaves" size={100} style={styles.leaves} />
+
       <View>
         <Text style={[designTypography.label, { color: theme.primary }]}>{t('history.week')}</Text>
         <Text style={[designTypography.screenTitle, { color: theme.text }]}>{stats.averageCalories} kcal</Text>
         <Text style={caption}>{t('history.average')}</Text>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.plot}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.plot} onContentSizeChange={() => graph.current?.scrollToEnd({ animated: false })} ref={graph}>
         {stats.days.map(day => {
           const focused = day.date === (selected ?? getDateKey());
           return (
@@ -205,7 +206,7 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
               onPress={() => setSelected(day.date)}
               style={({ pressed }) => [styles.column, { opacity: pressed ? 0.7 : 1 }]}>
               <View style={[styles.track, { backgroundColor: theme.surfaceMuted }]}>
-                <View style={{ backgroundColor: focused ? theme.primary : theme.success, borderRadius: 8,
+                <View style={{ backgroundColor: focused ? theme.warning : theme.success, borderRadius: 8,
                   opacity: focused ? 1 : 0.55, height: `${(day.totalCalories / peak) * 100}%` }} />
               </View>
               <Text style={[designTypography.caption, { color: focused ? theme.primary : theme.mutedText }]}>
@@ -238,7 +239,7 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
 }
 
 const styles = StyleSheet.create({
-  week: { ...softShadow, borderRadius: 24, borderWidth: 1, gap: 16, padding: 16 },
+  week: { ...softShadow, borderRadius: 16, borderWidth: 1, gap: 16, padding: 16 },
   leaves: { position: 'absolute', top: 0, right: 0, opacity: 0.24 },
   plot: { flexDirection: 'row', flexGrow: 1 },
   column: { minWidth: 44, flexGrow: 1, alignItems: 'center', gap: 4 },

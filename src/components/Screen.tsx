@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingTop: 16,
+    paddingTop: 20,
     paddingBottom: 24,
   },
 });

@@ -1,6 +1,6 @@
 import { FoodThumbnail, MacroBadgeGroup } from '@/src/components/FoodVisuals';
 import { useLanguage } from '@/src/context/LanguageContext';
-import { designTypography, softShadow } from '@/src/theme/designSystem';
+import { designTypography } from '@/src/theme/designSystem';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -33,15 +33,15 @@ export function FoodBrowseCard({
       style={[
         styles.card,
         {
-          backgroundColor: theme.card,
+          backgroundColor: 'transparent',
           borderColor: theme.cardBorder,
         },
       ]}>
-      <FoodThumbnail category={food.category} size={48} />
+      <FoodThumbnail category={food.category} size={40} />
 
       <View style={styles.content}>
         <Text ellipsizeMode="tail" numberOfLines={2} style={[styles.name, { color: theme.text }]}>
-          {food.name}
+          {food.name.charAt(0).toLocaleUpperCase() + food.name.slice(1)}
         </Text>
         <Text style={[styles.meta, { color: theme.mutedText }]}>
           {food.category} · {food.baseQuantity}
@@ -60,7 +60,7 @@ export function FoodBrowseCard({
           <PressableScale
             accessibilityLabel={t(isFavorite ? 'food.unstar' : 'food.star')}
             accessibilityRole="button"
-            hitSlop={8}
+            hitSlop={5}
             onPress={(event) => {
               event.stopPropagation();
               onToggleFavorite(food);
@@ -97,8 +97,8 @@ export function FoodBrowseCard({
 }
 
 const styles = StyleSheet.create({
-  card: { ...softShadow, flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderWidth: 1, borderRadius: 20, padding: 12 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 8,
+    borderBottomWidth: 1, paddingVertical: 12 },
   content: {
     flex: 1,
     gap: 4,
@@ -106,15 +106,15 @@ const styles = StyleSheet.create({
   },
   name: { ...designTypography.bodyStrong, fontWeight: '700' },
   meta: designTypography.caption,
-  trailing: { minWidth: 92, alignItems: 'flex-end', gap: 4 },
+  trailing: { alignItems: 'center', flexDirection: 'row', gap: 4 },
   calorieBlock: {
     alignItems: 'flex-end',
   },
-  calories: designTypography.metric,
+  calories: { ...designTypography.bodyStrong, fontSize: 18 },
   calorieLabel: {
     marginTop: -2,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '400',
   },
   actionRow: {
     flexDirection: 'row',
@@ -122,22 +122,22 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   favoriteButton: {
-    width: 44,
-    height: 44,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: 0,
     borderRadius: 21,
   },
   addButton: {
-    width: 44,
-    height: 44,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 21,
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0,
     shadowRadius: 10,
-    elevation: 2,
+    elevation: 0,
   },
 });
