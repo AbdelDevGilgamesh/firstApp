@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   AudioModule,
   RecordingOptions,
@@ -13,7 +13,7 @@ import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-ca
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -73,6 +73,7 @@ import {
   transcribeMealVoiceRecording,
 } from '@/src/services/mealVoiceTranscriptionService';
 import { useAppTheme } from '@/src/theme/appTheme';
+import { headerPillColors } from '@/src/theme/designSystem';
 import { normalizeText, searchFoods } from '@/src/utils/foodSearch';
 import { MealPhotoEstimate } from '@/src/utils/mealPhotoEstimate';
 import { parseServingSize, scaleNutrition } from '@/src/utils/nutritionScaling';
@@ -100,6 +101,7 @@ const PRIORITY_CATEGORIES = [
   'Drinks',
   'Prepared meals',
 ];
+const CATEGORY_ICON_FALLBACK: ComponentProps<typeof Ionicons>['name'] = 'sparkles-outline';
 const TEST_PROFILE_ID_KEY = 'testProfileId';
 const LEGACY_TEST_PROFILE_ID_KEY = 'calorie-tracker.test-profile-id';
 const MEAL_PHOTO_TOKEN_COST = 5;
@@ -284,6 +286,40 @@ function parseStoredQuantity(quantity?: string) {
 
 function getFoodKey(food: FoodDefinition) {
   return `${food.source}:${food.id}`;
+}
+
+function getCategoryIconName(category: string): ComponentProps<typeof Ionicons>['name'] {
+  const normalized = normalizeText(category);
+
+  if (normalized === 'all') {
+    return 'grid-outline';
+  }
+
+  if (normalized.includes('meat') || normalized.includes('seafood')) {
+    return 'restaurant-outline';
+  }
+
+  if (normalized.includes('grain') || normalized.includes('bakery')) {
+    return 'leaf-outline';
+  }
+
+  if (normalized.includes('dairy') || normalized.includes('egg')) {
+    return 'cafe-outline';
+  }
+
+  if (normalized.includes('fruit') || normalized.includes('vegetable')) {
+    return 'nutrition-outline';
+  }
+
+  if (normalized.includes('drink')) {
+    return 'water-outline';
+  }
+
+  if (normalized.includes('meal') || normalized.includes('moroccan')) {
+    return 'fast-food-outline';
+  }
+
+  return CATEGORY_ICON_FALLBACK;
 }
 
 function getFoodAvatar(food: FoodDefinition) {
@@ -653,11 +689,20 @@ export default function AddFoodScreen() {
         onPress={openTokensPanel}
         style={({ pressed }) => [
           styles.scanTokenPill,
-          { backgroundColor: theme.success + '18' },
+          {
+            backgroundColor: headerPillColors.tokenBg,
+            borderColor: headerPillColors.tokenBorder,
+            shadowColor: theme.shadow,
+          },
           pressed && styles.scanTokenPillPressed,
         ]}>
-        <Ionicons name="leaf-outline" size={14} color={theme.success} />
-        <Text style={[styles.scanTokenText, { color: theme.success }]}>Tokens: {tokenBalance}</Text>
+        <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+          <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+        </View>
+        <Text style={[styles.scanTokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
+        <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
+          <Ionicons name="add" size={18} color="#FFFFFF" />
+        </View>
       </Pressable>
     );
   }
@@ -1646,7 +1691,9 @@ export default function AddFoodScreen() {
           type: 'warning',
         });
       } else {
-        console.error('AI food autofill failed', error);
+        if (__DEV__ && !(error instanceof Error && error.name === 'FunctionsFetchError')) {
+          console.warn('AI food autofill failed', error instanceof Error ? error.name : 'Unknown error');
+        }
         showToast({ title: 'Could not create estimate', type: 'error' });
       }
     } finally {
@@ -4667,8 +4714,22 @@ export default function AddFoodScreen() {
               accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
               accessibilityRole="button"
               onPress={openTokensPanel}
-              style={({ pressed }) => [styles.tokenInlineButton, pressed && styles.scanTokenPillPressed]}>
-              <Text style={[styles.tokenText, { color: theme.success }]}>Tokens: {tokenBalance}</Text>
+              style={({ pressed }) => [
+                styles.tokenInlineButton,
+                {
+                  backgroundColor: headerPillColors.tokenBg,
+                  borderColor: headerPillColors.tokenBorder,
+                  shadowColor: theme.shadow,
+                },
+                pressed && styles.scanTokenPillPressed,
+              ]}>
+              <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+                <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+              </View>
+              <Text style={[styles.tokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
+              <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
+                <Ionicons name="add" size={18} color="#FFFFFF" />
+              </View>
             </Pressable>
             {isMealNameEditing || !mealName.trim() ? (
               <View style={styles.field}>
@@ -5213,25 +5274,29 @@ export default function AddFoodScreen() {
               <View
                 style={[
                   styles.addIntroCard,
-                  surfaceStyle,
                   {
-                    borderWidth: 0,
-                    borderColor: 'transparent',
-                    elevation: 0,
+                    backgroundColor: theme.isDark ? theme.card : theme.today.cardBase,
+                    borderColor: theme.isDark ? theme.cardBorder : '#F1E4D3',
                     shadowColor: theme.shadow,
-                    shadowOpacity: 0,
                   },
                 ]}>
+                <View style={[styles.addHeroDecorationLarge, { backgroundColor: theme.successSoft }]} />
+                <View style={[styles.addHeroDecorationSmall, { backgroundColor: theme.warningSoft }]} />
+                <View style={[styles.addHeroStem, { backgroundColor: theme.success }]} />
                 <View style={styles.addHubTitleGroup}>
-                  <Text style={[styles.title, textStyle]}>{t('add.title')}</Text>
-                  <Text style={[styles.subtitle, mutedTextStyle]}>{t('add.subtitle')}</Text>
+                  <Text style={[styles.addHeroTitle, { color: theme.text }]}>{t('add.title')}</Text>
+                  <Text style={[styles.addHeroSubtitle, { color: theme.mutedText }]}>{t('add.subtitle')}</Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setSearchSheetVisible(true)}
                   style={({ pressed }) => [
                     styles.searchLauncher,
-                    inputStyle,
+                    {
+                      backgroundColor: theme.inputBackground,
+                      borderColor: theme.isDark ? theme.cardBorder : '#EFE1D1',
+                      shadowColor: theme.shadow,
+                    },
                     pressed && styles.buttonPressed,
                   ]}>
                   <Ionicons color={theme.mutedText} name="search" size={19} />
@@ -5255,10 +5320,19 @@ export default function AddFoodScreen() {
                           onPress={() => setSelectedCategory(category)}
                           style={({ pressed }) => [
                             styles.categoryButton,
-                            chipStyle,
+                            {
+                              backgroundColor: theme.card,
+                              borderColor: theme.cardBorder,
+                              shadowColor: theme.shadow,
+                            },
                             isSelected && styles.categoryButtonSelected,
                             pressed && styles.buttonPressed,
                           ]}>
+                          <Ionicons
+                            color={isSelected ? '#FFFFFF' : theme.success}
+                            name={getCategoryIconName(category)}
+                            size={17}
+                          />
                           <Text
                             numberOfLines={1}
                             style={[
@@ -5271,7 +5345,7 @@ export default function AddFoodScreen() {
                       );
                     })}
                   </ScrollView>
-                  <View pointerEvents="none" style={[styles.categoryMoreHint, { backgroundColor: theme.card }]}>
+                  <View style={[styles.categoryMoreHint, { backgroundColor: theme.card }]}>
                     <Text style={[styles.categoryMoreHintText, { color: theme.mutedText }]}>›</Text>
                   </View>
                 </View>
@@ -5280,7 +5354,6 @@ export default function AddFoodScreen() {
               <View
                 style={[
                   styles.addSectionCard,
-                  surfaceStyle,
                   {
                     backgroundColor: 'transparent',
                     borderWidth: 0,
@@ -5343,7 +5416,16 @@ export default function AddFoodScreen() {
               </View>
 
               <View style={styles.categoryBlock}>
-                <Text style={[styles.resultsTitle, textStyle]}>{t('add.recentlyLogged')}</Text>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={[styles.resultsTitle, textStyle]}>{t('add.recentlyLogged')}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setSearchSheetVisible(true)}
+                    style={({ pressed }) => [styles.viewAllButton, pressed && styles.buttonPressed]}>
+                    <Text style={[styles.viewAllText, { color: theme.success }]}>{t('add.viewAll')}</Text>
+                    <Ionicons color={theme.success} name="chevron-forward" size={16} />
+                  </Pressable>
+                </View>
               </View>
             </View>
           }
@@ -6032,13 +6114,20 @@ function ScanProductScreen({
                 onPress={onOpenTokens}
                 style={({ pressed }) => [
                   styles.scanTokenPill,
-                  { backgroundColor: theme.success + '18' },
+                  {
+                    backgroundColor: headerPillColors.tokenBg,
+                    borderColor: headerPillColors.tokenBorder,
+                    shadowColor: theme.shadow,
+                  },
                   pressed && styles.scanTokenPillPressed,
                 ]}>
-                <Ionicons name="leaf-outline" size={14} color={theme.success} />
-                <Text style={[styles.scanTokenText, { color: theme.success }]}>
-                  {t('scanProduct.tokens', { count: tokenBalance })}
-                </Text>
+                <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+                  <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+                </View>
+                <Text style={[styles.scanTokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
+                <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
+                  <Ionicons name="add" size={18} color="#FFFFFF" />
+                </View>
               </Pressable>
             </View>
             <View style={styles.scanHeaderTextBlock}>
@@ -6082,9 +6171,9 @@ function ScanProductScreen({
                   }
                   style={styles.camera}
                 />
-                <View pointerEvents="none" style={styles.cameraDimOverlay} />
+                <View style={styles.cameraDimOverlay} />
                 {shouldShowBarcodeCamera ? (
-                  <View pointerEvents="none" style={styles.barcodeCameraOverlay}>
+                  <View style={styles.barcodeCameraOverlay}>
                     <View style={styles.barcodeFrame}>
                       <View style={[styles.barcodeFrameCorner, styles.barcodeCornerTopLeft]} />
                       <View style={[styles.barcodeFrameCorner, styles.barcodeCornerTopRight]} />
@@ -6099,7 +6188,7 @@ function ScanProductScreen({
                   </View>
                 ) : null}
                 {shouldShowNutritionFactsCamera ? (
-                  <View pointerEvents="box-none" style={styles.nutritionCameraOverlay}>
+                  <View style={styles.nutritionCameraOverlay}>
                     <View
                       onLayout={(event) => setNutritionFrameLayout(event.nativeEvent.layout)}
                       style={styles.nutritionFrame}>
@@ -6656,19 +6745,23 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   addHubStack: {
-    gap: 18,
+    gap: 20,
   },
   addIntroCard: {
+    position: 'relative',
     zIndex: 5,
-    gap: 15,
-    borderRadius: 24,
+    overflow: 'hidden',
+    gap: 18,
+    borderWidth: 1,
+    borderRadius: 28,
     backgroundColor: '#FFFDF7',
-    padding: 18,
+    padding: 20,
+    paddingTop: 24,
     shadowColor: '#1E1F24',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.035,
-    shadowRadius: 18,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.06,
+    shadowRadius: 26,
+    elevation: 2,
   },
   addSectionCard: {
     gap: 12,
@@ -6683,7 +6776,7 @@ const styles = StyleSheet.create({
   },
   categoryBlock: {
     gap: 10,
-    paddingTop: 4,
+    paddingTop: 2,
   },
   addHubHeader: {
     gap: 18,
@@ -6697,7 +6790,49 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   addHubTitleGroup: {
-    gap: 4,
+    zIndex: 1,
+    gap: 5,
+  },
+  addHeroTitle: {
+    fontSize: 39,
+    fontWeight: '900',
+    letterSpacing: -0.4,
+    lineHeight: 45,
+  },
+  addHeroSubtitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    lineHeight: 23,
+  },
+  addHeroDecorationLarge: {
+    position: 'absolute',
+    right: -18,
+    top: 30,
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+    opacity: 0.5,
+    pointerEvents: 'none',
+  },
+  addHeroDecorationSmall: {
+    position: 'absolute',
+    right: 46,
+    top: 74,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    opacity: 0.55,
+    pointerEvents: 'none',
+  },
+  addHeroStem: {
+    position: 'absolute',
+    right: 33,
+    top: 72,
+    width: 3,
+    height: 62,
+    borderRadius: 999,
+    opacity: 0.28,
+    pointerEvents: 'none',
   },
   addHubSearchInput: {
     minHeight: 56,
@@ -6707,17 +6842,22 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   searchLauncher: {
-    minHeight: 52,
+    zIndex: 1,
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 13,
     borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 15,
+    borderRadius: 24,
+    paddingHorizontal: 18,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.05,
+    shadowRadius: 20,
+    elevation: 1,
   },
   searchLauncherText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
   },
   addHubSectionHeader: {
@@ -6729,8 +6869,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   quickActionGridCard: {
-    width: '48%',
-    minHeight: 96,
+    flexBasis: '47%',
+    flexGrow: 1,
+    minWidth: 140,
+    minHeight: 126,
   },
   aiDescriptionInput: {
     minHeight: 116,
@@ -7725,19 +7867,49 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   scanTokenPill: {
-    minHeight: 34,
+    minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+    borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 12,
+    paddingLeft: 10,
+    paddingRight: 0,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   scanTokenPillPressed: {
     opacity: 0.85,
   },
   scanTokenText: {
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  scanTokenCoin: {
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 11,
+  },
+  scanTokenCoinText: {
     fontSize: 12,
     fontWeight: '900',
+    lineHeight: 14,
+  },
+  scanTokenPlus: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -1,
+    borderRadius: 18,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 7,
+    elevation: 3,
   },
   scanHeaderTextBlock: {
     gap: 5,
@@ -7991,12 +8163,23 @@ const styles = StyleSheet.create({
   },
   tokenText: {
     color: '#2E7D57',
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '900',
   },
   tokenInlineButton: {
     alignSelf: 'flex-start',
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    borderWidth: 1,
     borderRadius: 999,
+    paddingLeft: 10,
+    paddingRight: 0,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   mealNameCard: {
     gap: 4,
@@ -8450,10 +8633,11 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   categoryRow: {
-    gap: 10,
+    gap: 11,
     paddingRight: 38,
   },
   categorySection: {
+    zIndex: 1,
     position: 'relative',
     marginTop: 0,
   },
@@ -8469,24 +8653,36 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'center',
     paddingRight: 2,
+    pointerEvents: 'none',
   },
   categoryMoreHintText: {
     fontSize: 18,
     fontWeight: '900',
   },
   categoryButton: {
-    minHeight: 40,
+    minHeight: 44,
+    maxWidth: 190,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
     justifyContent: 'center',
+    borderWidth: 1,
     borderRadius: 999,
     backgroundColor: '#F1F3EF',
-    paddingHorizontal: 15,
+    paddingHorizontal: 16,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 1,
   },
   categoryButtonSelected: {
     backgroundColor: '#2E7D57',
+    borderColor: '#2E7D57',
   },
   categoryButtonText: {
+    flexShrink: 1,
     color: '#6B6F76',
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '900',
   },
   categoryButtonTextSelected: {
@@ -8498,6 +8694,26 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
+  },
+  sectionHeaderRow: {
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  viewAllButton: {
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderRadius: 999,
+    paddingLeft: 10,
+    paddingRight: 2,
+  },
+  viewAllText: {
+    fontSize: 14,
+    fontWeight: '900',
   },
   foodResult: {
     flexDirection: 'row',
@@ -8615,12 +8831,14 @@ const styles = StyleSheet.create({
   cameraDimOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(3,10,8,0.24)',
+    pointerEvents: 'none',
   },
   barcodeCameraOverlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
+    pointerEvents: 'none',
   },
   barcodeFrame: {
     width: '84%',
@@ -8689,15 +8907,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     textAlign: 'center',
-    textShadowColor: 'rgba(0,0,0,0.45)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    ...(Platform.OS === 'web'
+      ? ({ textShadow: '0px 1px 3px rgba(0,0,0,0.45)' } as any)
+      : {
+          textShadowColor: 'rgba(0,0,0,0.45)',
+          textShadowOffset: { width: 0, height: 1 },
+          textShadowRadius: 3,
+        }),
   },
   nutritionCameraOverlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 22,
+    pointerEvents: 'box-none',
   },
   nutritionFrame: {
     width: '88%',
@@ -8763,9 +8986,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     textAlign: 'center',
-    textShadowColor: 'rgba(0,0,0,0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    ...(Platform.OS === 'web'
+      ? ({ textShadow: '0px 1px 3px rgba(0,0,0,0.5)' } as any)
+      : {
+          textShadowColor: 'rgba(0,0,0,0.5)',
+          textShadowOffset: { width: 0, height: 1 },
+          textShadowRadius: 3,
+        }),
   },
   nutritionCameraActions: {
     gap: 8,

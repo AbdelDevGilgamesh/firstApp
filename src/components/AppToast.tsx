@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '@/src/theme/appTheme';
@@ -53,6 +53,14 @@ const TOAST_META: Record<
 const SWIPE_DISMISS_DISTANCE = 88;
 const SWIPE_DISMISS_VELOCITY = 0.85;
 const SWIPE_DISMISS_OFFSET = 420;
+
+function nativeShadowColor(shadowColor: string) {
+  return Platform.OS === 'web' ? null : { shadowColor };
+}
+
+function platformShadow(boxShadow: string, nativeShadow: Record<string, unknown>) {
+  return Platform.OS === 'web' ? ({ boxShadow } as any) : nativeShadow;
+}
 
 export function AppToast({
   duration = 5000,
@@ -259,9 +267,8 @@ export function AppToast({
   }
 
   return (
-    <View pointerEvents="box-none" style={styles.modalRoot}>
+    <View style={styles.modalRoot}>
       <Animated.View
-        pointerEvents="box-none"
         style={[
           styles.toastPositioner,
           {
@@ -275,17 +282,16 @@ export function AppToast({
         ]}>
         <Animated.View
           accessibilityHint="Swipe left or right to dismiss"
-          pointerEvents="auto"
           {...panResponder.panHandlers}
           style={[
             styles.toast,
             {
               backgroundColor,
-              shadowColor: theme.shadow,
               opacity: dragOpacity,
               paddingTop: 12,
               transform: [{ translateX: toastTranslateX }],
             },
+            nativeShadowColor(theme.shadow),
           ]}>
           <View style={[styles.iconBubble, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.72)' }]}>
             <Text style={[styles.iconText, { color: accentColor }]}>{iconText}</Text>
@@ -333,12 +339,14 @@ const styles = StyleSheet.create({
   modalRoot: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 9999,
-    elevation: 9999,
+    ...(Platform.OS === 'web' ? null : { elevation: 9999 }),
+    pointerEvents: 'box-none',
   },
   toastPositioner: {
     position: 'absolute',
     zIndex: 9999,
-    elevation: 999,
+    ...(Platform.OS === 'web' ? null : { elevation: 999 }),
+    pointerEvents: 'box-none',
   },
   toast: {
     minHeight: 64,
@@ -349,10 +357,13 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingBottom: 10,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 16,
-    elevation: 999,
+    ...platformShadow('0px 8px 16px rgba(15, 23, 42, 0.14)', {
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.14,
+      shadowRadius: 16,
+      elevation: 999,
+    }),
+    pointerEvents: 'auto',
   },
   progressTrack: {
     position: 'absolute',

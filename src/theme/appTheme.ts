@@ -1,8 +1,15 @@
 import { useCalories } from '@/src/context/CalorieContext';
-import { designColors, designRadii, designSpacing } from '@/src/theme/designSystem';
+import {
+  designColors,
+  designRadii,
+  designSpacing,
+  todayDarkColors,
+  todayLightColors,
+} from '@/src/theme/designSystem';
 import { TodayDashboardStyle } from '@/src/types';
 
 export type AppThemeMode = TodayDashboardStyle;
+type TodayThemeColors = { [K in keyof typeof todayLightColors]: string };
 
 export type AppTheme = {
   mode: AppThemeMode;
@@ -31,6 +38,7 @@ export type AppTheme = {
   tabBarBackground: string;
   tabBarBorder: string;
   shadow: string;
+  today: TodayThemeColors;
   radii: {
     small: number;
     medium: number;
@@ -78,6 +86,7 @@ export const classicTheme: AppTheme = {
   tabBarBackground: designColors.surface,
   tabBarBorder: designColors.border,
   shadow: designColors.textPrimary,
+  today: todayLightColors,
   radii: designRadii,
   spacing: designSpacing,
 };
@@ -109,6 +118,7 @@ export const premiumDarkTheme: AppTheme = {
   tabBarBackground: '#0F172A',
   tabBarBorder: '#1E293B',
   shadow: '#020617',
+  today: todayDarkColors,
   radii: designRadii,
   spacing: designSpacing,
 };

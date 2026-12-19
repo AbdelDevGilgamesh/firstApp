@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ComponentProps, PropsWithChildren } from 'react';
 import {
@@ -13,8 +13,10 @@ import {
   ViewStyle,
 } from 'react-native';
 
+import { useLanguage } from '@/src/context/LanguageContext';
 import { useTokens } from '@/src/context/TokenContext';
 import { useAppTheme } from '@/src/theme/appTheme';
+import { headerPillColors } from '@/src/theme/designSystem';
 
 type AppCardProps = PropsWithChildren<{
   muted?: boolean;
@@ -157,6 +159,7 @@ export function AppChip({ active = false, children, style, tone = 'neutral' }: A
 
 export function TokenPill() {
   const theme = useAppTheme();
+  const { t } = useLanguage();
   const { tokenBalance } = useTokens();
 
   return (
@@ -166,11 +169,22 @@ export function TokenPill() {
       onPress={() => router.push({ pathname: '/settings', params: { panel: 'tokens' } })}
       style={({ pressed }) => [
         styles.tokenPill,
-        { backgroundColor: theme.successSoft },
+        {
+          backgroundColor: headerPillColors.tokenBg,
+          borderColor: headerPillColors.tokenBorder,
+          shadowColor: theme.shadow,
+        },
         pressed && styles.pressed,
       ]}>
-      <Ionicons color={theme.successDark} name="leaf-outline" size={14} />
-      <Text style={[styles.tokenPillText, { color: theme.successDark }]}>Tokens: {tokenBalance}</Text>
+      <View style={[styles.tokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+        <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+      </View>
+      <Text style={[styles.tokenPillText, { color: headerPillColors.tokenText }]}>
+        {t('today.tokens', { count: tokenBalance })}
+      </Text>
+      <View style={[styles.tokenPlusButton, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
+        <Ionicons color="#FFFFFF" name="add" size={18} />
+      </View>
     </Pressable>
   );
 }
@@ -470,16 +484,41 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   tokenPill: {
-    minHeight: 34,
+    minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+    borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 12,
+    paddingLeft: 10,
+    paddingRight: 0,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   tokenPillText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '900',
+  },
+  tokenCoin: {
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 11,
+  },
+  tokenPlusButton: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -1,
+    borderRadius: 18,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 7,
+    elevation: 3,
   },
   disabled: {
     shadowOpacity: 0,

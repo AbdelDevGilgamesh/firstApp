@@ -60,13 +60,18 @@ export function AddQuickActionCard({
         onPress={onPress}
         style={styles.card}>
         <View style={[styles.accentLine, { backgroundColor: activeColor }]} />
+        <View style={[styles.decorCircle, { backgroundColor: `${activeColor}10` }]} />
+        <View style={[styles.decorDot, { backgroundColor: `${activeColor}18` }]} />
         <View style={styles.cardTopRow}>
-          <View style={[styles.iconCircle, { backgroundColor: `${activeColor}18` }]}>
-            <Ionicons color={activeColor} name={icon} size={20} />
+          <View style={[styles.iconCircle, { backgroundColor: `${activeColor}16` }]}>
+            <Ionicons color={activeColor} name={icon} size={26} />
+          </View>
+          <View style={[styles.arrowCircle, { backgroundColor: theme.card, borderColor: `${activeColor}22` }]}>
+            <Ionicons color={activeColor} name="chevron-forward" size={20} />
           </View>
         </View>
         <View style={styles.textGroup}>
-          <Text numberOfLines={1} style={[styles.title, { color: theme.text }]}>
+          <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>
             {title}
           </Text>
           <Text numberOfLines={1} style={[styles.subtitle, { color: theme.mutedText }]}>
@@ -84,40 +89,65 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   card: {
-    minHeight: 98,
-    gap: 12,
-    padding: 15,
-    paddingTop: 17,
+    minHeight: 124,
+    gap: 16,
+    padding: 16,
+    paddingTop: 18,
   },
   accentLine: {
     position: 'absolute',
     top: 0,
     right: 0,
     left: 0,
-    height: 3,
+    height: 4,
+  },
+  decorCircle: {
+    position: 'absolute',
+    right: -22,
+    bottom: -22,
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+  },
+  decorDot: {
+    position: 'absolute',
+    right: 30,
+    top: 48,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
   },
   cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
   iconCircle: {
-    width: 42,
-    height: 42,
+    width: 56,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 15,
+    borderRadius: 18,
+  },
+  arrowCircle: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 19,
   },
   textGroup: {
     gap: 4,
   },
   title: {
-    fontSize: 15,
+    fontSize: 18,
     fontWeight: '900',
-    lineHeight: 19,
+    lineHeight: 22,
   },
   subtitle: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
-    lineHeight: 15,
+    lineHeight: 17,
   },
 });

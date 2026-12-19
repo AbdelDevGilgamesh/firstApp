@@ -1,5 +1,5 @@
 import { createContext, PropsWithChildren, useContext, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { AppToast, AppToastType } from '@/src/components/AppToast';
 
@@ -58,7 +58,7 @@ export function useToast() {
 
 function ToastHost({ onDismiss, toast }: { onDismiss: () => void; toast: ActiveToast | null }) {
   return (
-    <View pointerEvents="box-none" style={styles.host}>
+    <View style={styles.host}>
       <AppToast
         duration={toast?.duration}
         key={toast?.id ?? 'empty-toast'}
@@ -80,6 +80,7 @@ const styles = StyleSheet.create({
   host: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 99999,
-    elevation: 99999,
+    ...(Platform.OS === 'web' ? null : { elevation: 99999 }),
+    pointerEvents: 'box-none',
   },
 });

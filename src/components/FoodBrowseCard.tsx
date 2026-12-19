@@ -27,6 +27,10 @@ function getFoodIconName(category: string): React.ComponentProps<typeof Ionicons
     return 'cafe-outline';
   }
 
+  if (normalized.includes('meal')) {
+    return 'fast-food-outline';
+  }
+
   if (normalized.includes('fruit') || normalized.includes('vegetable')) {
     return 'nutrition-outline';
   }
@@ -59,8 +63,8 @@ export function FoodBrowseCard({
   onToggleFavorite,
 }: FoodBrowseCardProps) {
   const theme = useAppTheme();
-  const calorieColor = theme.success;
-  const iconTint = theme.primarySoft;
+  const calorieColor = theme.today.caloriesGreen;
+  const iconTint = theme.today.cardGreenIconBg;
 
   return (
     <PressableScale
@@ -76,19 +80,21 @@ export function FoodBrowseCard({
         },
       ]}>
       <View style={[styles.iconTile, { backgroundColor: iconTint }]}>
-        <Ionicons color={theme.primary} name={getFoodIconName(food.category)} size={23} />
+        <Ionicons color={theme.today.foodIconGreen} name={getFoodIconName(food.category)} size={25} />
       </View>
 
       <View style={styles.content}>
-        <Text style={[styles.name, { color: theme.text }]}>{food.name}</Text>
+        <Text ellipsizeMode="tail" numberOfLines={1} style={[styles.name, { color: theme.text }]}>
+          {food.name}
+        </Text>
         <Text style={[styles.meta, { color: theme.mutedText }]}>
           {food.category} - per {food.baseQuantity}
           {food.unit}
         </Text>
         <View style={styles.macroRow}>
-          <MacroPill color={theme.primary} label="P" value={food.protein} />
-          <MacroPill color={theme.warning} label="C" value={food.carbs} />
-          <MacroPill color={theme.successDark} label="F" value={food.fat} />
+          <MacroPill color={theme.today.accentBlue} label="P" value={food.protein} />
+          <MacroPill color={theme.today.accentOrange} label="C" value={food.carbs} />
+          <MacroPill color={theme.today.accentGreenDark} label="F" value={food.fat} />
         </View>
       </View>
 
@@ -118,7 +124,7 @@ export function FoodBrowseCard({
             <Ionicons
               color={isFavorite ? theme.warning : theme.mutedText}
               name={isFavorite ? 'star' : 'star-outline'}
-              size={18}
+              size={20}
             />
           </PressableScale>
 
@@ -140,38 +146,39 @@ export function FoodBrowseCard({
 
 const styles = StyleSheet.create({
   card: {
-    minHeight: 104,
+    minHeight: 96,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
     borderWidth: 1,
-    borderRadius: 20,
-    padding: 14,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.04,
-    shadowRadius: 18,
-    elevation: 1,
+    borderRadius: 24,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.05,
+    shadowRadius: 20,
+    elevation: 2,
   },
   iconTile: {
-    width: 52,
-    height: 52,
+    width: 58,
+    height: 58,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 17,
+    borderRadius: 19,
   },
   content: {
     flex: 1,
-    gap: 5,
+    gap: 4,
     minWidth: 0,
   },
   name: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '900',
     lineHeight: 21,
   },
   meta: {
     flexShrink: 0,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
     lineHeight: 17,
   },
@@ -182,29 +189,29 @@ const styles = StyleSheet.create({
   },
   macroPill: {
     borderRadius: 999,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
   },
   macroPillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
   },
   trailing: {
-    width: 68,
+    width: 94,
     alignItems: 'flex-end',
-    gap: 11,
+    gap: 10,
   },
   calorieBlock: {
     alignItems: 'flex-end',
   },
   calories: {
-    fontSize: 23,
+    fontSize: 27,
     fontWeight: '900',
-    lineHeight: 25,
+    lineHeight: 29,
   },
   calorieLabel: {
     marginTop: -2,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
   },
   actionRow: {
@@ -213,19 +220,19 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   favoriteButton: {
-    width: 34,
-    height: 34,
+    width: 42,
+    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 21,
   },
   addButton: {
-    width: 36,
-    height: 36,
+    width: 42,
+    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 17,
+    borderRadius: 21,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.12,
     shadowRadius: 10,

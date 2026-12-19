@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { ComponentProps, useEffect, useRef } from "react";
 import {
   Animated,
   PanResponder,
@@ -76,6 +77,57 @@ function formatMacro(value?: number) {
   return Math.round(Number(value ?? 0) * 10) / 10;
 }
 
+type FoodIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+function getFoodIcon(name: string): FoodIconName {
+  const normalizedName = name.toLowerCase();
+
+  if (
+    normalizedName.includes("water") ||
+    normalizedName.includes("milk") ||
+    normalizedName.includes("juice")
+  ) {
+    return "cup-water";
+  }
+
+  if (
+    normalizedName.includes("rice") ||
+    normalizedName.includes("pasta") ||
+    normalizedName.includes("oat")
+  ) {
+    return "rice";
+  }
+
+  if (
+    normalizedName.includes("chicken") ||
+    normalizedName.includes("beef") ||
+    normalizedName.includes("tuna")
+  ) {
+    return "food-drumstick-outline";
+  }
+
+  if (
+    normalizedName.includes("apple") ||
+    normalizedName.includes("banana") ||
+    normalizedName.includes("fruit")
+  ) {
+    return "food-apple-outline";
+  }
+
+  if (normalizedName.includes("egg")) {
+    return "egg-outline";
+  }
+
+  if (
+    normalizedName.includes("salad") ||
+    normalizedName.includes("vegetable")
+  ) {
+    return "leaf";
+  }
+
+  return "silverware-fork-knife";
+}
+
 export function FoodRow({
   deleteMode = "swipe",
   entry,
@@ -90,24 +142,46 @@ export function FoodRow({
   const isDark = variant === "dark";
   const rowTheme = isDark
     ? {
-        avatar: theme.chipBackground,
-        border: theme.cardBorder,
-        calories: theme.primary,
-        card: theme.card,
-        macro: theme.mutedText,
-        muted: theme.mutedText,
-        shadowOpacity: 0,
-        text: theme.text,
+        avatar: theme.today.cardGreenIconBg,
+        avatarIcon: theme.today.foodIconGreen,
+        border: theme.today.foodCardBorder,
+        carbs: theme.today.accentBlue,
+        carbsChip: theme.today.macroCarbsBg,
+        calories: theme.today.caloriesGreen,
+        card: theme.today.foodCardBg,
+        fat: theme.today.accentOrange,
+        fatChip: theme.today.macroFatBg,
+        macro: theme.today.textSecondary,
+        macroDivider: theme.textTertiary,
+        menu: theme.today.menuDots,
+        menuBackground: theme.today.menuBg,
+        muted: theme.today.textSecondary,
+        protein: theme.today.caloriesGreen,
+        proteinChip: theme.today.macroProteinBg,
+        shadowOpacity: 0.02,
+        text: theme.today.textPrimary,
+        valueText: theme.today.textPrimary,
       }
     : {
-        avatar: theme.chipBackground,
-        border: theme.cardBorder,
-        calories: theme.success,
-        card: theme.card,
-        macro: theme.mutedText,
-        muted: theme.mutedText,
-        shadowOpacity: 0.045,
-        text: theme.text,
+        avatar: theme.today.cardGreenIconBg,
+        avatarIcon: theme.today.foodIconGreen,
+        border: theme.today.foodCardBorder,
+        carbs: theme.today.accentBlue,
+        carbsChip: theme.today.macroCarbsBg,
+        calories: theme.today.caloriesGreen,
+        card: theme.today.foodCardBg,
+        fat: theme.today.accentOrange,
+        fatChip: theme.today.macroFatBg,
+        macro: theme.today.textSecondary,
+        macroDivider: theme.textTertiary,
+        menu: theme.today.menuDots,
+        menuBackground: theme.today.menuBg,
+        muted: theme.today.textSecondary,
+        protein: theme.today.caloriesGreen,
+        proteinChip: theme.today.macroProteinBg,
+        shadowOpacity: 0.055,
+        text: theme.today.textPrimary,
+        valueText: theme.today.textPrimary,
       };
   const canSwipeDelete = deleteMode === "swipe" && Boolean(onDelete);
   const canShowActions = deleteMode === "actions" && Boolean(onOpenActions);
@@ -232,10 +306,15 @@ export function FoodRow({
           wrapperStyle={styles.rowPressableWrapper}
         >
           <View style={[styles.avatar, { backgroundColor: rowTheme.avatar }]}>
-            <Text style={styles.avatarText}>{getFoodAvatar(entry.name)}</Text>
+            <MaterialCommunityIcons
+              color={rowTheme.avatarIcon}
+              name={getFoodIcon(entry.name)}
+              size={32}
+            />
           </View>
           <View style={styles.nameGroup}>
             <Text
+              ellipsizeMode="tail"
               numberOfLines={1}
               style={[styles.name, { color: rowTheme.text }]}
             >
@@ -253,14 +332,29 @@ export function FoodRow({
                 Logged serving
               </Text>
             )}
-            <Text
-              ellipsizeMode="tail"
-              numberOfLines={1}
-              style={[styles.macros, { color: rowTheme.macro }]}
-            >
-              P {formatMacro(entry.protein)}g / C {formatMacro(entry.carbs)}g /
-              F {formatMacro(entry.fat)}g
-            </Text>
+            <View style={styles.macroChips}>
+              <MacroChip
+                backgroundColor={rowTheme.proteinChip}
+                color={rowTheme.protein}
+                label="P"
+                textColor={rowTheme.valueText}
+                value={formatMacro(entry.protein)}
+              />
+              <MacroChip
+                backgroundColor={rowTheme.carbsChip}
+                color={rowTheme.carbs}
+                label="C"
+                textColor={rowTheme.valueText}
+                value={formatMacro(entry.carbs)}
+              />
+              <MacroChip
+                backgroundColor={rowTheme.fatChip}
+                color={rowTheme.fat}
+                label="F"
+                textColor={rowTheme.valueText}
+                value={formatMacro(entry.fat)}
+              />
+            </View>
           </View>
           <View style={styles.trailing}>
             <View style={styles.calorieGroup}>
@@ -282,9 +376,17 @@ export function FoodRow({
                   event.stopPropagation();
                   onOpenActions?.(entry);
                 }}
-                style={({ pressed }) => [styles.menuButton, pressed && styles.rowPressed]}
+                style={({ pressed }) => [
+                  styles.menuButton,
+                  { backgroundColor: rowTheme.menuBackground },
+                  pressed && styles.rowPressed,
+                ]}
               >
-                <Text style={[styles.menuText, { color: rowTheme.muted }]}>...</Text>
+                <MaterialCommunityIcons
+                  color={rowTheme.menu}
+                  name="dots-horizontal"
+                  size={21}
+                />
               </Pressable>
             ) : null}
           </View>
@@ -294,10 +396,33 @@ export function FoodRow({
   );
 }
 
+function MacroChip({
+  backgroundColor,
+  color,
+  label,
+  textColor,
+  value,
+}: {
+  backgroundColor: string;
+  color: string;
+  label: string;
+  textColor: string;
+  value: number;
+}) {
+  return (
+    <View style={[styles.macroChip, { backgroundColor }]}>
+      <Text numberOfLines={1} style={[styles.macroChipText, { color: textColor }]}>
+        <Text style={[styles.macroChipLabel, { color }]}>{label}</Text>
+        {` ${value}g`}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   swipeContainer: {
     overflow: "hidden",
-    borderRadius: 20,
+    borderRadius: 24,
     marginBottom: 12,
   },
   swipeDelete: {
@@ -319,13 +444,13 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   row: {
-    minHeight: 86,
-    borderWidth: 0,
+    minHeight: 92,
+    borderWidth: 1,
     borderRadius: 0,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0,
     shadowRadius: 18,
-    elevation: 0,
+    elevation: 2,
   },
   rowDark: {
     borderColor: "#253047",
@@ -337,41 +462,41 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   rowPressable: {
-    minHeight: 86,
+    minHeight: 92,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingLeft: 14,
-    paddingRight: 10,
-    paddingVertical: 13,
+    paddingRight: 12,
+    paddingVertical: 12,
   },
   rowPressed: {
     opacity: 0.82,
   },
   avatar: {
-    width: 46,
-    height: 46,
+    width: 58,
+    height: 58,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 14,
+    borderRadius: 22,
     backgroundColor: "#F1F3EF",
   },
   avatarDark: {
     backgroundColor: "#1E293B",
   },
   avatarText: {
-    fontSize: 23,
+    fontSize: 22,
   },
   nameGroup: {
     flex: 1,
-    gap: 4,
+    gap: 5,
     minWidth: 0,
-    marginRight: 6,
+    marginRight: 2,
   },
   name: {
     color: "#1E1F24",
     fontSize: 16,
-    fontWeight: "900",
+    fontWeight: "800",
   },
   nameDark: {
     color: "#F8FAFC",
@@ -384,32 +509,45 @@ const styles = StyleSheet.create({
   quantityDark: {
     color: "#94A3B8",
   },
-  macros: {
-    color: "#6B6F76",
+  macroChips: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minWidth: 0,
+  },
+  macroChip: {
+    minHeight: 22,
+    maxWidth: 58,
+    justifyContent: "center",
+    borderRadius: 999,
+    paddingHorizontal: 7,
+  },
+  macroChipText: {
+    color: "#374151",
     fontSize: 12,
     fontWeight: "800",
   },
-  macrosDark: {
-    color: "#CBD5E1",
+  macroChipLabel: {
+    fontWeight: "900",
   },
   trailing: {
-    minWidth: 100,
+    minWidth: 96,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
-    gap: 8,
-    marginLeft: 4,
+    gap: 6,
+    marginLeft: 2,
   },
   calorieGroup: {
-    minWidth: 48,
+    minWidth: 50,
     alignItems: "flex-end",
   },
   menuButton: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 14,
+    borderRadius: 15,
     backgroundColor: "rgba(104, 110, 103, 0.11)",
   },
   menuText: {
@@ -423,8 +561,8 @@ const styles = StyleSheet.create({
   },
   calories: {
     color: "#2E7D57",
-    fontSize: 22,
-    fontWeight: "900",
+    fontSize: 26,
+    fontWeight: "800",
   },
   caloriesDark: {
     color: "#7DD3FC",

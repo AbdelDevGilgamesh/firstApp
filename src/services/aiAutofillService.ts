@@ -325,6 +325,35 @@ function logFunctionInvokeError(
   }
 }
 
+function logFoodFetchFailure(context: unknown, startedAt: number, descriptionLength: number) {
+  if (!__DEV__) return;
+
+  // Fetch failures carry a native error, not an HTTP Response. Never dump its headers or message.
+  const failure = context as { name?: string; message?: string; cause?: { code?: string } } | null;
+  const details = `${failure?.message ?? ''} ${failure?.cause?.code ?? ''}`;
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+  const reasons = [
+    [/ENOTFOUND|EAI_AGAIN|unknownhost|unable to resolve host/i, 'dns'],
+    [/timeout|timed out|ETIMEDOUT/i, 'timeout'],
+    [/certificate|ssl|tls/i, 'tls'],
+    [/cleartext/i, 'cleartext-blocked'],
+    [/ECONNREFUSED|connection refused/i, 'connection-refused'],
+    [/ECONNRESET|connection reset/i, 'connection-reset'],
+    [/network request failed|failed to fetch|fetch failed/i, 'network'],
+  ] as const;
+
+  console.warn('[AI Autofill] food request failed', {
+    functionName: 'ai-food-autofill',
+    error: 'FunctionsFetchError',
+    reason: failure?.name === 'AbortError' ? 'aborted' : reasons.find(([pattern]) => pattern.test(details))?.[1] ?? 'unknown',
+    elapsedMs: Date.now() - startedAt,
+    descriptionLength,
+    https: url.startsWith('https://'),
+    hostedSupabase: /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(url),
+    localHost: /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|\[::1\])[:/]/i.test(url),
+  });
+}
+
 async function invokeAiAutofillFunction(functionName: AiFunctionName, description: string) {
   const trimmedDescription = description.trim();
 
@@ -333,12 +362,17 @@ async function invokeAiAutofillFunction(functionName: AiFunctionName, descriptio
   }
 
   const client = getSupabaseClient();
+  const startedAt = Date.now();
   const { data, error } = await client.functions.invoke(functionName, {
     body: { description: trimmedDescription },
   });
 
   if (error) {
     const functionError = error as SupabaseFunctionError;
+    if (functionName === 'ai-food-autofill' && functionError.name === 'FunctionsFetchError') {
+      logFoodFetchFailure(functionError.context, startedAt, trimmedDescription.length);
+      throw functionError;
+    }
     const responseBody = await getFunctionErrorResponseBody(functionError);
     logFunctionInvokeError(functionName, functionError, responseBody);
 

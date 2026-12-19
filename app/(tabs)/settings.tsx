@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactNode } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { AppConfirmSheet } from '@/src/components/AppConfirmSheet';
 import { Screen } from '@/src/components/Screen';
 import { PressableScale } from '@/src/components/PressableScale';
+import { useAppDialog } from '@/src/context/AppDialogContext';
 import { useCalories } from '@/src/context/CalorieContext';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { TokenTransaction, useTokens } from '@/src/context/TokenContext';
@@ -16,6 +18,7 @@ import { APP_LANGUAGES, AppLanguage } from '@/src/i18n';
 import { updateProfileNutrition } from '@/src/services/nutritionProfileDbService';
 import { loadNutritionProfile, saveNutritionProfile } from '@/src/storage';
 import { useAppTheme } from '@/src/theme/appTheme';
+import { headerPillColors } from '@/src/theme/designSystem';
 import {
   ActivityLevel,
   DEFAULT_NUTRITION_PROFILE,
@@ -99,6 +102,7 @@ async function loadTestProfileId() {
 export default function SettingsScreen() {
   const theme = useAppTheme();
   const { language, setLanguage, t } = useLanguage();
+  const { showDialog } = useAppDialog();
   const { showToast } = useToast();
   const params = useLocalSearchParams<{ panel?: string }>();
   const {
@@ -336,7 +340,11 @@ export default function SettingsScreen() {
 
   async function handleSaveGoal() {
     if (!isGoalValid || isSaving) {
-      Alert.alert('Check goal', 'Enter a daily goal between 500 and 10000 calories.');
+      showToast({
+        message: t('settings.checkGoalMessage'),
+        title: t('settings.checkGoalTitle'),
+        type: 'warning',
+      });
       return;
     }
 
@@ -427,10 +435,22 @@ export default function SettingsScreen() {
     }
 
     if (!canSpendTokens(WATER_UNLOCK_COST)) {
-      Alert.alert('Not enough tokens', 'Add tokens to unlock water intake.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Get tokens', onPress: () => setActivePanel('tokens') },
-      ]);
+      showDialog({
+        actions: [
+          {
+            label: t('common.cancel'),
+            variant: 'secondary',
+          },
+          {
+            label: t('settings.tokens'),
+            onPress: () => setActivePanel('tokens'),
+            variant: 'primary',
+          },
+        ],
+        message: t('settings.unlockWaterNotEnoughTokensMessage'),
+        title: t('settings.notEnoughTokensTitle'),
+        variant: 'warning',
+      });
       return;
     }
 
@@ -440,12 +460,20 @@ export default function SettingsScreen() {
       const didSpend = await spendTokens(WATER_UNLOCK_COST, 'unlock_water_intake');
 
       if (!didSpend) {
-        Alert.alert('Unlock failed', 'Token spend did not complete.');
+        showToast({
+          message: t('settings.unlockFailedMessage'),
+          title: t('settings.unlockFailedTitle'),
+          type: 'error',
+        });
         return;
       }
 
       await updateWaterIntakeUnlocked(true);
-      Alert.alert('Water intake unlocked', 'Hydration tracking is now enabled.');
+      showToast({
+        message: t('settings.waterUnlockedMessage'),
+        title: t('settings.waterUnlockedTitle'),
+        type: 'success',
+      });
     } finally {
       setIsUnlockingWater(false);
     }
@@ -524,8 +552,18 @@ export default function SettingsScreen() {
       <Screen>
         {renderHeader(t('settings.tokens'))}
         <SettingsCard>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>{tokenBalance} tokens</Text>
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.testModeNoPayment')}</Text>
+          <View style={styles.tokenBalanceHeader}>
+            <View style={[styles.tokenBalanceCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+              <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={18} />
+            </View>
+            <View style={styles.tokenBalanceTextGroup}>
+              <Text style={[styles.sectionTitle, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
+              <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.testModeNoPayment')}</Text>
+            </View>
+            <View style={[styles.tokenBalancePlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
+              <Ionicons name="add" size={20} color="#FFFFFF" />
+            </View>
+          </View>
           <View style={styles.planRow}>
             <TokenPlan
               amount={100}
@@ -2059,6 +2097,40 @@ const styles = StyleSheet.create({
   planRow: {
     flexDirection: 'row',
     gap: 12,
+  },
+  tokenBalanceHeader: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  tokenBalanceCoin: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 18,
+  },
+  tokenBalanceCoinText: {
+    fontSize: 17,
+    fontWeight: '900',
+    lineHeight: 20,
+  },
+  tokenBalanceTextGroup: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  tokenBalancePlus: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 19,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 7,
+    elevation: 3,
   },
   planCard: {
     flex: 1,

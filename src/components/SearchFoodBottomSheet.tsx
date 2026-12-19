@@ -172,7 +172,6 @@ export function SearchFoodBottomSheet({
 
         <KeyboardAvoidingView
           behavior={Platform.select({ ios: 'padding', android: undefined })}
-          pointerEvents="box-none"
           style={styles.keyboardAvoider}>
           <Animated.View
             style={[
@@ -321,6 +320,7 @@ const styles = StyleSheet.create({
   keyboardAvoider: {
     flex: 1,
     justifyContent: 'flex-end',
+    pointerEvents: 'box-none',
   },
   sheet: {
     maxHeight: '88%',

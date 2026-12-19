@@ -52,6 +52,15 @@ const TEST_PROFILE_ID_KEY = 'testProfileId';
 const LEGACY_TEST_PROFILE_ID_KEY = 'calorie-tracker.test-profile-id';
 const INITIAL_TOKENS = 50;
 const INITIAL_REASON = 'Free starter tokens';
+const SPEND_REASON_LABELS: Record<SpendReason, string> = {
+  add_meal: 'Add meal',
+  ai_food_autofill: 'AI food autofill',
+  ai_meal_autofill: 'AI meal autofill',
+  internet_product_lookup: 'Internet product lookup',
+  meal_photo_estimate: 'Meal photo estimate',
+  scan_food: 'Scan food',
+  unlock_water_intake: 'Unlock water intake',
+};
 
 const TokenContext = createContext<TokenContextValue | undefined>(undefined);
 
@@ -382,14 +391,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
     }
 
     mutationVersionRef.current += 1;
-    const label =
-      reason === 'scan_food'
-        ? 'Scan food'
-        : reason === 'add_meal'
-          ? 'Add meal'
-          : reason === 'meal_photo_estimate'
-            ? 'Meal photo estimate'
-            : 'Unlock water intake';
+    const label = SPEND_REASON_LABELS[reason];
     const transaction = createTransaction('spend', -amount, label);
     const nextBalance = tokenBalance - amount;
     const nextTransactions = [transaction, ...transactions];

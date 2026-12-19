@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useLanguage } from "@/src/context/LanguageContext";
@@ -55,9 +55,13 @@ export default function TabLayout() {
           height: 62 + bottomInset,
           paddingBottom: bottomInset,
           paddingTop: 6,
-          shadowColor: "transparent",
-          shadowOpacity: 0,
-          elevation: 0,
+          ...(Platform.OS === "web"
+            ? null
+            : {
+                shadowColor: "transparent",
+                shadowOpacity: 0,
+                elevation: 0,
+              }),
         },
         tabBarLabelStyle: {
           fontSize: 11,

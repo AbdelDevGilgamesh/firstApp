@@ -1,8 +1,10 @@
 import { router } from "expo-router";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ComponentProps, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  Image,
   LayoutAnimation,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -17,7 +19,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from "react-native-svg";
 
 import { FoodActionSheet } from "@/src/components/FoodActionSheet";
 import { FoodRow } from "@/src/components/FoodRow";
@@ -28,10 +30,22 @@ import { getDateKey } from "@/src/date";
 import { LoggingStreak } from "@/src/services/streakService";
 import { loadWaterLog, saveWaterLog } from "@/src/storage";
 import { useAppTheme } from "@/src/theme/appTheme";
+import { headerPillColors } from "@/src/theme/designSystem";
 import { FoodEntry, WaterLogEntry } from "@/src/types";
+import {
+  getDailyMacroInsight,
+  type DailyMacroInsight,
+  type MacroInsightKind,
+} from "@/src/utils/dailyMacroInsight";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const STREAK_BANNER_DISMISSED_DATE_KEY = "streakBanner.dismissedDate";
+const insightLightbulb = require("../../assets/images/insight-lightbulb.png");
+const insightProteinIcon = require("../../assets/images/insight-protein-icon.png");
+const insightCarbsIcon = require("../../assets/images/insight-carbs-icon.png");
+const insightFatIcon = require("../../assets/images/insight-fat-icon.png");
+const waterSplashBg = require("../../assets/images/water-splash-bg.png");
+const waterDrop = require("../../assets/images/water-drop.png");
 
 if (Platform.OS === "android") {
   UIManager.setLayoutAnimationEnabledExperimental?.(true);
@@ -50,6 +64,27 @@ type WaterStats = {
   progressPercent: number;
   totalMl: number;
 };
+
+type QuickActionIconName = ComponentProps<typeof Ionicons>["name"];
+type TodayMetricIconName = ComponentProps<typeof Ionicons>["name"];
+type TodayAccentTone = "blue" | "green" | "orange" | "rose";
+
+function nativeShadowColor(shadowColor: string) {
+  return Platform.OS === "web" ? null : { shadowColor };
+}
+
+function platformShadow(
+  boxShadow: string,
+  nativeShadow: {
+    elevation?: number;
+    shadowColor?: string;
+    shadowOffset: { width: number; height: number };
+    shadowOpacity: number;
+    shadowRadius: number;
+  },
+) {
+  return Platform.OS === "web" ? ({ boxShadow } as any) : nativeShadow;
+}
 
 export default function HomeScreen() {
   const theme = useAppTheme();
@@ -74,18 +109,25 @@ export default function HomeScreen() {
   const totalCalories = getTotalForDate(today);
   const remainingCalories = dailyGoal - totalCalories;
   const macros = useMemo(() => getMacroTotals(entries), [entries]);
-  const tip = getNutritionTip(totalCalories, dailyGoal, macros);
+  const macroInsight = useMemo(
+    () => getDailyMacroInsight(macros, macroGoals),
+    [macroGoals, macros],
+  );
+  const calorieRingSize = width < 370 ? 120 : 132;
   const [pageIndex, setPageIndex] = useState(0);
   const [actionEntry, setActionEntry] = useState<FoodEntry | null>(null);
   const [deletedEntry, setDeletedEntry] = useState<FoodEntry | null>(null);
   const [showUndoSnackbar, setShowUndoSnackbar] = useState(false);
   const [streakBannerVisible, setStreakBannerVisible] = useState(false);
+  const [dismissedMacroInsightDate, setDismissedMacroInsightDate] = useState<string | null>(null);
   const [waterEntries, setWaterEntries] = useState<WaterLogEntry[]>([]);
   const undoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const waterStats = useMemo(
     () => getWaterStats(waterEntries, waterGoalGlasses),
     [waterEntries, waterGoalGlasses],
   );
+  const shouldShowMacroInsight =
+    entries.length > 0 && dismissedMacroInsightDate !== today;
 
   useEffect(() => {
     let isMounted = true;
@@ -244,7 +286,7 @@ export default function HomeScreen() {
     <SafeAreaView
       style={[
         darkStyles.safeArea,
-        { backgroundColor: theme.background },
+        { backgroundColor: theme.today.background },
       ]}
       edges={["top"]}
     >
@@ -266,9 +308,17 @@ export default function HomeScreen() {
         <View style={darkStyles.headerStatsRow}>
           <StreakBannerSkeleton />
         </View>
-      ) : streakBannerVisible ? (
+      ) : streakBannerVisible || shouldShowMacroInsight ? (
         <View style={darkStyles.headerStatsRow}>
-          <LoggingStreakBanner onDismiss={dismissStreakBanner} streak={loggingStreak} />
+          {streakBannerVisible ? (
+            <LoggingStreakBanner onDismiss={dismissStreakBanner} streak={loggingStreak} />
+          ) : null}
+          {shouldShowMacroInsight ? (
+            <TodayInsightCard
+              insight={macroInsight}
+              onDismiss={() => setDismissedMacroInsightDate(today)}
+            />
+          ) : null}
         </View>
       ) : null}
 
@@ -287,98 +337,141 @@ export default function HomeScreen() {
             keyboardShouldPersistTaps="handled"
             style={darkStyles.pageScrollView}
           >
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push({ pathname: "/daily-nutrition-detail", params: { date: today } })}
-            style={({ pressed }) => [
-              darkStyles.mainCard,
-              {
-                backgroundColor: theme.card,
-                borderColor: theme.cardBorder,
-                shadowColor: theme.shadow,
-              },
-              pressed && darkStyles.quickPressed,
-            ]}
-          >
-            <View style={darkStyles.calorieHeader}>
-              <View style={darkStyles.calorieNumberRow}>
-                <Text style={[darkStyles.bigCalories, { color: theme.text }]}>
-                  {totalCalories}
-                </Text>
-                <Text
-                  style={[darkStyles.goalSlash, { color: theme.mutedText }]}
-                >
-                  / {dailyGoal}
-                </Text>
-              </View>
-              <Text
-                style={[
-                  darkStyles.remainingText,
-                  {
-                    color:
-                      remainingCalories < 0 ? theme.warning : theme.success,
-                  },
-                ]}
-              >
-                {remainingCalories >= 0
-                  ? t("today.caloriesRemaining", { count: remainingCalories })
-                  : t("today.caloriesOver", { count: Math.abs(remainingCalories) })}
-              </Text>
-            </View>
-
-            <View style={darkStyles.ringAndMacros}>
-              <CalorieRing
-                dailyGoal={dailyGoal}
-                isDark={theme.isDark}
-                isOverGoal={remainingCalories < 0}
-                size={128}
-                totalCalories={totalCalories}
-              />
-              <View style={darkStyles.macroPanel}>
-                <MacroProgressBar
-                  color="#60A5FA"
-                  goal={macroGoals.protein}
-                  label="Protein"
-                  value={macros.protein}
-                />
-                <MacroProgressBar
-                  color="#34D399"
-                  goal={macroGoals.carbs}
-                  label="Carbs"
-                  value={macros.carbs}
-                />
-                <MacroProgressBar
-                  color="#FBBF24"
-                  goal={macroGoals.fat}
-                  label="Fat"
-                  value={macros.fat}
-                />
-              </View>
-            </View>
-          </Pressable>
-
-          <View style={darkStyles.summaryGrid}>
-            <DarkSummaryCard label={t("today.eaten")} value={`${totalCalories}`} />
-            <DarkSummaryCard
-              label={remainingCalories >= 0 ? t("today.remaining") : t("today.overGoal")}
-              tone={remainingCalories >= 0 ? "good" : "warning"}
-              value={`${Math.abs(remainingCalories)}`}
-            />
-            <DarkSummaryCard label={t("today.netCalories")} value={`${totalCalories}`} />
-          </View>
-
           <View
             style={[
-              darkStyles.tipCard,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              darkStyles.mainCard,
+              {
+                backgroundColor: theme.today.cardBase,
+                borderColor: theme.today.foodCardBorder,
+              },
+              nativeShadowColor(theme.shadow),
             ]}
           >
-            <Text style={[darkStyles.cardLabel, { color: theme.primary }]}>
-              {t("today.insight")}
-            </Text>
-            <Text style={[darkStyles.tipText, { color: theme.text }]}>
-              {tip}
-            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: "/daily-nutrition-detail", params: { date: today } })}
+              style={({ pressed }) => [
+                darkStyles.calorieDetailButton,
+                pressed && darkStyles.quickPressed,
+              ]}
+            >
+              <View style={darkStyles.calorieHeader}>
+                <View>
+                  <View style={darkStyles.calorieNumberRow}>
+                    <Text style={[darkStyles.bigCalories, { color: theme.today.textPrimary }]}>
+                      {totalCalories}
+                    </Text>
+                    <Text
+                      style={[darkStyles.goalSlash, { color: theme.today.textSecondary }]}
+                    >
+                      / {dailyGoal}
+                    </Text>
+                  </View>
+                  <View style={darkStyles.remainingRow}>
+                    <View
+                      style={[
+                        darkStyles.remainingIcon,
+                        { backgroundColor: theme.today.cardGreenIconBg },
+                      ]}
+                    >
+                      <Ionicons
+                        color={remainingCalories < 0 ? theme.today.trendOrange : theme.today.accentGreen}
+                        name={remainingCalories < 0 ? "alert-circle-outline" : "leaf-outline"}
+                        size={15}
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        darkStyles.remainingText,
+                        {
+                          color:
+                            remainingCalories < 0 ? theme.today.trendOrange : theme.today.accentGreen,
+                        },
+                      ]}
+                    >
+                      {remainingCalories >= 0
+                        ? t("today.caloriesRemaining", { count: remainingCalories })
+                        : t("today.caloriesOver", { count: Math.abs(remainingCalories) })}
+                    </Text>
+                  </View>
+                </View>
+                <View
+                  style={[
+                    darkStyles.trendBubble,
+                    { backgroundColor: theme.today.cardBase },
+                    nativeShadowColor(theme.shadow),
+                  ]}
+                >
+                  <Ionicons color={theme.today.accentGreen} name="trending-up-outline" size={23} />
+                </View>
+              </View>
+
+              <View style={darkStyles.ringAndMacros}>
+                <CalorieRing
+                  dailyGoal={dailyGoal}
+                  isDark={theme.isDark}
+                  isOverGoal={remainingCalories < 0}
+                  size={calorieRingSize}
+                  totalCalories={totalCalories}
+                />
+                <View style={darkStyles.macroPanel}>
+                  <MacroProgressBar
+                    color={theme.today.accentBlue}
+                    gradientColors={["#2F6BFF", "#6FA8FF"]}
+                    goal={macroGoals.protein}
+                    icon="barbell-outline"
+                    label="Protein"
+                    trackColor={theme.today.blueTrack}
+                    value={macros.protein}
+                  />
+                  <MacroProgressBar
+                    color={theme.today.accentGreen}
+                    gradientColors={["#1FBF75", "#7DDFC0"]}
+                    goal={macroGoals.carbs}
+                    icon="leaf-outline"
+                    label="Carbs"
+                    trackColor={theme.today.greenDecoration}
+                    value={macros.carbs}
+                  />
+                  <MacroProgressBar
+                    color={theme.today.accentOrange}
+                    gradientColors={["#F2A531", "#F7D58B"]}
+                    goal={macroGoals.fat}
+                    icon="water-outline"
+                    label="Fat"
+                    trackColor={theme.today.macroFatBg}
+                    value={macros.fat}
+                  />
+                </View>
+              </View>
+
+              <View style={[darkStyles.dashboardStatsDivider, { backgroundColor: theme.today.foodCardBorder }]} />
+              <View style={darkStyles.dashboardStatsRow}>
+                <DashboardStatItem
+                  icon="restaurant-outline"
+                  label={t("today.eaten")}
+                  tone="primary"
+                  unit="cal"
+                  value={totalCalories}
+                />
+                <View style={[darkStyles.dashboardStatSeparator, { backgroundColor: theme.today.foodCardBorder }]} />
+                <DashboardStatItem
+                  icon={remainingCalories >= 0 ? "leaf-outline" : "alert-circle-outline"}
+                  label={remainingCalories >= 0 ? t("today.remaining") : t("today.overGoal")}
+                  tone={remainingCalories >= 0 ? "good" : "warning"}
+                  unit="cal"
+                  value={Math.abs(remainingCalories)}
+                />
+                <View style={[darkStyles.dashboardStatSeparator, { backgroundColor: theme.today.foodCardBorder }]} />
+                <DashboardStatItem
+                  icon="analytics-outline"
+                  label={t("today.netCalories")}
+                  tone="neutral"
+                  unit="cal"
+                  value={totalCalories}
+                />
+              </View>
+            </Pressable>
           </View>
 
           <WaterPreview
@@ -393,25 +486,37 @@ export default function HomeScreen() {
             </Text>
             <View style={darkStyles.quickGrid}>
               <QuickAction
+                icon="scan-outline"
                 label={t("today.scanFood")}
+                subtitle={t("today.fastBarcode")}
+                tone="blue"
                 onPress={() =>
                   router.push({ pathname: "/add", params: { mode: "scan" } })
                 }
               />
               <QuickAction
+                icon="time-outline"
                 label={t("today.recent")}
+                subtitle={t("today.logAgain")}
+                tone="green"
                 onPress={() =>
                   router.push({ pathname: "/add", params: { mode: "find" } })
                 }
               />
               <QuickAction
+                icon="heart"
                 label={t("today.favorites")}
+                subtitle={t("today.savedMeals")}
+                tone="rose"
                 onPress={() =>
                   router.push({ pathname: "/add", params: { mode: "find" } })
                 }
               />
               <QuickAction
+                icon="restaurant-outline"
                 label={t("today.prepareMeal")}
+                subtitle={t("today.planAhead")}
+                tone="orange"
                 onPress={() =>
                   router.push({ pathname: "/add", params: { mode: "meal" } })
                 }
@@ -421,7 +526,7 @@ export default function HomeScreen() {
 
           <View style={darkStyles.foodsHeader}>
             <Text style={[darkStyles.cardTitle, { color: theme.text }]}>
-              Foods today
+              {t("today.foodsToday")}
             </Text>
             <Text
               style={[
@@ -651,10 +756,10 @@ function LoggingStreakBanner({
             : streak.isAtRiskToday
               ? theme.warning
               : theme.cardBorder,
-          shadowColor: theme.shadow,
           opacity,
           transform: [{ translateX }, { scale: pulse }],
         },
+        nativeShadowColor(theme.shadow),
       ]}
     >
       <View
@@ -740,8 +845,8 @@ function StreakBannerSkeleton() {
           backgroundColor: theme.card,
           borderColor: theme.cardBorder,
           opacity: shimmer,
-          shadowColor: theme.shadow,
         },
+        nativeShadowColor(theme.shadow),
       ]}
     >
       <View style={[darkStyles.streakSkeletonIcon, { backgroundColor: theme.chipBackground }]} />
@@ -766,7 +871,6 @@ function CompactStreakPill({
 }) {
   const theme = useAppTheme();
   const shouldHide = streak.currentStreak === 0 && !streak.isAtRiskToday && !streak.isActiveToday;
-  const color = streak.isActiveToday ? theme.success : streak.isAtRiskToday ? theme.warning : theme.mutedText;
 
   if (shouldHide) {
     return null;
@@ -780,14 +884,14 @@ function CompactStreakPill({
       style={({ pressed }) => [
         darkStyles.compactStreakPill,
         {
-          backgroundColor: theme.chipBackground,
-          borderColor: streak.isActiveToday || streak.isAtRiskToday ? color : theme.cardBorder,
+          backgroundColor: headerPillColors.streakBg,
+          borderColor: headerPillColors.streakBorder,
         },
         pressed && darkStyles.quickPressed,
       ]}
     >
-      <Text style={darkStyles.compactStreakIcon}>🔥</Text>
-      <Text style={[darkStyles.compactStreakText, { color }]}>
+      <MaterialCommunityIcons color={headerPillColors.streakIcon} name="fire" size={18} />
+      <Text style={[darkStyles.compactStreakText, { color: headerPillColors.streakText }]}>
         {streak.currentStreak}
       </Text>
     </Pressable>
@@ -802,6 +906,7 @@ function TokenPill({
   tokenBalance: number;
 }) {
   const { t } = useLanguage();
+  const theme = useAppTheme();
   const pulse = useRef(new Animated.Value(1)).current;
   const previousBalance = useRef(tokenBalance);
 
@@ -834,13 +939,26 @@ function TokenPill({
       onPress={() => router.push({ pathname: "/settings", params: { panel: "tokens" } })}
       style={({ pressed }) => [pressed && styles.tokenPillPressed]}
     >
-      <Animated.View style={[styles.tokenBar, isDark && darkStyles.tokenBar, { transform: [{ scale: pulse }] }]}>
-      <Text style={[styles.tokenText, isDark && darkStyles.tokenText]}>
-        {t("today.tokens", { count: tokenBalance })}
-      </Text>
-      <View style={styles.tokenButton}>
-        <Text style={styles.tokenButtonText}>+</Text>
-      </View>
+      <Animated.View
+        style={[
+          styles.tokenBar,
+          {
+            backgroundColor: headerPillColors.tokenBg,
+            borderColor: headerPillColors.tokenBorder,
+          },
+          nativeShadowColor(theme.shadow),
+          { transform: [{ scale: pulse }] },
+        ]}
+      >
+        <View style={[styles.tokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+          <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+        </View>
+        <Text style={[styles.tokenText, { color: headerPillColors.tokenText }]}>
+          {t("today.tokens", { count: tokenBalance })}
+        </Text>
+        <View style={[styles.tokenButton, { backgroundColor: headerPillColors.addTokenBg }, nativeShadowColor(headerPillColors.addTokenBg)]}>
+          <Ionicons color="#FFFFFF" name="add" size={20} />
+        </View>
       </Animated.View>
     </Pressable>
   );
@@ -859,11 +977,18 @@ function CalorieRing({
   size?: number;
   totalCalories: number;
 }) {
+  const theme = useAppTheme();
   const animatedProgress = useRef(new Animated.Value(0)).current;
-  const strokeWidth = isDark ? 13 : 14;
+  const strokeWidth = size >= 130 ? 15 : 13;
+  const centerCaloriesFontSize = size >= 130 ? 34 : 30;
+  const centerLabelFontSize = size >= 130 ? 12 : 11;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const progress = dailyGoal > 0 ? Math.min(totalCalories / dailyGoal, 1) : 0;
+  const visibleProgress = totalCalories > 0 ? Math.max(progress, 0.025) : 0;
+  const trackColor = isDark ? "#21304A" : "#E5F0FF";
+  const progressStroke = "#2F6BFF";
+  const staticStrokeDashoffset = circumference * (1 - visibleProgress);
   const strokeDashoffset = animatedProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [circumference, 0],
@@ -872,40 +997,82 @@ function CalorieRing({
   useEffect(() => {
     Animated.timing(animatedProgress, {
       duration: 650,
-      toValue: progress,
+      toValue: visibleProgress,
       useNativeDriver: false,
     }).start();
-  }, [animatedProgress, progress]);
+  }, [animatedProgress, visibleProgress]);
 
   return (
-    <View style={[styles.ringWrap, { height: size, width: size }]}>
+    <View
+      style={[
+        styles.ringWrap,
+        {
+          height: size,
+          width: size,
+        },
+        nativeShadowColor(theme.today.accentBlue),
+      ]}
+    >
       <Svg height={size} width={size}>
         <Circle
           cx={size / 2}
           cy={size / 2}
           fill="none"
           r={radius}
-          stroke={isDark ? "#23304A" : "#E5E7EB"}
-          strokeWidth={strokeWidth}
-        />
-        <AnimatedCircle
-          cx={size / 2}
-          cy={size / 2}
-          fill="none"
-          r={radius}
-          stroke={isOverGoal ? "#F97316" : isDark ? "#38BDF8" : "#2563eb"}
-          strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={strokeDashoffset}
+          stroke={trackColor}
           strokeLinecap="round"
           strokeWidth={strokeWidth}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
+        {Platform.OS === "web" ? (
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            fill="none"
+            r={radius}
+            stroke={progressStroke}
+            strokeDasharray={`${circumference} ${circumference}`}
+            strokeDashoffset={staticStrokeDashoffset}
+            strokeLinecap="round"
+            strokeWidth={strokeWidth}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        ) : (
+          <AnimatedCircle
+            cx={size / 2}
+            cy={size / 2}
+            fill="none"
+            r={radius}
+            stroke={progressStroke}
+            strokeDasharray={`${circumference} ${circumference}`}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+            strokeWidth={strokeWidth}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        )}
       </Svg>
       <View style={styles.ringCenter}>
-        <Text style={[styles.ringCalories, isDark && darkStyles.ringCalories]}>
+        <Ionicons
+          color={progressStroke}
+          name="flame-outline"
+          size={size >= 130 ? 20 : 18}
+        />
+        <Text
+          style={[
+            styles.ringCalories,
+            isDark && darkStyles.ringCalories,
+            { fontSize: centerCaloriesFontSize },
+          ]}
+        >
           {totalCalories}
         </Text>
-        <Text style={[styles.ringLabel, isDark && darkStyles.ringLabel]}>
+        <Text
+          style={[
+            styles.ringLabel,
+            isDark && darkStyles.ringLabel,
+            { fontSize: centerLabelFontSize },
+          ]}
+        >
           calories
         </Text>
       </View>
@@ -915,90 +1082,424 @@ function CalorieRing({
 
 function MacroProgressBar({
   color,
+  gradientColors,
   goal,
+  icon,
   label,
+  trackColor,
   value,
 }: {
   color: string;
+  gradientColors: readonly [string, string];
   goal: number;
+  icon: ComponentProps<typeof Ionicons>["name"];
   label: string;
+  trackColor: string;
   value: number;
 }) {
   const theme = useAppTheme();
-  const animatedProgress = useRef(new Animated.Value(0)).current;
   const progress = goal > 0 ? Math.min(value / goal, 1) : 0;
-  const progressWidth = animatedProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0%", "100%"],
-  });
-
-  useEffect(() => {
-    Animated.timing(animatedProgress, {
-      duration: 420,
-      toValue: progress,
-      useNativeDriver: false,
-    }).start();
-  }, [animatedProgress, progress]);
+  const progressPercent = progress * 100;
+  const gradientId = `macro-${label.toLowerCase()}-gradient`;
 
   return (
     <View style={darkStyles.macroRow}>
-      <View style={darkStyles.macroHeader}>
-        <Text style={[darkStyles.macroLabel, { color: theme.text }]}>
-          {label}
-        </Text>
-        <Text style={[darkStyles.macroValue, { color: theme.mutedText }]}>
-          {round(value)} / {goal}g
-        </Text>
+      <View style={[darkStyles.macroIconBubble, { backgroundColor: trackColor, borderColor: color }]}>
+        <Ionicons color={color} name={icon} size={15} />
       </View>
-      <View
-        style={[
-          darkStyles.macroTrack,
-          { backgroundColor: theme.isDark ? "#243047" : "#E5E7EB" },
-        ]}
-      >
-        <Animated.View
+      <View style={darkStyles.macroContent}>
+        <View style={darkStyles.macroHeader}>
+          <Text
+            numberOfLines={1}
+            style={[darkStyles.macroLabel, { color: theme.today.textPrimary }]}
+          >
+            {label}
+          </Text>
+          <Text
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}
+            numberOfLines={1}
+            style={[darkStyles.macroValue, { color: theme.today.textSecondary }]}
+          >
+            {round(value)} / {goal}g
+          </Text>
+        </View>
+        <View
           style={[
-            darkStyles.macroFill,
-            { backgroundColor: color, width: progressWidth },
+            darkStyles.macroTrack,
+            { backgroundColor: theme.isDark ? trackColor : "#E9EDF3" },
           ]}
-        />
+        >
+          <View
+            style={[
+              darkStyles.macroFillClip,
+              {
+                minWidth: value > 0 ? 8 : 0,
+                width: `${progressPercent}%`,
+              },
+            ]}
+          >
+            <Svg height="100%" width="100%">
+              <Defs>
+                <SvgLinearGradient id={gradientId} x1="0" x2="1" y1="0" y2="0">
+                  <Stop offset="0" stopColor={gradientColors[0]} />
+                  <Stop offset="1" stopColor={gradientColors[1]} />
+                </SvgLinearGradient>
+              </Defs>
+              <Rect
+                fill={`url(#${gradientId})`}
+                height="100%"
+                rx="4"
+                ry="4"
+                width="100%"
+                x="0"
+                y="0"
+              />
+            </Svg>
+          </View>
+        </View>
+        <Text style={[darkStyles.macroPercent, { color }]}>
+          {Math.round(progressPercent)}%
+        </Text>
       </View>
     </View>
   );
 }
 
-function DarkSummaryCard({
+function getTodayAccentPalette(theme: ReturnType<typeof useAppTheme>, tone: TodayAccentTone) {
+  const colors = theme.today;
+  const palettes = {
+    blue: {
+      border: colors.cardBlueBorder,
+      card: colors.cardBlueBg,
+      icon: colors.accentBlue,
+      iconBg: colors.cardBlueIconBg,
+      shadow: colors.accentBlue,
+      soft: colors.blueTrack,
+    },
+    green: {
+      border: colors.cardGreenBorder,
+      card: colors.cardGreenBg,
+      icon: colors.accentGreen,
+      iconBg: colors.cardGreenIconBg,
+      shadow: colors.accentGreen,
+      soft: colors.greenDecoration,
+    },
+    orange: {
+      border: colors.cardOrangeBorder,
+      card: colors.cardOrangeBg,
+      icon: colors.accentOrange,
+      iconBg: colors.cardOrangeIconBg,
+      shadow: colors.accentOrange,
+      soft: colors.macroFatBg,
+    },
+    rose: {
+      border: colors.cardCoralBorder,
+      card: colors.cardCoralBg,
+      icon: colors.accentCoral,
+      iconBg: colors.cardCoralIconBg,
+      shadow: colors.accentCoral,
+      soft: colors.cardCoralIconBg,
+    },
+  };
+
+  return palettes[tone];
+}
+
+function DashboardStatItem({
+  icon,
   label,
   tone = "neutral",
+  unit,
   value,
 }: {
+  icon: TodayMetricIconName;
   label: string;
-  tone?: "neutral" | "good" | "warning";
-  value: string;
+  tone?: "neutral" | "good" | "primary" | "warning";
+  unit: string;
+  value: number;
 }) {
   const theme = useAppTheme();
+  const toneName: TodayAccentTone =
+    tone === "primary" ? "blue" : tone === "good" ? "green" : tone === "warning" ? "orange" : "orange";
+  const palette = getTodayAccentPalette(theme, toneName);
+  const cardPalette =
+    tone === "neutral"
+      ? {
+          ...palette,
+          border: theme.today.todayNetCardBorder,
+          card: theme.today.todayNetCardBg,
+          icon: theme.today.trendOrange,
+          iconBg: theme.today.cardWarmIconBg,
+        }
+      : tone === "good"
+        ? { ...palette, border: theme.today.cardGreenStrongBorder }
+        : palette;
+  const toneColor =
+    tone === "primary"
+      ? cardPalette.icon
+      : tone === "good"
+        ? theme.today.caloriesGreen
+        : tone === "warning"
+          ? cardPalette.icon
+          : theme.today.textPrimary;
+  const iconColor = tone === "neutral" ? "#FC690F" : toneColor;
 
   return (
     <View
       style={[
-        darkStyles.summaryCard,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+        darkStyles.dashboardStatItem,
       ]}
     >
-      <Text style={[darkStyles.summaryLabel, { color: theme.mutedText }]}>
-        {label}
-      </Text>
-      <Text
+      <View style={[darkStyles.dashboardStatIconBubble, { backgroundColor: cardPalette.iconBg }]}>
+        <Ionicons color={iconColor} name={icon} size={19} />
+      </View>
+      <View style={darkStyles.dashboardStatTextGroup}>
+        <Text numberOfLines={2} style={[darkStyles.dashboardStatLabel, { color: theme.today.todayStatLabel }]}>
+          {label}
+        </Text>
+        <View style={darkStyles.dashboardStatValueRow}>
+          <Text
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}
+            numberOfLines={1}
+            style={[darkStyles.dashboardStatValue, { color: toneColor }]}
+          >
+            {Math.round(value)}
+          </Text>
+          <Text style={[darkStyles.dashboardStatUnit, { color: theme.today.todayStatUnit }]}>
+            {unit}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function getMacroInsightTone(kind: MacroInsightKind): TodayAccentTone {
+  if (kind === "protein") {
+    return "blue";
+  }
+
+  if (kind === "fat") {
+    return "orange";
+  }
+
+  return "green";
+}
+
+function getMacroInsightIcon(kind: MacroInsightKind) {
+  if (kind === "protein") {
+    return insightProteinIcon;
+  }
+
+  if (kind === "carbs") {
+    return insightCarbsIcon;
+  }
+
+  if (kind === "fat") {
+    return insightFatIcon;
+  }
+
+  return insightLightbulb;
+}
+
+function TodayInsightCard({
+  insight,
+  onDismiss,
+}: {
+  insight: DailyMacroInsight;
+  onDismiss: () => void;
+}) {
+  const theme = useAppTheme();
+  const { t } = useLanguage();
+  const palette = getTodayAccentPalette(theme, getMacroInsightTone(insight.kind));
+  const iconSource = getMacroInsightIcon(insight.kind);
+  const translateX = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(8)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+  const isDismissingRef = useRef(false);
+  const onDismissRef = useRef(onDismiss);
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_event, gestureState) =>
+        gestureState.dx < -8 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy),
+      onPanResponderMove: (_event, gestureState) => {
+        const nextX = Math.min(0, gestureState.dx);
+        translateX.setValue(nextX);
+        opacity.setValue(Math.max(0.35, 1 + nextX / 180));
+      },
+      onPanResponderRelease: (_event, gestureState) => {
+        if (gestureState.dx < -90 || gestureState.vx < -0.8) {
+          isDismissingRef.current = true;
+          Animated.parallel([
+            Animated.timing(translateX, {
+              duration: 180,
+              toValue: -420,
+              useNativeDriver: true,
+            }),
+            Animated.timing(opacity, {
+              duration: 180,
+              toValue: 0,
+              useNativeDriver: true,
+            }),
+          ]).start(() => onDismissRef.current());
+          return;
+        }
+
+        Animated.parallel([
+          Animated.spring(translateX, {
+            damping: 18,
+            stiffness: 180,
+            toValue: 0,
+            useNativeDriver: true,
+          }),
+          Animated.spring(opacity, {
+            damping: 18,
+            stiffness: 180,
+            toValue: 1,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      },
+      onPanResponderTerminate: () => {
+        if (isDismissingRef.current) {
+          return;
+        }
+
+        Animated.parallel([
+          Animated.spring(translateX, {
+            damping: 18,
+            stiffness: 180,
+            toValue: 0,
+            useNativeDriver: true,
+          }),
+          Animated.spring(opacity, {
+            damping: 18,
+            stiffness: 180,
+            toValue: 1,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      },
+    }),
+  ).current;
+
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
+
+  useEffect(() => {
+    isDismissingRef.current = false;
+    translateX.setValue(0);
+    translateY.setValue(8);
+    opacity.setValue(0);
+
+    Animated.parallel([
+      Animated.timing(opacity, {
+        duration: 220,
+        toValue: 1,
+        useNativeDriver: true,
+      }),
+      Animated.spring(translateY, {
+        damping: 18,
+        stiffness: 160,
+        toValue: 0,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [insight.kind, opacity, translateX, translateY]);
+
+  function dismissWithAnimation() {
+    isDismissingRef.current = true;
+    Animated.parallel([
+      Animated.timing(translateX, {
+        duration: 180,
+        toValue: 420,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacity, {
+        duration: 180,
+        toValue: 0,
+        useNativeDriver: true,
+      }),
+    ]).start(() => onDismissRef.current());
+  }
+
+  return (
+    <Animated.View
+      {...panResponder.panHandlers}
+      style={[
+        darkStyles.streakCard,
+        {
+          backgroundColor: palette.card,
+          borderColor: palette.border,
+          opacity,
+          transform: [{ translateX }, { translateY }],
+        },
+        nativeShadowColor(palette.shadow),
+      ]}
+    >
+      <View
         style={[
-          darkStyles.summaryValue,
-          { color: theme.text },
-          tone === "good" && { color: theme.success },
-          tone === "warning" && { color: theme.warning },
+          darkStyles.streakIcon,
+          { backgroundColor: palette.iconBg },
         ]}
       >
-        {value}
-      </Text>
-    </View>
+        <Image
+          accessibilityIgnoresInvertColors
+          resizeMode="contain"
+          source={iconSource}
+          style={darkStyles.topInsightIconImage}
+        />
+      </View>
+      <View style={darkStyles.streakContent}>
+        <Text
+          ellipsizeMode="tail"
+          numberOfLines={1}
+          style={[darkStyles.streakTitle, { color: theme.text }]}
+        >
+          {t(insight.messageKey)}
+        </Text>
+        <Text
+          ellipsizeMode="tail"
+          numberOfLines={1}
+          style={[darkStyles.streakSubtitle, { color: theme.mutedText }]}
+        >
+          {t("today.insight")}
+        </Text>
+      </View>
+      <View style={darkStyles.streakActionRow}>
+        <View
+          style={[
+            darkStyles.streakBadge,
+            {
+              backgroundColor: theme.isDark ? `${palette.icon}24` : `${palette.icon}14`,
+              borderColor: `${palette.icon}55`,
+            },
+          ]}
+        >
+          <Text style={[darkStyles.streakBadgeText, { color: palette.icon }]}>
+            {t(insight.badgeKey)}
+          </Text>
+        </View>
+        <Pressable
+          accessibilityLabel="Dismiss macro insight"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={dismissWithAnimation}
+          style={({ pressed }) => [
+            darkStyles.streakDismissButton,
+            { backgroundColor: theme.chipBackground },
+            pressed && darkStyles.quickPressed,
+          ]}
+        >
+          <Text style={[darkStyles.streakDismissText, { color: theme.mutedText }]}>
+            ×
+          </Text>
+        </Pressable>
+      </View>
+    </Animated.View>
   );
 }
 
@@ -1013,20 +1514,45 @@ function WaterPreview({
 }) {
   const theme = useAppTheme();
   const { t } = useLanguage();
+  const palette = getTodayAccentPalette(theme, "blue");
+  const glassGoal = Math.max(1, Math.round(stats.goalMl / 250));
+  const visibleGlassCount = Math.min(8, glassGoal);
+  const filledGlassCount = Math.min(visibleGlassCount, Math.round(stats.glasses));
 
   if (!isUnlocked) {
     return (
       <View
         style={[
           darkStyles.waterPreviewCard,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
+          darkStyles.waterPreviewLockedCard,
+          { backgroundColor: palette.card, borderColor: theme.today.waterBorder },
+          nativeShadowColor(palette.shadow),
         ]}
       >
+        <View style={darkStyles.waterSplashLayer}>
+          <Image
+            accessibilityIgnoresInvertColors
+            resizeMode="contain"
+            source={waterSplashBg}
+            style={[
+              darkStyles.waterSplashImage,
+              { opacity: theme.isDark ? 0.26 : 0.44 },
+            ]}
+          />
+        </View>
+        <View style={[darkStyles.waterPreviewIconBubble, { backgroundColor: palette.iconBg }]}>
+          <Image
+            accessibilityIgnoresInvertColors
+            resizeMode="contain"
+            source={waterDrop}
+            style={darkStyles.waterDropImage}
+          />
+        </View>
         <View style={darkStyles.waterPreviewTextGroup}>
-          <Text style={[darkStyles.cardTitle, { color: theme.text }]}>
+          <Text style={[darkStyles.cardTitle, { color: theme.today.textPrimary }]}>
             {t("today.waterIntake")}
           </Text>
-          <Text style={[darkStyles.waterText, { color: theme.mutedText }]}>
+          <Text numberOfLines={2} style={[darkStyles.waterText, { color: theme.today.textSecondary }]}>
             {t("today.unlockHydration")}
           </Text>
         </View>
@@ -1053,28 +1579,83 @@ function WaterPreview({
       onPress={onOpen}
       style={({ pressed }) => [
         darkStyles.waterPreviewCard,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+        { backgroundColor: palette.card, borderColor: theme.today.waterBorder },
+        nativeShadowColor(palette.shadow),
         pressed && darkStyles.quickPressed,
       ]}
     >
-      <View style={darkStyles.waterPreviewTextGroup}>
-        <Text style={[darkStyles.cardTitle, { color: theme.text }]}>
-          {t("today.waterIntake")}
-        </Text>
-        <Text style={[darkStyles.waterPreviewAmount, { color: theme.text }]}>
-          {Math.round(stats.totalMl)} / {stats.goalMl} ml
-        </Text>
-        <Text style={[darkStyles.waterText, { color: theme.mutedText }]}>
-          {round(stats.glasses)} of {Math.round(stats.goalMl / 250)} glasses
-        </Text>
+      <View style={darkStyles.waterSplashLayer}>
+        <Image
+          accessibilityIgnoresInvertColors
+          resizeMode="contain"
+          source={waterSplashBg}
+          style={[
+            darkStyles.waterSplashImage,
+            { opacity: theme.isDark ? 0.3 : 0.5 },
+          ]}
+        />
       </View>
+      <View style={darkStyles.waterPreviewMainRow}>
+        <View style={[darkStyles.waterPreviewIconBubble, { backgroundColor: palette.iconBg }]}>
+          <Image
+            accessibilityIgnoresInvertColors
+            resizeMode="contain"
+            source={waterDrop}
+            style={darkStyles.waterDropImage}
+          />
+        </View>
+        <View style={darkStyles.waterPreviewTextGroup}>
+          <Text style={[darkStyles.cardTitle, { color: theme.today.textPrimary }]}>
+            {t("today.waterIntake")}
+          </Text>
+          <Text
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}
+            numberOfLines={1}
+            style={[darkStyles.waterPreviewAmount, { color: theme.today.textPrimary }]}
+          >
+            <Text style={{ color: palette.icon }}>{Math.round(stats.totalMl)}</Text>
+            {` / ${stats.goalMl} ml`}
+          </Text>
+          <Text style={[darkStyles.waterText, { color: theme.today.textSecondary }]}>
+            {round(stats.glasses)} of {glassGoal} glasses
+          </Text>
+        </View>
       <View style={darkStyles.previewChevronGroup}>
-        <Text style={[darkStyles.swipeHint, { color: theme.mutedText }]}>
+        <Text style={[darkStyles.swipeHint, { color: theme.today.textSecondary }]}>
           {t("today.swipeLeftToView")}
         </Text>
+        <Ionicons color={palette.icon} name="chevron-forward" size={25} />
         <Text style={[darkStyles.previewChevron, { color: theme.primary }]}>
           ›
         </Text>
+      </View>
+      </View>
+      <View style={darkStyles.waterPreviewProgressArea}>
+        <View style={[darkStyles.waterPreviewProgressTrack, { backgroundColor: palette.soft }]}>
+          <View
+            style={[
+              darkStyles.waterPreviewProgressFill,
+              { backgroundColor: palette.icon, width: `${Math.min(100, Math.max(0, stats.progressPercent))}%` },
+            ]}
+          />
+        </View>
+        <View style={darkStyles.waterPreviewDots}>
+          {Array.from({ length: visibleGlassCount }).map((_, index) => (
+            <View
+              key={`water-preview-dot-${index}`}
+              style={[
+                darkStyles.waterPreviewDot,
+                {
+                  backgroundColor:
+                    index < filledGlassCount ? palette.icon : palette.soft,
+                  borderColor:
+                    index < filledGlassCount ? palette.icon : palette.border,
+                },
+              ]}
+            />
+          ))}
+        </View>
       </View>
     </Pressable>
   );
@@ -1317,13 +1898,20 @@ function getHydrationTip(progress: number) {
 }
 
 function QuickAction({
+  icon,
   label,
   onPress,
+  subtitle,
+  tone,
 }: {
+  icon: QuickActionIconName;
   label: string;
   onPress: () => void;
+  subtitle: string;
+  tone: TodayAccentTone;
 }) {
   const theme = useAppTheme();
+  const palette = getTodayAccentPalette(theme, tone);
 
   return (
     <Pressable
@@ -1331,13 +1919,26 @@ function QuickAction({
       onPress={onPress}
       style={({ pressed }) => [
         darkStyles.quickButton,
-        { backgroundColor: theme.chipBackground },
+        {
+          backgroundColor: palette.card,
+          borderColor: palette.border,
+        },
+        nativeShadowColor(palette.shadow),
         pressed && darkStyles.quickPressed,
       ]}
     >
-      <Text style={[darkStyles.quickButtonText, { color: theme.text }]}>
-        {label}
-      </Text>
+      <View style={[darkStyles.quickIconWell, { backgroundColor: palette.iconBg }]}>
+        <Ionicons color={palette.icon} name={icon} size={21} />
+      </View>
+      <View style={darkStyles.quickTextGroup}>
+        <Text adjustsFontSizeToFit minimumFontScale={0.88} numberOfLines={1} style={[darkStyles.quickButtonText, { color: theme.today.textPrimary }]}>
+          {label}
+        </Text>
+        <Text numberOfLines={1} style={[darkStyles.quickButtonSubtitle, { color: theme.today.textSecondary }]}>
+          {subtitle}
+        </Text>
+      </View>
+      <Ionicons color={palette.icon} name="chevron-forward" size={18} />
     </Pressable>
   );
 }
@@ -1428,11 +2029,13 @@ function round(value: number) {
 }
 
 const cardShadow = {
-  shadowColor: "#020617",
-  shadowOffset: { width: 0, height: 12 },
-  shadowOpacity: 0.25,
-  shadowRadius: 24,
-  elevation: 4,
+  ...platformShadow("0px 8px 16px rgba(2, 6, 23, 0.10)", {
+    shadowColor: "#020617",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    elevation: 2,
+  }),
 };
 
 const darkStyles = StyleSheet.create({
@@ -1441,10 +2044,10 @@ const darkStyles = StyleSheet.create({
     backgroundColor: "#0A1020",
   },
   content: {
-    gap: 16,
+    gap: 10,
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 44,
+    paddingTop: 6,
+    paddingBottom: 36,
   },
   pagerArea: {
     flex: 1,
@@ -1458,7 +2061,7 @@ const darkStyles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    minHeight: 38,
+    minHeight: 42,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1474,6 +2077,7 @@ const darkStyles = StyleSheet.create({
     gap: 8,
   },
   headerStatsRow: {
+    gap: 8,
     paddingHorizontal: 20,
     paddingBottom: 8,
   },
@@ -1505,11 +2109,13 @@ const darkStyles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 20,
     paddingHorizontal: 16,
-    shadowColor: "#020617",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    elevation: 6,
+    ...platformShadow("0px 10px 18px rgba(2, 6, 23, 0.18)", {
+      shadowColor: "#020617",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.18,
+      shadowRadius: 18,
+      elevation: 6,
+    }),
   },
   undoSnackbarText: {
     flex: 1,
@@ -1528,120 +2134,236 @@ const darkStyles = StyleSheet.create({
   },
   headerLabel: {
     color: "#E2E8F0",
-    fontSize: 14,
+    fontSize: 18,
     fontWeight: "900",
     letterSpacing: 0,
-    textTransform: "uppercase",
   },
   tokenBar: {
-    borderColor: "#26324A",
-    backgroundColor: "#111827",
+    borderColor: "#26344A",
+    backgroundColor: "#111A29",
   },
   tokenText: {
     color: "#E5E7EB",
   },
   mainCard: {
     ...cardShadow,
-    gap: 14,
     borderWidth: 1,
     borderColor: "#1F2A44",
-    borderRadius: 24,
+    borderRadius: 26,
     backgroundColor: "#101827",
-    padding: 18,
+    overflow: "hidden",
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 14,
+    position: "relative",
+  },
+  calorieDetailButton: {
+    gap: 13,
+    borderRadius: 22,
   },
   calorieHeader: {
-    gap: 4,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+    zIndex: 1,
   },
   calorieNumberRow: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 8,
+    gap: 10,
   },
   bigCalories: {
     color: "#F8FAFC",
-    fontSize: 46,
+    fontSize: 44,
     fontWeight: "900",
+    lineHeight: 48,
   },
   goalSlash: {
     marginBottom: 6,
     color: "#94A3B8",
-    fontSize: 19,
+    fontSize: 21,
     fontWeight: "900",
+  },
+  remainingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 6,
+  },
+  remainingIcon: {
+    width: 24,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
   },
   remainingText: {
     color: "#86EFAC",
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "800",
+    lineHeight: 20,
   },
   overText: {
     color: "#FDBA74",
   },
+  trendBubble: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 22,
+    ...platformShadow("0px 8px 14px rgba(2, 6, 23, 0.10)", {
+      shadowColor: "#020617",
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.1,
+      shadowRadius: 14,
+      elevation: 3,
+    }),
+  },
   ringAndMacros: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    justifyContent: "space-between",
+    gap: 10,
+    zIndex: 1,
   },
   ringCalories: {
     color: "#F8FAFC",
-    fontSize: 32,
+    fontSize: 34,
   },
   ringLabel: {
     color: "#94A3B8",
   },
   macroPanel: {
     flex: 1,
-    gap: 10,
+    minWidth: 154,
+    gap: 7,
   },
   macroRow: {
-    gap: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 42,
   },
   macroHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    gap: 6,
+    width: "100%",
   },
   macroLabel: {
+    flex: 1,
+    flexShrink: 0,
+    minWidth: 52,
     color: "#E2E8F0",
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "800",
   },
   macroValue: {
+    flexShrink: 0,
+    minWidth: 76,
     color: "#94A3B8",
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
+    textAlign: "right",
+  },
+  macroIconBubble: {
+    width: 30,
+    height: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderRadius: 15,
+  },
+  macroContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
   },
   macroTrack: {
-    height: 7,
+    alignSelf: "stretch",
+    height: 8,
     overflow: "hidden",
-    borderRadius: 8,
+    borderRadius: 999,
     backgroundColor: "#243047",
+    width: "100%",
   },
-  macroFill: {
+  macroFillClip: {
     height: "100%",
-    borderRadius: 8,
+    borderRadius: 999,
+    overflow: "hidden",
   },
-  summaryGrid: {
+  macroPercent: {
+    fontSize: 11,
+    fontWeight: "900",
+    lineHeight: 13,
+  },
+  dashboardStatsDivider: {
+    height: 1,
+    opacity: 0.9,
+    marginTop: 2,
+  },
+  dashboardStatsRow: {
+    minHeight: 92,
     flexDirection: "row",
-    gap: 8,
+    alignItems: "stretch",
+    justifyContent: "space-between",
+    gap: 0,
+    paddingTop: 2,
   },
-  summaryCard: {
+  dashboardStatItem: {
     flex: 1,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: "#1F2A44",
-    borderRadius: 16,
-    backgroundColor: "#111827",
-    padding: 10,
+    minWidth: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 8,
   },
-  summaryLabel: {
+  dashboardStatSeparator: {
+    width: 1,
+    alignSelf: "center",
+    height: 62,
+    opacity: 0.9,
+  },
+  dashboardStatIconBubble: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 14,
+  },
+  dashboardStatTextGroup: {
+    alignItems: "center",
+    gap: 2,
+    minWidth: 0,
+  },
+  dashboardStatLabel: {
     color: "#94A3B8",
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "900",
+    lineHeight: 14,
+    minHeight: 28,
+    textAlign: "center",
   },
-  summaryValue: {
+  dashboardStatValueRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "center",
+    gap: 3,
+    minWidth: 0,
+  },
+  dashboardStatValue: {
     color: "#F8FAFC",
-    fontSize: 18,
+    fontSize: 24,
+    fontWeight: "900",
+    lineHeight: 28,
+    textAlign: "center",
+  },
+  dashboardStatUnit: {
+    fontSize: 11,
     fontWeight: "900",
   },
   summaryGood: {
@@ -1670,6 +2392,10 @@ const darkStyles = StyleSheet.create({
   },
   streakIconText: {
     fontSize: 17,
+  },
+  topInsightIconImage: {
+    width: 31,
+    height: 31,
   },
   streakContent: {
     flex: 1,
@@ -1756,42 +2482,18 @@ const darkStyles = StyleSheet.create({
     borderRadius: 15,
   },
   compactStreakPill: {
-    minHeight: 34,
+    minHeight: 38,
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 9,
-  },
-  compactStreakIcon: {
-    fontSize: 14,
-    lineHeight: 16,
-  },
-  compactStreakText: {
-    fontSize: 13,
-    fontWeight: "900",
-    lineHeight: 16,
-  },
-  tipCard: {
     gap: 6,
     borderWidth: 1,
-    borderColor: "#1F2A44",
-    borderRadius: 14,
-    backgroundColor: "#101827",
-    padding: 13,
+    borderRadius: 999,
+    paddingHorizontal: 11,
   },
-  cardLabel: {
-    color: "#38BDF8",
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-  },
-  tipText: {
-    color: "#E2E8F0",
+  compactStreakText: {
     fontSize: 14,
-    fontWeight: "800",
-    lineHeight: 20,
+    fontWeight: "900",
+    lineHeight: 16,
   },
   waterCard: {
     gap: 14,
@@ -1802,24 +2504,79 @@ const darkStyles = StyleSheet.create({
     padding: 16,
   },
   waterPreviewCard: {
-    minHeight: 96,
+    minHeight: 140,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "#1F2A44",
+    borderRadius: 24,
+    backgroundColor: "#101827",
+    overflow: "hidden",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    ...platformShadow("0px 8px 16px rgba(2, 6, 23, 0.09)", {
+      shadowColor: "#020617",
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.09,
+      shadowRadius: 16,
+      elevation: 2,
+    }),
+  },
+  waterPreviewLockedCard: {
+    minHeight: 86,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 14,
+    gap: 10,
+  },
+  waterPreviewMainRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    zIndex: 1,
+  },
+  waterPreviewIconBubble: {
+    width: 54,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#1F2A44",
-    borderRadius: 16,
-    backgroundColor: "#101827",
-    padding: 16,
+    borderColor: "rgba(47, 107, 255, 0.18)",
+    borderRadius: 27,
+    ...platformShadow("0px 5px 9px rgba(47, 107, 255, 0.12)", {
+      shadowColor: "#2F6BFF",
+      shadowOffset: { width: 0, height: 5 },
+      shadowOpacity: 0.12,
+      shadowRadius: 9,
+      elevation: 2,
+    }),
+    zIndex: 1,
+  },
+  waterDropImage: {
+    width: 34,
+    height: 34,
+  },
+  waterSplashLayer: {
+    position: "absolute",
+    right: -34,
+    bottom: -14,
+    width: 226,
+    height: 136,
+    pointerEvents: "none",
+  },
+  waterSplashImage: {
+    width: "100%",
+    height: "100%",
   },
   waterPreviewTextGroup: {
     flex: 1,
-    gap: 5,
+    minWidth: 0,
+    gap: 3,
+    zIndex: 1,
   },
   waterPreviewAmount: {
-    fontSize: 20,
+    fontSize: 29,
     fontWeight: "900",
+    lineHeight: 34,
   },
   previewActionButton: {
     minHeight: 38,
@@ -1834,20 +2591,46 @@ const darkStyles = StyleSheet.create({
     fontWeight: "900",
   },
   previewChevronGroup: {
-    maxWidth: 104,
+    width: 76,
     alignItems: "flex-end",
-    gap: 2,
+    gap: 1,
+    paddingTop: 4,
+    zIndex: 1,
   },
   swipeHint: {
     textAlign: "right",
     fontSize: 12,
     fontWeight: "800",
-    lineHeight: 16,
+    lineHeight: 15,
   },
   previewChevron: {
-    fontSize: 28,
-    fontWeight: "900",
-    lineHeight: 30,
+    display: "none",
+  },
+  waterPreviewProgressArea: {
+    gap: 8,
+    paddingLeft: 60,
+    paddingRight: 92,
+    zIndex: 1,
+  },
+  waterPreviewProgressTrack: {
+    height: 9,
+    overflow: "hidden",
+    borderRadius: 999,
+  },
+  waterPreviewProgressFill: {
+    height: "100%",
+    borderRadius: 999,
+  },
+  waterPreviewDots: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  waterPreviewDot: {
+    width: 14,
+    height: 14,
+    borderWidth: 1,
+    borderRadius: 999,
   },
   cardHeaderRow: {
     flexDirection: "row",
@@ -1971,23 +2754,45 @@ const darkStyles = StyleSheet.create({
     backgroundColor: "#38BDF8",
   },
   quickCard: {
-    gap: 12,
-    paddingVertical: 2,
+    gap: 10,
+    paddingTop: 0,
   },
   quickGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
+    columnGap: 10,
+    rowGap: 9,
   },
   quickButton: {
-    minHeight: 44,
+    minHeight: 70,
     flexGrow: 1,
     flexBasis: "47%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 17,
+    backgroundColor: "#1E293B",
+    paddingHorizontal: 10,
+    ...platformShadow("0px 6px 13px rgba(2, 6, 23, 0.07)", {
+      shadowColor: "#020617",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.07,
+      shadowRadius: 13,
+      elevation: 2,
+    }),
+  },
+  quickIconWell: {
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
-    backgroundColor: "#1E293B",
-    paddingHorizontal: 12,
+    borderRadius: 15,
+  },
+  quickTextGroup: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
   },
   quickPressed: {
     opacity: 0.78,
@@ -2006,24 +2811,29 @@ const darkStyles = StyleSheet.create({
   },
   quickButtonText: {
     color: "#E2E8F0",
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "900",
+  },
+  quickButtonSubtitle: {
+    fontSize: 12,
+    fontWeight: "700",
   },
   foodsHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginTop: -2,
   },
   foodCount: {
-    minWidth: 32,
-    borderRadius: 16,
+    minWidth: 46,
+    borderRadius: 999,
     backgroundColor: "#1E293B",
     color: "#38BDF8",
     overflow: "hidden",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     textAlign: "center",
-    fontSize: 13,
+    fontSize: 16,
     fontWeight: "900",
   },
   emptyState: {
@@ -2045,17 +2855,24 @@ const darkStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   tokenBar: {
-    minHeight: 34,
+    minHeight: 38,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    gap: 7,
     borderWidth: 1,
     borderColor: "#DADDD4",
-    borderRadius: 18,
+    borderRadius: 999,
     backgroundColor: "#F7FAFF",
-    paddingLeft: 12,
-    paddingRight: 4,
+    paddingLeft: 10,
+    paddingRight: 0,
+    ...platformShadow("0px 4px 8px rgba(2, 6, 23, 0.08)", {
+      shadowColor: "#020617",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 2,
+    }),
   },
   tokenPillPressed: {
     opacity: 0.85,
@@ -2065,32 +2882,43 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "900",
   },
-  tokenButton: {
-    width: 26,
-    height: 26,
+  tokenCoin: {
+    width: 22,
+    height: 22,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 13,
+    borderRadius: 11,
+  },
+  tokenButton: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: -1,
+    borderRadius: 18,
     backgroundColor: "#2563eb",
+    ...platformShadow("0px 4px 7px rgba(37, 99, 235, 0.22)", {
+      shadowColor: "#2563eb",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.22,
+      shadowRadius: 7,
+      elevation: 3,
+    }),
   },
   tokenButtonPressed: {
     opacity: 0.82,
-  },
-  tokenButtonText: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "900",
-    lineHeight: 20,
   },
   hero: {
     borderRadius: 8,
     backgroundColor: "#FFFFFF",
     padding: 20,
-    shadowColor: "#1E1F24",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    elevation: 2,
+    ...platformShadow("0px 6px 16px rgba(30, 31, 36, 0.06)", {
+      shadowColor: "#1E1F24",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.06,
+      shadowRadius: 16,
+      elevation: 2,
+    }),
   },
   heroHeader: {
     flexDirection: "row",
@@ -2124,20 +2952,31 @@ const styles = StyleSheet.create({
   ringWrap: {
     alignItems: "center",
     justifyContent: "center",
+    ...platformShadow("0px 12px 22px rgba(47, 107, 255, 0.20)", {
+      shadowColor: "#2F6BFF",
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.2,
+      shadowRadius: 22,
+      elevation: 3,
+    }),
   },
   ringCenter: {
     position: "absolute",
     alignItems: "center",
+    gap: 1,
+    justifyContent: "center",
   },
   ringCalories: {
-    color: "#1E1F24",
+    color: "#151922",
     fontSize: 34,
     fontWeight: "900",
+    letterSpacing: 0,
+    lineHeight: 39,
   },
   ringLabel: {
-    color: "#6B6F76",
+    color: "#626A73",
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   goalDetails: {
     flex: 1,
