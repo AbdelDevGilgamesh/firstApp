@@ -882,6 +882,14 @@ export default function AddFoodScreen() {
     [calories, carbs, fat, name, protein, quantity, unit],
   );
   const hasValidFood = !hasErrors(foodErrors);
+  type FoodField = keyof typeof foodErrors;
+  const [visitedFields, setVisitedFields] = useState<Partial<Record<FoodField, boolean>>>({});
+  function markVisited(field: FoodField) {
+    if (activeMode === 'customAi') setVisitedFields(current => ({ ...current, [field]: true }));
+  }
+  function visibleError(field: FoodField) {
+    return activeMode === 'customAi' && !visitedFields[field] ? null : foodErrors[field];
+  }
   const hasValidCustomFood = hasValidFood;
   const ingredientErrors = useMemo(
     () =>
@@ -1393,10 +1401,11 @@ export default function AddFoodScreen() {
   }
 
   function openCustomFoodManually() {
-    resetAiAutofill();
+    Keyboard.dismiss();
     setManualAddReturnContext(null);
     setScanFallbackRestore(null);
-    openManualDetails();
+    setVisitedFields({});
+    openManualDetails({ name: '' });
   }
 
   function openManualDetails(prefill?: { barcode?: string; name?: string }) {
@@ -2693,6 +2702,19 @@ export default function AddFoodScreen() {
     setEditingIngredientIndex(null);
   }
 
+  function clearLoggedMeal() {
+    const nextLabel = getMealLabelState();
+    setMealName('');
+    setMealNameTouched(false);
+    setSavedMealId(null);
+    setMealIngredients([]);
+    resetIngredientForm();
+    setMealLabel(nextLabel.selected);
+    setCustomMealLabel(nextLabel.custom);
+    resetAiAutofill();
+    setActiveMode('find');
+  }
+
   function handleAddIngredient() {
     const activeIngredient = selectedIngredient;
 
@@ -2837,6 +2859,7 @@ export default function AddFoodScreen() {
               baseFat: round(totals.fat),
               mealLabel: effectiveMealLabel,
             });
+            clearLoggedMeal();
             showToast({
               title: 'Added to today',
               message: `${mealNameForLog} was added to your daily log.`,
@@ -2909,6 +2932,7 @@ export default function AddFoodScreen() {
   }
 
   async function handleAddMealToToday() {
+    if (isSaving) return;
     if (!hasValidMeal) {
       Alert.alert('Check meal', 'Enter a valid meal name and add at least one ingredient.');
       return;
@@ -2919,29 +2943,36 @@ export default function AddFoodScreen() {
       return;
     }
 
-    await addFood({
-      name: mealName.trim(),
-      foodKey: `meal:${mealName.trim().toLowerCase()}`,
-      source: 'meal',
-      calories: Math.round(mealTotals.calories),
-      quantity: '1 meal',
-      quantityValue: 1,
-      unit: 'meal',
-      protein: round(mealTotals.protein),
-      carbs: round(mealTotals.carbs),
-      fat: round(mealTotals.fat),
-      baseQuantity: 1,
-      baseCalories: Math.round(mealTotals.calories),
-      baseProtein: round(mealTotals.protein),
-      baseCarbs: round(mealTotals.carbs),
-      baseFat: round(mealTotals.fat),
-      mealLabel: effectiveMealLabel,
-    });
-    if (!(await spendTokens(1, 'add_meal'))) {
-      showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-      return;
+    setIsSaving(true);
+    try {
+      await addFood({
+        name: mealName.trim(),
+        foodKey: `meal:${mealName.trim().toLowerCase()}`,
+        source: 'meal',
+        calories: Math.round(mealTotals.calories),
+        quantity: '1 meal',
+        quantityValue: 1,
+        unit: 'meal',
+        protein: round(mealTotals.protein),
+        carbs: round(mealTotals.carbs),
+        fat: round(mealTotals.fat),
+        baseQuantity: 1,
+        baseCalories: Math.round(mealTotals.calories),
+        baseProtein: round(mealTotals.protein),
+        baseCarbs: round(mealTotals.carbs),
+        baseFat: round(mealTotals.fat),
+        mealLabel: effectiveMealLabel,
+      });
+      // The entry is already logged even if the wallet update needs attention.
+      clearLoggedMeal();
+      if (!(await spendTokens(1, 'add_meal'))) {
+        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
+        return;
+      }
+      router.push('/');
+    } finally {
+      setIsSaving(false);
     }
-    router.push('/');
   }
 
   async function handleSaveCustomFood() {
@@ -4317,7 +4348,7 @@ export default function AddFoodScreen() {
     return renderMealAiReviewScreen();
   }
 
-  if (activeMode === 'customAi') {
+  if (activeMode === 'customAi' && !detailsOpen) {
     return renderAiAutofillScreen('food');
   }
 
@@ -4843,11 +4874,11 @@ export default function AddFoodScreen() {
               )}
               {renderMealLabelSelector()}
               <View style={styles.recipeSection}>
-                <Pressable accessibilityRole="button" disabled={!hasValidMeal} onPress={handleAddMealToToday}
+                <Pressable accessibilityRole="button" disabled={!hasValidMeal || isSaving} onPress={handleAddMealToToday}
                   style={({ pressed }) => [styles.button, { backgroundColor: hasValidMeal ? theme.actionFill : theme.chipBackground }, pressed && styles.buttonPressed]}>
                   <Text style={[styles.buttonText, { color: hasValidMeal ? '#FFFFFF' : theme.mutedText }]}>{t('scanMeal.saveToToday')}</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" disabled={!hasValidMeal} onPress={handleSaveMealTemplate}
+                <Pressable accessibilityRole="button" disabled={!hasValidMeal || isSaving} onPress={handleSaveMealTemplate}
                   style={({ pressed }) => [styles.recipeSave, pressed && styles.buttonPressed]}>
                   <Ionicons name={appIcons.saveFavorite} size={17} color={hasValidMeal ? theme.primary : theme.mutedText} />
                   <Text style={[styles.secondaryButtonText, { color: hasValidMeal ? theme.primary : theme.mutedText }]}>{t('meal.save')}</Text>
@@ -4865,7 +4896,7 @@ export default function AddFoodScreen() {
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen>
+        <Screen tint={activeMode === 'customAi' ? theme.purple : undefined}>
           <View style={styles.detailsHeader}>
             <Pressable
               accessibilityRole="button"
@@ -4908,13 +4939,14 @@ export default function AddFoodScreen() {
               <Text style={[styles.label, textStyle]}>{t('add.foodName')}</Text>
               <TextInput
                 autoCapitalize="words"
+                onBlur={() => markVisited('name')}
                 onChangeText={setName}
                 placeholder="Food name"
                 placeholderTextColor="#9A9FA6"
-                style={[styles.input, inputStyle, foodErrors.name && styles.inputError]}
+                style={[styles.input, inputStyle, visibleError('name') && styles.inputError]}
                 value={name}
               />
-              <FieldError message={foodErrors.name} />
+              <FieldError message={visibleError('name')} />
             </View>
 
             {servingPresets.length > 0 ? (
@@ -4931,13 +4963,17 @@ export default function AddFoodScreen() {
                         onPress={() => handleServingPreset(preset)}
                         style={({ pressed }) => [
                           styles.presetButton,
-                          isSelected && styles.presetButtonSelected,
+                          activeMode === 'customAi'
+                            ? { backgroundColor: isSelected ? theme.actionFill : theme.primarySoft }
+                            : isSelected && styles.presetButtonSelected,
                           pressed && styles.buttonPressed,
                         ]}>
                         <Text
                           style={[
                             styles.presetButtonText,
-                            isSelected && styles.presetButtonTextSelected,
+                            activeMode === 'customAi'
+                              ? { color: isSelected ? '#FFFFFF' : theme.primary }
+                              : isSelected && styles.presetButtonTextSelected,
                           ]}>
                           {preset.label}
                         </Text>
@@ -4954,33 +4990,35 @@ export default function AddFoodScreen() {
                 <TextInput
                   inputMode="decimal"
                   keyboardType="decimal-pad"
+                  onBlur={() => markVisited('quantity')}
                   onChangeText={handleQuantityChange}
                   placeholder="100"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.quantity && styles.inputError,
+                    visibleError('quantity') && styles.inputError,
                   ]}
                   value={quantity}
                 />
-                <FieldError message={foodErrors.quantity} />
+                <FieldError message={visibleError('quantity')} />
               </View>
               <View style={[styles.field, styles.unitField]}>
                 <Text style={[styles.label, textStyle]}>{t('add.unit')}</Text>
                 <TextInput
                   autoCapitalize="none"
+                  onBlur={() => markVisited('unit')}
                   onChangeText={setUnit}
                   placeholder="g"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.unit && styles.inputError,
+                    visibleError('unit') && styles.inputError,
                   ]}
                   value={unit}
                 />
-                <FieldError message={foodErrors.unit} />
+                <FieldError message={visibleError('unit')} />
               </View>
             </View>
 
@@ -4989,17 +5027,18 @@ export default function AddFoodScreen() {
               <TextInput
                 inputMode="numeric"
                 keyboardType="number-pad"
+                onBlur={() => markVisited('calories')}
                 onChangeText={handleCaloriesChange}
                 placeholder="250"
                 placeholderTextColor="#9A9FA6"
                 style={[
                   styles.input,
                   inputStyle,
-                  foodErrors.calories && styles.inputError,
+                  visibleError('calories') && styles.inputError,
                 ]}
                 value={calories}
               />
-              <FieldError message={foodErrors.calories} />
+              <FieldError message={visibleError('calories')} />
             </View>
 
             <View style={styles.macroGrid}>
@@ -5008,51 +5047,54 @@ export default function AddFoodScreen() {
                 <TextInput
                   inputMode="decimal"
                   keyboardType="decimal-pad"
+                  onBlur={() => markVisited('protein')}
                   onChangeText={setProtein}
                   placeholder="0"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.protein && styles.inputError,
+                    visibleError('protein') && styles.inputError,
                   ]}
                   value={protein}
                 />
-                <FieldError message={foodErrors.protein} />
+                <FieldError message={visibleError('protein')} />
               </View>
               <View style={styles.macroField}>
                 <Text style={[styles.label, textStyle]}>{t('nutrition.carbs')}</Text>
                 <TextInput
                   inputMode="decimal"
                   keyboardType="decimal-pad"
+                  onBlur={() => markVisited('carbs')}
                   onChangeText={setCarbs}
                   placeholder="0"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.carbs && styles.inputError,
+                    visibleError('carbs') && styles.inputError,
                   ]}
                   value={carbs}
                 />
-                <FieldError message={foodErrors.carbs} />
+                <FieldError message={visibleError('carbs')} />
               </View>
               <View style={styles.macroField}>
                 <Text style={[styles.label, textStyle]}>{t('nutrition.fat')}</Text>
                 <TextInput
                   inputMode="decimal"
                   keyboardType="decimal-pad"
+                  onBlur={() => markVisited('fat')}
                   onChangeText={setFat}
                   placeholder="0"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.fat && styles.inputError,
+                    visibleError('fat') && styles.inputError,
                   ]}
                   value={fat}
                 />
-                <FieldError message={foodErrors.fat} />
+                <FieldError message={visibleError('fat')} />
               </View>
             </View>
 
@@ -5130,6 +5172,7 @@ export default function AddFoodScreen() {
               onPress={handleSave}
               style={({ pressed }) => [
                 styles.button,
+                activeMode === 'customAi' && { backgroundColor: theme.actionFill },
                 (!hasValidFood || isSaving) && styles.buttonDisabled,
                 pressed && hasValidFood ? styles.buttonPressed : null,
               ]}>
