@@ -2134,11 +2134,6 @@ export default function AddFoodScreen() {
       setMealPhotoAiEstimate(toMealPhotoEstimate(visionEstimate));
       setMealPhotoEstimateVisible(true);
       setMealPhotoEstimateError(null);
-      showToast({
-        title: t('scanMeal.reviewEstimate'),
-        message: 'Review the estimate before saving.',
-        type: 'success',
-      });
     } catch (error) {
       const copy = getMealPhotoFailureCopy(error);
       setMealPhotoEstimateError(copy.message);
@@ -4393,7 +4388,7 @@ export default function AddFoodScreen() {
                 <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
-                <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.scanMeal')}</Text>
+                <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{mealPhotoEstimateVisible ? t('meal.review') : t('add.scanMeal')}</Text>
                 {!mealPhotoUri && (
                   <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
                     {t('scanMeal.headerSubtitle')}
@@ -4596,9 +4591,6 @@ export default function AddFoodScreen() {
 
               {mealPhotoUri && mealPhotoEstimateVisible && mealPhotoAiEstimate ? (
                 <View style={styles.estimateStack}>
-                  <View style={[styles.ingredientEditor, softSurfaceStyle]}>
-                    {renderMealLabelSelector()}
-                  </View>
                   <MealPhotoEstimateCard
                     canSave={(mealPhotoAiEstimate.items?.length ?? 0) > 0}
                     estimate={mealPhotoAiEstimate}
@@ -4606,8 +4598,8 @@ export default function AddFoodScreen() {
                     onCancel={resetMealPhotoFlow}
                     onEdit={() => setMealPhotoEstimateVisible(false)}
                     onEstimateChange={setMealPhotoAiEstimate}
-                    onGetTokens={() => router.push({ pathname: '/settings', params: { panel: 'tokens' } })}
-                    onRetake={resetMealPhotoFlow}
+                    mealSelector={renderMealLabelSelector()}
+                    onRetake={() => selectMealPhoto('camera')}
                     onSave={handleSaveMealPhotoEstimate}
                   />
                 </View>
