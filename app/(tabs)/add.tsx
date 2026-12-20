@@ -614,9 +614,6 @@ export default function AddFoodScreen() {
     borderColor: theme.cardBorder,
     color: theme.text,
   };
-  const chipStyle = {
-    backgroundColor: theme.chipBackground,
-  };
   const textStyle = { color: theme.text };
   const mutedTextStyle = { color: theme.mutedText };
   const params = useLocalSearchParams<{ entryId?: string; mode?: string }>();
@@ -683,9 +680,8 @@ export default function AddFoodScreen() {
   const [customMealLabel, setCustomMealLabel] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [mealName, setMealName] = useState('');
-  const [committedMealName, setCommittedMealName] = useState('');
+  const [mealNameTouched, setMealNameTouched] = useState(false);
   const [savedMealId, setSavedMealId] = useState<string | null>(null);
-  const [isMealNameEditing, setIsMealNameEditing] = useState(true);
   const [ingredientSearch, setIngredientSearch] = useState('');
   const [selectedIngredient, setSelectedIngredient] = useState<FoodDefinition | null>(null);
   const [ingredientQuantity, setIngredientQuantity] = useState('');
@@ -743,7 +739,6 @@ export default function AddFoodScreen() {
   const [voiceInputState, setVoiceInputState] = useState<VoiceInputState>('idle');
   const mealVoiceRecorder = useAudioRecorder(MEAL_VOICE_RECORDING_OPTIONS);
   const mealVoiceRecorderState = useAudioRecorderState(mealVoiceRecorder, 250);
-  const mealNameInputRef = useRef<TextInput>(null);
   const aiDescriptionInputRef = useRef<TextInput>(null);
   const activeModeRef = useRef(activeMode);
   const detailsOpenRef = useRef(detailsOpen);
@@ -973,6 +968,14 @@ export default function AddFoodScreen() {
         }))
       : values.map((value) => ({ label: String(value), quantity: value, unit: activeUnit }));
   }, [manualMode, quantity, selectedFood, unit]);
+  const quickIngredients = useMemo(() => {
+    const recent = rankedFoods.filter(food => food.source !== 'meal' && foodUsageCounts[getFoodKey(food)] > 0);
+    const basics = ['rice', 'chicken_breast', 'eggs', 'tomato', 'olive_oil', 'salmon']
+      .map(id => DEFAULT_FOODS.find(food => food.id === id))
+      .filter((food): food is FoodDefinition => Boolean(food));
+    return Array.from(new Map([...recent.slice(0, 4), ...basics].map(food => [getFoodKey(food), food])).values()).slice(0, 7);
+  }, [rankedFoods, foodUsageCounts]);
+
   const ingredientResults = useMemo(() => {
     if (!ingredientSearch.trim()) {
       return [];
@@ -1384,6 +1387,7 @@ export default function AddFoodScreen() {
   }
 
   function openMealBuilderManually() {
+    setMealNameTouched(false);
     resetAiAutofill();
     setActiveMode('meal');
   }
@@ -1456,8 +1460,6 @@ export default function AddFoodScreen() {
     }));
 
     setMealName(draft.title);
-    setCommittedMealName(draft.title);
-    setIsMealNameEditing(false);
     setMealIngredients(nextIngredients);
     resetIngredientForm();
     resetAiAutofill();
@@ -2691,32 +2693,6 @@ export default function AddFoodScreen() {
     setEditingIngredientIndex(null);
   }
 
-  function startMealNameEdit() {
-    setIsMealNameEditing(true);
-    setTimeout(() => {
-      mealNameInputRef.current?.focus();
-    }, 50);
-  }
-
-  function finishMealNameEdit() {
-    const trimmedName = mealName.trim();
-
-    if (!trimmedName) {
-      setMealName(committedMealName);
-      setIsMealNameEditing(!committedMealName);
-      return;
-    }
-
-    if (mealNameError) {
-      setIsMealNameEditing(true);
-      return;
-    }
-
-    setMealName(trimmedName);
-    setCommittedMealName(trimmedName);
-    setIsMealNameEditing(false);
-  }
-
   function handleAddIngredient() {
     const activeIngredient = selectedIngredient;
 
@@ -2815,9 +2791,7 @@ export default function AddFoodScreen() {
       fat: round(mealTotals.fat),
     });
     setSavedMealId(nextMeal.supabaseId ?? nextMeal.id);
-    setCommittedMealName(nextMeal.name);
     setMealName(nextMeal.name);
-    setIsMealNameEditing(false);
     if (!(await spendTokens(1, 'add_meal'))) {
       showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
       return;
@@ -2922,10 +2896,8 @@ export default function AddFoodScreen() {
         fat: round(nextTotals.fat),
       });
       setSavedMealId(nextMeal.supabaseId ?? nextMeal.id);
-      setCommittedMealName(nextMeal.name);
       setMealName(nextMeal.name);
       setMealIngredients(nextIngredients);
-      setIsMealNameEditing(false);
       if (!(await spendTokens(1, 'add_meal'))) {
         showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
         return;
@@ -3186,21 +3158,19 @@ export default function AddFoodScreen() {
     );
   }
 
-  function renderIngredientSearchResult({ item: food }: { item: FoodDefinition }) {
+  function renderIngredientSearchResult(food: FoodDefinition) {
     return (
       <Pressable
+        key={getFoodKey(food)}
         accessibilityRole="button"
         onPress={() => openIngredientDetails(food)}
-        style={({ pressed }) => [styles.ingredientResult, surfaceStyle, pressed && styles.foodResultPressed]}>
-        <View style={styles.foodResultHeader}>
-          <FoodThumbnail name={food.name} source={food.source} category={food.category} size={32} />
-          <Text style={[styles.foodResultName, textStyle]}>{food.name}</Text>
-          <Text style={[styles.foodResultCalories, { color: theme.success }]}>{food.baseCalories} cal</Text>
+        style={({ pressed }) => [styles.recipeLine, { borderColor: theme.cardBorder }, pressed && styles.buttonPressed]}>
+        <FoodThumbnail name={food.name} source={food.source} category={food.category} size={36} />
+        <View style={styles.flexField}>
+          <Text style={[styles.recipeItemName, textStyle]}>{food.name}</Text>
+          <Text style={[styles.recipeMeta, mutedTextStyle]}>{food.baseQuantity} {food.unit} · {food.baseCalories} kcal</Text>
         </View>
-        <Text style={[styles.foodResultMeta, mutedTextStyle]}>
-          {food.category} · per {food.baseQuantity}
-          {food.unit}
-        </Text>
+        <Ionicons name={appIcons.chevronForward} color={theme.primary} size={18} />
       </Pressable>
     );
   }
@@ -4638,101 +4608,116 @@ export default function AddFoodScreen() {
   }
 
   if (activeMode === 'meal') {
+    const nameWarning = mealNameTouched || mealIngredients.length ? mealNameError : null;
+    const panel = { backgroundColor: theme.card, borderColor: theme.cardBorder };
+    const macros = [
+      { label: t('nutrition.protein'), grams: mealTotals.protein, color: theme.today.accentBlue },
+      { label: t('nutrition.carbs'), grams: mealTotals.carbs, color: theme.success },
+      { label: t('nutrition.fat'), grams: mealTotals.fat, color: theme.warning },
+    ];
     return (
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
         <Screen tint={theme.warning}>
-          <AddModeHeader onBack={() => setActiveMode('find')} title={t('today.prepareMeal')} />
-
-          <View style={[styles.card, surfaceStyle]}>
-            <TokenPill />
-            {isMealNameEditing || !mealName.trim() ? (
-              <View style={styles.field}>
-                <Text style={[styles.label, textStyle]}>{t('scanMeal.name')}</Text>
-                <View style={styles.nameEditRow}>
-                  <TextInput
-                    ref={mealNameInputRef}
-                    autoCapitalize="words"
-                    onBlur={finishMealNameEdit}
-                    onChangeText={setMealName}
-                    placeholder="Chicken rice bowl"
-                    placeholderTextColor="#9A9FA6"
-                    selectTextOnFocus
-                    style={[
-                      styles.input,
-                      styles.nameEditInput,
-                      inputStyle,
-                      mealNameError && styles.inputError,
-                    ]}
-                    value={mealName}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={Boolean(mealNameError)}
-                    onPress={finishMealNameEdit}
-                    style={({ pressed }) => [
-                      styles.doneButton,
-                      mealNameError && styles.buttonDisabled,
-                      pressed && !mealNameError ? styles.buttonPressed : null,
-                    ]}>
-                    <Text style={styles.doneButtonText}>{t('common.done')}</Text>
-                  </Pressable>
-                </View>
-                <FieldError message={mealNameError} />
-              </View>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={startMealNameEdit}
-                style={({ pressed }) => [
-                  styles.mealNameCard,
-                  softSurfaceStyle,
-                  pressed && styles.foodResultPressed,
-                ]}>
-                <Text style={[styles.mealNameTitle, textStyle]}>{mealName.trim()}</Text>
-                <Text style={[styles.mealNameHint, mutedTextStyle]}>Tap to rename</Text>
+          <View style={styles.recipeTop}>
+            <View style={styles.scanHeaderTopRow}>
+              <Pressable accessibilityRole="button" onPress={() => setActiveMode('find')} style={styles.scanBackButton}>
+                <Ionicons name={appIcons.chevronBack} size={17} color={theme.primary} />
+                <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
               </Pressable>
-            )}
+              <TokenPill />
+            </View>
+            <Text style={[styles.scanHeaderTitle, textStyle]}>{t('today.prepareMeal')}</Text>
+          </View>
 
-            <View style={[styles.totalCard, softSurfaceStyle]}>
-              <Text style={[styles.totalTitle, textStyle]}>{Math.round(mealTotals.calories)} cal</Text>
-              <Text style={styles.macroSummary}>
-                P {round(mealTotals.protein)}g / C {round(mealTotals.carbs)}g / F{' '}
-                {round(mealTotals.fat)}g
-              </Text>
+          <View style={[styles.recipePanel, panel]}>
+            <Text style={[styles.label, mutedTextStyle]}>{t('scanMeal.name')}</Text>
+            <View style={[styles.recipeName, { borderBottomColor: nameWarning ? theme.danger : theme.cardBorder }]}>
+              <TextInput
+                accessibilityLabel={t('scanMeal.name')}
+                autoCapitalize="words"
+                onBlur={() => setMealNameTouched(true)}
+                onChangeText={setMealName}
+                placeholder="Chicken rice bowl"
+                placeholderTextColor={theme.mutedText}
+                returnKeyType="done"
+                selectionColor={theme.primary}
+                style={[styles.recipeNameInput, textStyle]}
+                value={mealName}
+              />
+              <Ionicons name={appIcons.pencil} size={17} color={theme.primary} />
+            </View>
+            <FieldError message={nameWarning} />
+            <View style={styles.recipeStats} accessibilityLiveRegion="polite">
+              <View style={styles.recipeMetric}>
+                <Text style={[styles.recipeEnergy, { color: theme.primary }]}>{Math.round(mealTotals.calories)}</Text>
+                <Text style={[styles.recipeMeta, mutedTextStyle]}>kcal</Text>
+              </View>
+              {macros.map(({ label, grams, color }) => (
+                <View key={label} style={styles.recipeMetric}>
+                  <Text style={[styles.recipeNumber, textStyle]}>{round(grams)} g</Text>
+                  <View style={styles.recipeCaption}>
+                    <View style={[styles.recipeDot, { backgroundColor: color }]} />
+                    <Text style={[styles.recipeMeta, mutedTextStyle]}>{label}</Text>
+                  </View>
+                </View>
+              ))}
             </View>
           </View>
 
-          <View style={[styles.card, surfaceStyle]}>
-            <Text style={[styles.resultsTitle, textStyle]}>{t('meal.add')}</Text>
-            <View style={styles.field}>
-              <Text style={[styles.label, textStyle]}>{t('meal.search')}</Text>
-              <TextInput
-                autoCapitalize="words"
-                onChangeText={setIngredientSearch}
-                placeholder="Rice, chicken, olive oil"
-                placeholderTextColor="#9A9FA6"
-                style={[styles.input, inputStyle]}
-                value={ingredientSearch}
-              />
+          <View style={styles.recipeSection}>
+            <View style={styles.recipeHeading}>
+              <Text style={[styles.recipeTitle, textStyle]}>{t('meal.ingredients')}</Text>
+              {mealIngredients.length > 0 && <Text style={[styles.recipeCount, { backgroundColor: theme.primarySoft, color: theme.primary }]}>{mealIngredients.length}</Text>}
             </View>
-
-            {ingredientResults.length > 0 ? (
-              <FlatList
-                data={ingredientResults}
-                keyExtractor={getFoodKey}
-                keyboardShouldPersistTaps="handled"
-                renderItem={renderIngredientSearchResult}
-                scrollEnabled={false}
-              />
-            ) : null}
+            {!selectedIngredient && (
+              <>
+                <View style={[styles.recipeSearch, panel]}>
+                  <Ionicons name={appIcons.searchOutline} size={20} color={theme.primary} />
+                  <TextInput
+                    accessibilityLabel={t('meal.search')}
+                    onChangeText={setIngredientSearch}
+                    placeholder={t('meal.search')}
+                    placeholderTextColor={theme.mutedText}
+                    style={[styles.recipeSearchInput, textStyle]}
+                    value={ingredientSearch}
+                  />
+                  {ingredientSearch.length > 0 && (
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('food.clearSearch')} onPress={() => setIngredientSearch('')} style={styles.recipeIcon}>
+                      <Ionicons name={appIcons.closeCircle} size={20} color={theme.mutedText} />
+                    </Pressable>
+                  )}
+                </View>
+                {ingredientSearch.trim() ? (
+                  <View style={[styles.recipeList, panel]}>
+                    {ingredientResults.length ? ingredientResults.map(renderIngredientSearchResult)
+                      : <Text style={[styles.recipeEmpty, mutedTextStyle]}>{t('add.noFoodFound')}</Text>}
+                  </View>
+                ) : (
+                  <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.recipeShortcuts}>
+                    {quickIngredients.map(food => (
+                      <Pressable accessibilityRole="button" key={getFoodKey(food)}
+                        onPress={() => openIngredientDetails(food)}
+                        style={({ pressed }) => [styles.recipeShortcut, panel, pressed && styles.buttonPressed]}>
+                        <FoodThumbnail name={food.name} category={food.category} source={food.source} size={30} />
+                        <Text numberOfLines={1} style={[styles.recipeShortcutLabel, textStyle]}>{food.name}</Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
+              </>
+            )}
 
             {selectedIngredient ? (
-              <View style={[styles.ingredientEditor, softSurfaceStyle]}>
+              <View style={[styles.recipeEditor, panel]}>
                 <View style={styles.foodResultHeader}>
                   <FoodThumbnail name={selectedIngredient.name} source={selectedIngredient.source} size={36} />
-                  <Text style={[styles.resultsTitle, textStyle, { flex: 1 }]}>{selectedIngredient.name}</Text>
+                  <Text style={[styles.recipeItemName, textStyle, { flex: 1 }]}>{selectedIngredient.name}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('common.cancel')} onPress={resetIngredientForm} style={styles.recipeIcon}>
+                    <Ionicons name={appIcons.close} size={20} color={theme.mutedText} />
+                  </Pressable>
                 </View>
                 {ingredientServingPresets.length > 0 ? (
                   <View style={styles.presets}>
@@ -4748,13 +4733,13 @@ export default function AddFoodScreen() {
                           onPress={() => handleIngredientPreset(preset)}
                           style={({ pressed }) => [
                             styles.presetButton,
-                            isSelected && styles.presetButtonSelected,
+                            { backgroundColor: isSelected ? theme.actionFill : theme.primarySoft },
                             pressed && styles.buttonPressed,
                           ]}>
                           <Text
                             style={[
                               styles.presetButtonText,
-                              isSelected && styles.presetButtonTextSelected,
+                              { color: isSelected ? '#FFFFFF' : theme.primary },
                             ]}>
                             {preset.label}
                           </Text>
@@ -4806,7 +4791,7 @@ export default function AddFoodScreen() {
                   <FieldError message={ingredientErrors.calories} />
                 </View>
 
-                <Text style={styles.macroSummary}>
+                <Text style={[styles.macroSummary, { color: theme.primary }]}>
                   P {round(toNumber(ingredientProtein))}g / C {round(toNumber(ingredientCarbs))}g / F{' '}
                   {round(toNumber(ingredientFat))}g
                 </Text>
@@ -4821,81 +4806,55 @@ export default function AddFoodScreen() {
                   disabled={!hasValidIngredient}
                   onPress={handleAddIngredient}
                   style={({ pressed }) => [
-                    styles.secondaryButton, { backgroundColor: theme.primarySoft },
+                    styles.button, { backgroundColor: theme.actionFill },
                     !hasValidIngredient && styles.buttonDisabled,
                     pressed && hasValidIngredient ? styles.buttonPressed : null,
                   ]}>
-                  <Text style={[styles.secondaryButtonText, { color: theme.primary }]}>
-                    {editingIngredientIndex === null ? 'Add ingredient' : 'Update ingredient'}
+                  <Text style={styles.buttonText}>
+                    {editingIngredientIndex === null ? t('meal.add') : t('common.save')}
                   </Text>
                 </Pressable>
               </View>
             ) : null}
           </View>
 
-          <View style={[styles.card, surfaceStyle]}>
-            <Text style={[styles.resultsTitle, textStyle]}>{t('meal.ingredients')}</Text>
-            {mealIngredients.length === 0 ? (
-              <Text style={[styles.foodResultMeta, mutedTextStyle]}>No ingredients yet.</Text>
-            ) : (
-              mealIngredients.map((ingredient, index) => (
-                <View key={`${ingredient.foodId}-${index}`} style={[styles.ingredientRow, softSurfaceStyle]}>
-                  <FoodThumbnail name={ingredient.name} size={30} />
-                  <View style={styles.flexField}>
-                    <Text style={[styles.foodResultName, textStyle]}>
-                      {ingredient.name} — {ingredient.quantity}
-                      {ingredient.unit} — {ingredient.calories} cal
-                    </Text>
-                    <Text style={[styles.foodResultMeta, mutedTextStyle]}>
-                      P {ingredient.protein}g / C {ingredient.carbs}g / F {ingredient.fat}g
-                    </Text>
-                  </View>
-                  <View style={styles.ingredientActions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => handleEditIngredient(ingredient, index)}
-                      style={[styles.smallAction, chipStyle]}>
-                      <Text style={styles.smallActionText}>Edit</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => handleRemoveIngredient(index)}
-                      style={[styles.smallAction, chipStyle]}>
-                      <Text style={styles.removeText}>Remove</Text>
-                    </Pressable>
-                  </View>
+          {!selectedIngredient && !ingredientSearch.trim() && (
+            <>
+              {mealIngredients.length > 0 && (
+                <View style={[styles.recipeList, panel]}>
+                  {mealIngredients.map((ingredient, index) => (
+                    <View key={index} style={[styles.recipeLine, { borderColor: theme.cardBorder }]}>
+                      <FoodThumbnail name={ingredient.name} size={36} />
+                      <View style={styles.flexField}>
+                        <Text style={[styles.recipeItemName, textStyle]}>{ingredient.name}</Text>
+                        <Text style={[styles.recipeMeta, mutedTextStyle]}>{ingredient.quantity} {ingredient.unit} · {ingredient.calories} kcal</Text>
+                      </View>
+                      <Pressable accessibilityRole="button" accessibilityLabel={t('common.edit') + ' ' + ingredient.name}
+                        onPress={() => handleEditIngredient(ingredient, index)} style={styles.recipeIcon}>
+                        <Ionicons name={appIcons.pencil} color={theme.primary} size={18} />
+                      </Pressable>
+                      <Pressable accessibilityRole="button" accessibilityLabel={t('common.remove') + ' ' + ingredient.name}
+                        onPress={() => handleRemoveIngredient(index)} style={styles.recipeIcon}>
+                        <Ionicons name={appIcons.deleteItem} color={theme.danger} size={18} />
+                      </Pressable>
+                    </View>
+                  ))}
                 </View>
-              ))
-            )}
-            {mealIngredients.length === 0 ? (
-              <FieldError message="Add at least one ingredient before saving." />
-            ) : null}
-
-            {renderMealLabelSelector()}
-
-            <Pressable
-              accessibilityRole="button"
-              disabled={!hasValidMeal}
-              onPress={handleSaveMealTemplate}
-              style={({ pressed }) => [
-                styles.secondaryButton, { backgroundColor: theme.primarySoft },
-                !hasValidMeal && styles.buttonDisabled,
-                pressed && hasValidMeal ? styles.buttonPressed : null,
-              ]}>
-              <Text style={[styles.secondaryButtonText, { color: theme.primary }]}>{t('meal.save')}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={!hasValidMeal}
-              onPress={handleAddMealToToday}
-              style={({ pressed }) => [
-                styles.button,
-                !hasValidMeal && styles.buttonDisabled,
-                pressed && hasValidMeal ? styles.buttonPressed : null,
-              ]}>
-              <Text style={styles.buttonText}>{t('scanMeal.saveToToday')}</Text>
-            </Pressable>
-          </View>
+              )}
+              {renderMealLabelSelector()}
+              <View style={styles.recipeSection}>
+                <Pressable accessibilityRole="button" disabled={!hasValidMeal} onPress={handleAddMealToToday}
+                  style={({ pressed }) => [styles.button, { backgroundColor: hasValidMeal ? theme.actionFill : theme.chipBackground }, pressed && styles.buttonPressed]}>
+                  <Text style={[styles.buttonText, { color: hasValidMeal ? '#FFFFFF' : theme.mutedText }]}>{t('scanMeal.saveToToday')}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={!hasValidMeal} onPress={handleSaveMealTemplate}
+                  style={({ pressed }) => [styles.recipeSave, pressed && styles.buttonPressed]}>
+                  <Ionicons name={appIcons.saveFavorite} size={17} color={hasValidMeal ? theme.primary : theme.mutedText} />
+                  <Text style={[styles.secondaryButtonText, { color: hasValidMeal ? theme.primary : theme.mutedText }]}>{t('meal.save')}</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
         </Screen>
       </KeyboardAvoidingView>
     );
@@ -5416,30 +5375,6 @@ function MealPhotoChoiceGroup({
           );
         })}
       </View>
-    </View>
-  );
-}
-
-function AddModeHeader({ onBack, title }: { onBack: () => void; title: string }) {
-  const { t } = useLanguage();
-  const theme = addScreenTheme(useAppTheme(), 'meal');
-
-  return (
-    <View style={[styles.modeHeader, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-      <View style={styles.modeHeaderText}>
-        <Text style={[styles.modeHeaderTitle, { color: theme.text }]}>{title}</Text>
-        <Text style={[styles.modeHeaderSubtitle, { color: theme.mutedText }]}>{t('ai.reviewBeforeSaving')}</Text>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onBack}
-        style={({ pressed }) => [
-          styles.backToAddButton,
-          { backgroundColor: theme.chipBackground },
-          pressed && styles.buttonPressed,
-        ]}>
-        <Text style={[styles.backToAddText, { color: theme.text }]}>{t('common.back')}</Text>
-      </Pressable>
     </View>
   );
 }
@@ -6705,6 +6640,34 @@ function ScanProductScreen({
 }
 
 const styles = StyleSheet.create({
+  recipeTop: { gap: 4 },
+  recipePanel: { borderRadius: 20, borderWidth: 1, padding: 16 },
+  recipeName: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, gap: 10, paddingBottom: 6 },
+  recipeNameInput: { flex: 1, minWidth: 0, padding: 0, minHeight: 44, fontSize: 19, fontWeight: '600' },
+  recipeStats: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 14 },
+  recipeMetric: { flex: 1, gap: 3 },
+  recipeEnergy: { fontSize: 23, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  recipeNumber: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  recipeCaption: { flexDirection: 'row', gap: 4, alignItems: 'center' },
+  recipeDot: { width: 6, height: 6, borderRadius: 3 },
+  recipeMeta: { fontSize: 12, lineHeight: 17, flexShrink: 1 },
+  recipeSection: { gap: 10 },
+  recipeHeading: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  recipeTitle: { fontSize: 19, fontWeight: '700' },
+  recipeCount: { fontSize: 13, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden' },
+  recipeSearch: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingStart: 14, paddingEnd: 4, borderRadius: 15, borderWidth: 1 },
+  recipeSearchInput: { minHeight: 50, padding: 0, fontSize: 16, flex: 1, minWidth: 0 },
+  recipeIcon: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  recipeShortcuts: { gap: 8 },
+  recipeShortcut: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 15, borderWidth: 1, paddingStart: 7, paddingEnd: 12, minHeight: 46, maxWidth: 180 },
+  recipeShortcutLabel: { flexShrink: 1, fontSize: 14, fontWeight: '600', textTransform: 'capitalize' },
+  recipeLine: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth },
+  recipeList: { borderRadius: 16, borderWidth: 1, paddingHorizontal: 12, overflow: 'hidden' },
+  recipeItemName: { fontSize: 15, fontWeight: '600', textTransform: 'capitalize' },
+  recipeEditor: { gap: 12, borderRadius: 16, borderWidth: 1, padding: 14 },
+  recipeEmpty: { paddingVertical: 16, fontSize: 14 },
+  recipeSave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44 },
+
   keyboardView: {
     flex: 1,
   },
