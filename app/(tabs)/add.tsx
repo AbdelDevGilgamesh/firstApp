@@ -1406,6 +1406,7 @@ export default function AddFoodScreen() {
     setScanFallbackRestore(null);
     setVisitedFields({});
     openManualDetails({ name: '' });
+    setQuantity('100');
   }
 
   function openManualDetails(prefill?: { barcode?: string; name?: string }) {
@@ -4891,6 +4892,149 @@ export default function AddFoodScreen() {
     );
   }
 
+  if (detailsOpen && activeMode === 'customAi' && manualMode) {
+    const panel = { backgroundColor: theme.card, borderColor: theme.cardBorder };
+    const nutrients = [
+      ['calories', t('nutrition.calories'), calories, handleCaloriesChange, 'kcal'],
+      ['protein', t('nutrition.protein'), protein, setProtein, 'g'],
+      ['carbs', t('nutrition.carbs'), carbs, setCarbs, 'g'],
+      ['fat', t('nutrition.fat'), fat, setFat, 'g'],
+    ] as const;
+    const canSave = hasValidCustomFood && !isSaving;
+
+    return (
+      <KeyboardAvoidingView behavior={Platform.select({ ios: 'padding', android: undefined })} style={styles.keyboardView}>
+        <Screen tint={theme.purple}>
+          <View style={styles.recipeTop}>
+            <View style={styles.scanHeaderTopRow}>
+              <Pressable accessibilityRole="button" onPress={closeDetails} style={styles.scanBackButton}>
+                <Ionicons name={appIcons.chevronBack} size={17} color={theme.primary} />
+                <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
+              </Pressable>
+              <TokenPill />
+            </View>
+            <Text style={[styles.scanHeaderTitle, textStyle]}>{t('add.addCustom')}</Text>
+          </View>
+
+          <View style={styles.recipeSection}>
+            <View style={[styles.customIdentity, panel, visibleError('name') && { borderColor: theme.danger }]}>
+              {name.trim() ? (
+                <FoodThumbnail name={name.trim()} size={44} />
+              ) : (
+                <View style={[styles.customGlyph, { backgroundColor: theme.primarySoft }]}>
+                  <Ionicons name={appIcons.edit} size={23} color={theme.primary} />
+                </View>
+              )}
+              <TextInput
+                accessibilityLabel={t('add.foodName')}
+                autoCapitalize="words"
+                onBlur={() => markVisited('name')}
+                onChangeText={setName}
+                placeholder={t('add.foodName')}
+                placeholderTextColor={theme.mutedText}
+                selectionColor={theme.primary}
+                style={[styles.recipeNameInput, textStyle]}
+                value={name}
+              />
+            </View>
+            <FieldError message={visibleError('name')} />
+          </View>
+
+          <View style={styles.recipeSection}>
+            <Text style={[styles.nutritionSectionTitle, textStyle]}>{t('food.serving')}</Text>
+            <View style={[styles.customServing, panel]}>
+              <TextInput
+                accessibilityLabel={t('add.quantity')}
+                inputMode="decimal"
+                keyboardType="decimal-pad"
+                selectTextOnFocus
+                onBlur={() => markVisited('quantity')}
+                onChangeText={value => handleQuantityChange(value.replace(',', '.'))}
+                placeholder="100"
+                placeholderTextColor={theme.mutedText}
+                style={[styles.customAmount, textStyle]}
+                value={quantity}
+              />
+              <TextInput
+                accessibilityLabel={t('add.unit')}
+                autoCapitalize="none"
+                selectTextOnFocus
+                onBlur={() => markVisited('unit')}
+                onChangeText={setUnit}
+                placeholder={t('add.unit')}
+                placeholderTextColor={theme.mutedText}
+                style={[styles.customUnit, { color: theme.primary, borderStartColor: theme.cardBorder }]}
+                value={unit}
+              />
+            </View>
+            <FieldError message={visibleError('quantity') ?? visibleError('unit')} />
+            {!!unit.trim() && (
+              <View style={styles.customPresets}>
+                {servingPresets.filter(preset =>
+                  (unit.trim().toLowerCase() === 'g' ? [50, 100, 150, 200, 250] : [1, 2, 3]).includes(preset.quantity)
+                ).map(preset => {
+                  const active = toNumber(quantity) === preset.quantity;
+                  return (
+                    <Pressable
+                      key={preset.label}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={preset.quantity + ' ' + preset.unit}
+                      onPress={() => {
+                        if (active) return;
+                        // Do not populate blank nutrients with fictitious zeros.
+                        if (!foodErrors.quantity && nutrients.every(([field]) => !foodErrors[field])) handleServingPreset(preset);
+                        else setQuantity(String(preset.quantity));
+                      }}
+                      style={({ pressed }) => [
+                        styles.customPreset,
+                        { backgroundColor: active ? theme.actionFill : theme.card, borderColor: active ? theme.actionFill : theme.cardBorder },
+                        pressed && styles.buttonPressed,
+                      ]}>
+                      <Text style={[styles.customPresetText, { color: active ? '#FFFFFF' : theme.primary }]}>{preset.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+
+          <View style={styles.recipeSection}>
+            <View style={styles.nutritionHeadingRow}>
+              <Text style={[styles.nutritionSectionTitle, textStyle]}>{t('scanProduct.nutritionFacts')}</Text>
+              {!!quantity.trim() && !!unit.trim() && (
+                <Text style={[styles.customBasis, { color: theme.primary }]}>{quantity} {unit.trim()}</Text>
+              )}
+            </View>
+            <View style={styles.nutritionGrid}>
+              {nutrients.map(([field, label, value, update, suffix]) => (
+                <NutritionFactsField key={field} mode="customAi" label={label} unit={suffix}
+                  value={value} error={visibleError(field)} onBlur={() => markVisited(field)}
+                  onChangeText={text => update(text.replace(',', '.'))} />
+              ))}
+            </View>
+          </View>
+
+          {renderMealLabelSelector()}
+
+          <View style={styles.recipeSection}>
+            <Pressable accessibilityRole="button" disabled={!canSave} onPress={handleSave}
+              style={({ pressed }) => [styles.button, { backgroundColor: canSave ? theme.actionFill : theme.chipBackground }, pressed && styles.buttonPressed]}>
+              <Text style={[styles.buttonText, { color: canSave ? '#FFFFFF' : theme.mutedText }]}>
+                {isSaving ? t('common.saving') : t('scanMeal.saveToToday')}
+              </Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" disabled={!canSave} onPress={handleSaveCustomFood}
+              style={({ pressed }) => [styles.recipeSave, pressed && styles.buttonPressed]}>
+              <Ionicons name={appIcons.saveFavorite} size={17} color={canSave ? theme.primary : theme.mutedText} />
+              <Text style={[styles.secondaryButtonText, { color: canSave ? theme.primary : theme.mutedText }]}>{t('add.saveToMyFoods')}</Text>
+            </Pressable>
+          </View>
+        </Screen>
+      </KeyboardAvoidingView>
+    );
+  }
+
   if (detailsOpen) {
     return (
       <KeyboardAvoidingView
@@ -5423,6 +5567,8 @@ function MealPhotoChoiceGroup({
 }
 
 function NutritionFactsField({
+  mode = 'scan',
+  onBlur,
   error,
   label,
   onChangeText,
@@ -5431,6 +5577,8 @@ function NutritionFactsField({
   value,
   variant = 'half',
 }: {
+  mode?: 'scan' | 'customAi';
+  onBlur?: () => void;
   error?: string | null;
   label: string;
   onChangeText: (value: string) => void;
@@ -5439,7 +5587,7 @@ function NutritionFactsField({
   value: string;
   variant?: 'full' | 'half';
 }) {
-  const theme = addScreenTheme(useAppTheme(), 'scan');
+  const theme = addScreenTheme(useAppTheme(), mode);
   const { t } = useLanguage();
   const [focused, setFocused] = useState(false);
   return (
@@ -5453,12 +5601,12 @@ function NutritionFactsField({
       }]}>
         <TextInput
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => { setFocused(false); onBlur?.(); }}
           selectionColor={theme.primary}
           inputMode="decimal"
           keyboardType="decimal-pad"
           onChangeText={onChangeText}
-          placeholder="0"
+          placeholder={mode === 'customAi' && unit === 'kcal' ? '250' : '0'}
           accessibilityLabel={required ? [label, t('food.required'), unit].join(' ') : [label, unit].join(' ')}
           placeholderTextColor={theme.mutedText}
           style={[styles.nutritionReviewInput, { color: theme.text }]}
@@ -5466,6 +5614,7 @@ function NutritionFactsField({
         />
         {unit ? <Text style={[styles.nutritionUnitText, { color: theme.mutedText }]}>{unit}</Text> : null}
       </View>
+      {mode === 'customAi' && <FieldError message={error} />}
     </View>
   );
 }
@@ -6683,6 +6832,15 @@ function ScanProductScreen({
 }
 
 const styles = StyleSheet.create({
+  customIdentity: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderRadius: 18 },
+  customGlyph: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  customServing: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingVertical: 2 },
+  customAmount: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 15, fontSize: 17, fontWeight: '600' },
+  customUnit: { width: 88, flexShrink: 0, minHeight: 44, borderStartWidth: 1, paddingHorizontal: 8, fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  customPresets: { flexDirection: 'row', gap: 6 },
+  customPreset: { flex: 1, minHeight: 44, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  customPresetText: { fontSize: 13, fontWeight: '600' },
+  customBasis: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
   recipeTop: { gap: 4 },
   recipePanel: { borderRadius: 20, borderWidth: 1, padding: 16 },
   recipeName: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, gap: 10, paddingBottom: 6 },
