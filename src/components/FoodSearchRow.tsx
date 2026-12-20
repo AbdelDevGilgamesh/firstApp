@@ -33,7 +33,7 @@ export function FoodSearchRow({ food, isFavorite, onPress, onToggleFavorite }: F
           borderBottomColor: theme.cardBorder,
         },
       ]}>
-      <FoodThumbnail name={food.name} category={food.category} size={40} />
+      <FoodThumbnail name={food.name} source={food.source} category={food.category} size={40} />
 
       <View style={styles.content}>
         <Text numberOfLines={2} style={[styles.name, { color: theme.text }]}>

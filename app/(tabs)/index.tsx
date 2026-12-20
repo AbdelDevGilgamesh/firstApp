@@ -954,11 +954,11 @@ function TokenPill({ tokenBalance }: { tokenBalance: number }) {
       onPress={() => router.push({ pathname: "/settings", params: { panel: "tokens" } })}
       style={({ pressed }) => [styles.tokenTarget, pressed && styles.tokenPressed]}
     >
-      <View style={[styles.tokenBar, theme.isDark && styles.tokenBarDark]}>
+      <View style={[styles.tokenBar, { backgroundColor: theme.token.background, borderColor: theme.token.border }]}>
         <Animated.View style={{ transform: [{ scale: pulse }] }}>
           <StarCoin />
         </Animated.View>
-        <Text style={styles.tokenText}>{tokenBalance}</Text>
+        <Text style={[styles.tokenText, { color: theme.token.text }]}>{tokenBalance}</Text>
         <View style={styles.tokenPlus}>
           <Ionicons color="#073D2D" name={appIcons.add} size={15} />
         </View>
@@ -1522,6 +1522,11 @@ function WaterPreview({
         pressed && darkStyles.quickPressed,
       ]}
     >
+      <AppIllustration
+        name="splash"
+        size={128}
+        style={{ position: "absolute", end: -9, bottom: -19, opacity: theme.isDark ? 0.33 : 0.62 }}
+      />
       <View style={darkStyles.waterPreviewMainRow}>
         <AppIllustration name="water" size={32} />
         <View style={{ flex: 1, gap: 3 }}>
@@ -2360,6 +2365,7 @@ const darkStyles = StyleSheet.create({
     padding: 16,
   },
   waterPreviewCard: {
+    overflow: "hidden",
     gap: 8,
     borderWidth: 1,
     borderRadius: 15,
@@ -2583,13 +2589,9 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingEnd: 5,
     borderRadius: 20,
-    backgroundColor: "#202C44",
     borderWidth: 1,
-    borderColor: "#132039",
   },
-  tokenBarDark: { backgroundColor: "#253857", borderColor: "#496184" },
   tokenText: {
-    color: "#FFF8DB",
     fontSize: 14,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],

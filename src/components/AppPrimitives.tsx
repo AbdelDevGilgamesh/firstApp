@@ -173,16 +173,16 @@ export function TokenPill() {
       style={({ pressed }) => [
         styles.tokenPill,
         {
-          backgroundColor: headerPillColors.tokenBg,
-          borderColor: headerPillColors.tokenBorder,
+          backgroundColor: theme.token.background,
+          borderColor: theme.token.border,
 
         },
         pressed && styles.pressed,
       ]}>
-      <View style={[styles.tokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+      <View style={[styles.tokenCoin, { backgroundColor: theme.token.background }]}>
         <StarCoin size={21} />
       </View>
-      <Text style={[styles.tokenPillText, { color: headerPillColors.tokenText }]}>
+      <Text style={[styles.tokenPillText, { color: theme.token.text }]}>
         {t('today.tokens', { count: tokenBalance })}
       </Text>
       <View style={[styles.tokenPlusButton, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>

@@ -477,7 +477,7 @@ function MealTimelineSection({ meal }: { meal: MealSection }) {
         <View style={styles.foodList}>
           {meal.entries.map((entry) => (
             <View key={entry.id} style={[styles.foodRow, { borderTopColor: theme.cardBorder }]}>
-              <FoodIcon name={entry.name} size={32} />
+              <FoodIcon name={entry.name} source={entry.source} size={32} />
               <View style={styles.foodTextGroup}>
                 <Text style={[styles.foodName, { color: theme.text }]}>{entry.name}</Text>
                 <Text style={[styles.foodMeta, { color: theme.mutedText }]}>

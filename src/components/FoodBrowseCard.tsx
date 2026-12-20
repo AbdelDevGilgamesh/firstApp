@@ -38,7 +38,7 @@ export function FoodBrowseCard({
           borderColor: theme.cardBorder,
         },
       ]}>
-      <FoodThumbnail name={food.name} category={food.category} size={48} />
+      <FoodThumbnail name={food.name} source={food.source} category={food.category} size={48} />
 
       <View style={styles.content}>
         <Text ellipsizeMode="tail" numberOfLines={2} style={[styles.name, { color: theme.text }]}>

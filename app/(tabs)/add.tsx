@@ -604,16 +604,16 @@ export default function AddFoodScreen() {
         style={({ pressed }) => [
           styles.scanTokenPill,
           {
-            backgroundColor: headerPillColors.tokenBg,
-            borderColor: headerPillColors.tokenBorder,
+            backgroundColor: theme.token.background,
+            borderColor: theme.token.border,
             shadowColor: theme.shadow,
           },
           pressed && styles.scanTokenPillPressed,
         ]}>
-        <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+        <View style={[styles.scanTokenCoin, { backgroundColor: theme.token.background }]}>
           <StarCoin size={21} />
         </View>
-        <Text style={[styles.scanTokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
+        <Text style={[styles.scanTokenText, { color: theme.token.text }]}>{t('today.tokens', { count: tokenBalance })}</Text>
         <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
           <Ionicons name={appIcons.add} size={18} color="#FFFFFF" />
         </View>
@@ -3021,10 +3021,12 @@ export default function AddFoodScreen() {
       const optionalSugar = toOptionalFormNumber(sugar);
       const optionalSalt = toOptionalFormNumber(salt);
       const optionalSaturatedFat = toOptionalFormNumber(saturatedFat);
+      // An edited scan is hydrated as a custom food. Keep its original origin and key.
+      const editedScan = editingEntry?.source === 'barcode' || editingEntry?.source === 'meal_photo';
       const input = {
         name,
-        foodKey: selectedFood ? getFoodKey(selectedFood) : manualBarcode ? `barcode:${manualBarcode}` : undefined,
-        source: selectedFood?.source ?? (manualBarcode ? 'barcode' : manualMode ? 'manual' : undefined),
+        foodKey: editedScan ? editingEntry.foodKey : selectedFood ? getFoodKey(selectedFood) : manualBarcode ? `barcode:${manualBarcode}` : undefined,
+        source: editedScan ? editingEntry.source : selectedFood?.source ?? (manualBarcode ? 'barcode' : manualMode ? 'manual' : undefined),
         calories: baseCalories,
         quantity: `${baseQuantity} ${unit.trim()}`,
         quantityValue: baseQuantity,
@@ -3094,7 +3096,7 @@ export default function AddFoodScreen() {
           onPress={() => openFoodDetails(food)}
           style={({ pressed }) => [styles.foodResultMain, pressed && styles.foodResultPressed]}>
           <View style={styles.foodResultHeader}>
-            <FoodThumbnail name={food.name} category={food.category} size={32} />
+            <FoodThumbnail name={food.name} source={food.source} category={food.category} size={32} />
           <Text style={[styles.foodResultName, textStyle]}>{food.name}</Text>
             <Text style={[styles.foodResultCalories, { color: theme.success }]}>{food.baseCalories} cal</Text>
           </View>
@@ -3150,7 +3152,7 @@ export default function AddFoodScreen() {
           styles.dropdownResultRow,
           pressed && styles.foodResultPressed,
         ]}>
-        <FoodThumbnail name={food.name} category={food.category} size={40} />
+        <FoodThumbnail name={food.name} source={food.source} category={food.category} size={40} />
         <View style={styles.dropdownFoodMain}>
           <Text numberOfLines={1} style={[styles.dropdownFoodName, textStyle]}>
             {food.name}
@@ -3192,7 +3194,7 @@ export default function AddFoodScreen() {
         onPress={() => openIngredientDetails(food)}
         style={({ pressed }) => [styles.ingredientResult, surfaceStyle, pressed && styles.foodResultPressed]}>
         <View style={styles.foodResultHeader}>
-          <FoodThumbnail name={food.name} category={food.category} size={32} />
+          <FoodThumbnail name={food.name} source={food.source} category={food.category} size={32} />
           <Text style={[styles.foodResultName, textStyle]}>{food.name}</Text>
           <Text style={[styles.foodResultCalories, { color: theme.success }]}>{food.baseCalories} cal</Text>
         </View>
@@ -4652,16 +4654,16 @@ export default function AddFoodScreen() {
               style={({ pressed }) => [
                 styles.tokenInlineButton,
                 {
-                  backgroundColor: headerPillColors.tokenBg,
-                  borderColor: headerPillColors.tokenBorder,
+                  backgroundColor: theme.token.background,
+                  borderColor: theme.token.border,
                   shadowColor: theme.shadow,
                 },
                 pressed && styles.scanTokenPillPressed,
               ]}>
-              <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+              <View style={[styles.scanTokenCoin, { backgroundColor: theme.token.background }]}>
                 <StarCoin size={21} />
               </View>
-              <Text style={[styles.tokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
+              <Text style={[styles.tokenText, { color: theme.token.text }]}>{t('today.tokens', { count: tokenBalance })}</Text>
               <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
                 <Ionicons name={appIcons.add} size={18} color="#FFFFFF" />
               </View>
@@ -4750,7 +4752,7 @@ export default function AddFoodScreen() {
             {selectedIngredient ? (
               <View style={[styles.ingredientEditor, softSurfaceStyle]}>
                 <View style={styles.foodResultHeader}>
-                  <FoodThumbnail name={selectedIngredient.name} size={36} />
+                  <FoodThumbnail name={selectedIngredient.name} source={selectedIngredient.source} size={36} />
                   <Text style={[styles.resultsTitle, textStyle, { flex: 1 }]}>{selectedIngredient.name}</Text>
                 </View>
                 {ingredientServingPresets.length > 0 ? (
@@ -4941,7 +4943,12 @@ export default function AddFoodScreen() {
 
           <View style={[styles.card, surfaceStyle]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <FoodThumbnail name={name} category={selectedFood?.category} size={44} />
+              <FoodThumbnail
+                name={name}
+                category={selectedFood?.category}
+                source={editingEntry?.source ?? (manualBarcode ? 'barcode' : selectedFood?.source)}
+                size={44}
+              />
               <Text style={[styles.title, textStyle, { flexShrink: 1 }]}>
                 {manualReviewSource === 'aiFoodEstimate' ? t('food.reviewName') : manualMode ? t('add.addCustom') : name}
               </Text>
@@ -6053,16 +6060,16 @@ function ScanProductScreen({
                 style={({ pressed }) => [
                   styles.scanTokenPill,
                   {
-                    backgroundColor: headerPillColors.tokenBg,
-                    borderColor: headerPillColors.tokenBorder,
+                    backgroundColor: theme.token.background,
+                    borderColor: theme.token.border,
                     shadowColor: theme.shadow,
                   },
                   pressed && styles.scanTokenPillPressed,
                 ]}>
-                <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
+                <View style={[styles.scanTokenCoin, { backgroundColor: theme.token.background }]}>
                   <StarCoin size={21} />
                 </View>
-                <Text style={[styles.scanTokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
+                <Text style={[styles.scanTokenText, { color: theme.token.text }]}>{t('today.tokens', { count: tokenBalance })}</Text>
                 <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
                   <Ionicons name={appIcons.add} size={18} color="#FFFFFF" />
                 </View>

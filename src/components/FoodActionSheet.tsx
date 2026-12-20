@@ -43,7 +43,7 @@ export function FoodActionSheet({
           ]}>
           <View style={styles.handle} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <FoodIcon name={entry?.name ?? ''} size={36} />
+            <FoodIcon name={entry?.name ?? ''} source={entry?.source} size={36} />
             <Text style={[styles.title, { color: theme.text, flexShrink: 1 }]} numberOfLines={1}>
               {entry?.name ?? t('add.foodName')}
             </Text>

@@ -186,7 +186,7 @@ export function FoodRow({
           style={styles.rowPressable}
           wrapperStyle={styles.rowPressableWrapper}
         >
-          <FoodIcon name={entry.name} size={46} />
+          <FoodIcon name={entry.name} source={entry.source} size={46} />
           <View style={styles.nameGroup}>
             <Text
               ellipsizeMode="tail"
