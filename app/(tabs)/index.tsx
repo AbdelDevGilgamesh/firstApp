@@ -269,15 +269,17 @@ export default function HomeScreen() {
     await persistWaterEntries(waterEntries.slice(1));
   }
 
-  function openWaterPage() {
-    pagerRef.current?.scrollTo({ animated: true, x: width, y: 0 });
-    setPageIndex(1);
+  const reducePageMotion = useReducedMotion();
+
+  function showPage(index: 0 | 1) {
+    pagerRef.current?.scrollTo({ animated: !reducePageMotion, x: index * width, y: 0 });
+    setPageIndex(index);
   }
 
-  function handlePagerScrollEnd(
+  function handlePagerScroll(
     event: NativeSyntheticEvent<NativeScrollEvent>,
   ) {
-    setPageIndex(Math.round(event.nativeEvent.contentOffset.x / width));
+    setPageIndex(event.nativeEvent.contentOffset.x >= width / 2 ? 1 : 0);
   }
 
   return (
@@ -299,7 +301,23 @@ export default function HomeScreen() {
               streak={loggingStreak}
             />
           ) : null}
-          <TokenPill isDark={theme.isDark} tokenBalance={tokenBalance} />
+          <TokenPill compact={width < 380 || !streakBannerVisible} tokenBalance={tokenBalance} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(pageIndex === 0 ? "today.waterIntake" : "common.back")}
+            onPress={() => showPage(pageIndex === 0 ? 1 : 0)}
+            style={({ pressed }) => [
+              darkStyles.waterShortcut,
+              { backgroundColor: theme.today.blueTrack },
+              pressed && darkStyles.quickPressed,
+            ]}
+          >
+            <Ionicons
+              name={pageIndex === 0 ? "water" : "arrow-back"}
+              color={theme.today.accentBlue}
+              size={22}
+            />
+          </Pressable>
         </View>
       </View>
       {isLoading ? (
@@ -326,7 +344,9 @@ export default function HomeScreen() {
           pagingEnabled
           ref={pagerRef}
           showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={handlePagerScrollEnd}
+          onScroll={handlePagerScroll}
+          scrollEventThrottle={64}
+          onMomentumScrollEnd={handlePagerScroll}
           style={darkStyles.pager}
         >
           <ScrollView
@@ -474,7 +494,7 @@ export default function HomeScreen() {
 
           <WaterPreview
             isUnlocked={waterIntakeUnlocked}
-            onOpen={openWaterPage}
+            onOpen={() => showPage(1)}
             stats={waterStats}
           />
 
@@ -901,10 +921,10 @@ function CompactStreakPill({
 }
 
 function TokenPill({
-  isDark = false,
+  compact,
   tokenBalance,
 }: {
-  isDark?: boolean;
+  compact: boolean;
   tokenBalance: number;
 }) {
   const { t } = useLanguage();
@@ -956,11 +976,11 @@ function TokenPill({
           <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
         </View>
         <Text style={[styles.tokenText, { color: headerPillColors.tokenText }]}>
-          {t("today.tokens", { count: tokenBalance })}
+          {compact ? tokenBalance : t("today.tokens", { count: tokenBalance })}
         </Text>
-        <View style={[styles.tokenButton, { backgroundColor: headerPillColors.addTokenBg }, nativeShadowColor(headerPillColors.addTokenBg)]}>
+        {!compact && <View style={[styles.tokenButton, { backgroundColor: headerPillColors.addTokenBg }, nativeShadowColor(headerPillColors.addTokenBg)]}>
           <Ionicons color="#FFFFFF" name="add" size={20} />
-        </View>
+        </View>}
       </Animated.View>
     </Pressable>
   );
@@ -1504,142 +1524,44 @@ function WaterPreview({
   const theme = useAppTheme();
   const { t } = useLanguage();
   const palette = getTodayAccentPalette(theme, "blue");
-  const { width, fontScale } = useWindowDimensions();
-  const compact = width < 400 || fontScale > 1.1;
   const glassGoal = Math.max(1, Math.round(stats.goalMl / 250));
-  const visibleGlassCount = Math.min(8, glassGoal);
-  const filledGlassCount = Math.min(visibleGlassCount, Math.round(stats.glasses));
-
-  if (!isUnlocked) {
-    return (
-      <View
-        style={[
-          darkStyles.waterPreviewCard,
-          darkStyles.waterPreviewLockedCard,
-          compact && { flexWrap: "wrap" },
-          { backgroundColor: palette.card, borderColor: theme.today.waterBorder },
-          nativeShadowColor(palette.shadow),
-        ]}
-      >
-        <View style={darkStyles.waterSplashLayer}>
-          <AppIllustration name="splash" size={180}
-            style={[
-              darkStyles.waterSplashImage,
-              { opacity: theme.isDark ? 0.26 : 0.44 },
-            ]}
-          />
-        </View>
-        <View style={[darkStyles.waterPreviewIconBubble, { backgroundColor: palette.iconBg }]}>
-          <AppIllustration name="water" size={36}
-            style={darkStyles.waterDropImage}
-          />
-        </View>
-        <View style={darkStyles.waterPreviewTextGroup}>
-          <Text style={[darkStyles.cardTitle, { color: theme.today.textPrimary }]}>
-            {t("today.waterIntake")}
-          </Text>
-          <Text style={[darkStyles.waterText, { color: theme.today.textSecondary }]}>
-            {t("today.unlockHydration")}
-          </Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: "/settings", params: { panel: "goals" } })
-          }
-          style={({ pressed }) => [
-            darkStyles.previewActionButton,
-            { backgroundColor: theme.actionFill },
-            pressed && darkStyles.quickPressed,
-          ]}
-        >
-          <Text style={darkStyles.previewActionText}>{t("today.unlock")}</Text>
-        </Pressable>
-      </View>
-    );
-  }
+  const count = t("water.count", { count: round(stats.glasses), goal: glassGoal });
+  const amount = `${Math.round(stats.totalMl)} / ${stats.goalMl} ml`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={onOpen}
+      accessibilityLabel={isUnlocked
+        ? `${t("today.waterIntake")}, ${amount}, ${count}`
+        : `${t("today.waterIntake")}, ${t("today.unlock")}`}
+      onPress={isUnlocked ? onOpen : () => router.push({ pathname: "/settings", params: { panel: "goals" } })}
       style={({ pressed }) => [
         darkStyles.waterPreviewCard,
         { backgroundColor: palette.card, borderColor: theme.today.waterBorder },
-        nativeShadowColor(palette.shadow),
         pressed && darkStyles.quickPressed,
       ]}
     >
-      <View style={darkStyles.waterSplashLayer}>
-        <AppIllustration name="splash" size={180}
-          style={[
-            darkStyles.waterSplashImage,
-            { opacity: theme.isDark ? 0.3 : 0.5 },
-          ]}
-        />
-      </View>
       <View style={darkStyles.waterPreviewMainRow}>
-        <View style={[darkStyles.waterPreviewIconBubble, { backgroundColor: palette.iconBg }]}>
-          <AppIllustration name="water" size={36}
-            style={darkStyles.waterDropImage}
-          />
-        </View>
-        <View style={darkStyles.waterPreviewTextGroup}>
-          <Text style={[darkStyles.cardTitle, { color: theme.today.textPrimary }]}>
-            {t("today.waterIntake")}
-          </Text>
-          <Text
-            adjustsFontSizeToFit
-            minimumFontScale={0.82}
-            numberOfLines={compact ? 2 : 1}
-            style={[darkStyles.waterPreviewAmount, { color: theme.today.textPrimary }]}
-          >
-            <Text style={{ color: palette.icon }}>{Math.round(stats.totalMl)}</Text>
-            {` / ${stats.goalMl} ml`}
-          </Text>
-          <Text style={[darkStyles.waterText, { color: theme.today.textSecondary }]}>
-            {t("water.count", { count: round(stats.glasses), goal: glassGoal })}
-          </Text>
-        </View>
-        <View style={[darkStyles.previewChevronGroup, compact && { width: 24 }]}>
-          {!compact && (
-            <Text style={[darkStyles.swipeHint, { color: theme.today.textSecondary }]}>
-              {t("today.swipeLeftToView")}
+        <AppIllustration name="water" size={32} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <View style={darkStyles.waterPreviewLabels}>
+            <Text style={[darkStyles.waterPreviewTitle, { color: theme.text }]}>
+              {t("today.waterIntake")}
             </Text>
-          )}
-          <Ionicons color={palette.icon} name="chevron-forward" size={24} />
+            <Text style={[darkStyles.waterPreviewAmount, { color: palette.icon }]}>
+              {isUnlocked ? amount : t("today.unlock")}
+            </Text>
+          </View>
+          <Text style={[darkStyles.waterPreviewCaption, { color: theme.mutedText }]}>
+            {isUnlocked ? count : t("today.unlockHydration")}
+          </Text>
         </View>
+        <Ionicons color={palette.icon} name="chevron-forward" size={18} />
       </View>
-      <View style={darkStyles.waterPreviewProgressArea}>
+      {isUnlocked && (
         <View style={[darkStyles.waterPreviewProgressTrack, { backgroundColor: palette.soft }]}>
-          <View
-            style={[
-              darkStyles.waterPreviewProgressFill,
-              { backgroundColor: palette.icon, width: `${Math.min(100, Math.max(0, stats.progressPercent))}%` },
-            ]}
-          />
+          <View style={{ height: "100%", borderRadius: 3, backgroundColor: palette.icon, width: `${stats.progressPercent}%` }} />
         </View>
-        <View style={darkStyles.waterPreviewDots}>
-          {Array.from({ length: visibleGlassCount }).map((_, index) => (
-            <View
-              key={`water-preview-dot-${index}`}
-              style={[
-                darkStyles.waterPreviewDot,
-                {
-                  backgroundColor:
-                    index < filledGlassCount ? palette.icon : palette.soft,
-                  borderColor:
-                    index < filledGlassCount ? palette.icon : palette.border,
-                },
-              ]}
-            />
-          ))}
-        </View>
-      </View>
-      {compact && (
-        <Text style={[darkStyles.swipeHint, { color: theme.today.textSecondary }]}>
-          {t("today.swipeLeftToView")}
-        </Text>
       )}
     </Pressable>
   );
@@ -2032,6 +1954,13 @@ const darkStyles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 6,
   },
+  waterShortcut: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
@@ -2044,10 +1973,7 @@ const darkStyles = StyleSheet.create({
     paddingBottom: 8,
   },
   pageDots: {
-    position: "absolute",
-    right: 0,
-    bottom: 8,
-    left: 0,
+    paddingVertical: 6,
     flexDirection: "row",
     justifyContent: "center",
     gap: 7,
@@ -2460,134 +2386,28 @@ const darkStyles = StyleSheet.create({
     padding: 16,
   },
   waterPreviewCard: {
-    minHeight: 140,
     gap: 8,
     borderWidth: 1,
-    borderColor: "#1F2A44",
-    borderRadius: 24,
-    backgroundColor: "#101827",
-    overflow: "hidden",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    ...platformShadow("0px 8px 16px rgba(2, 6, 23, 0.09)", {
-      shadowColor: "#020617",
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.09,
-      shadowRadius: 16,
-      elevation: 2,
-    }),
-  },
-  waterPreviewLockedCard: {
-    minHeight: 86,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
+    borderRadius: 15,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   waterPreviewMainRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    zIndex: 1,
-  },
-  waterPreviewIconBubble: {
-    width: 54,
-    height: 54,
     alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(47, 107, 255, 0.18)",
-    borderRadius: 27,
-    ...platformShadow("0px 5px 9px rgba(47, 107, 255, 0.12)", {
-      shadowColor: "#2F6BFF",
-      shadowOffset: { width: 0, height: 5 },
-      shadowOpacity: 0.12,
-      shadowRadius: 9,
-      elevation: 2,
-    }),
-    zIndex: 1,
-  },
-  waterDropImage: {
-    width: 34,
-    height: 34,
-  },
-  waterSplashLayer: {
-    position: "absolute",
-    right: -34,
-    bottom: -14,
-    width: 226,
-    height: 136,
-    pointerEvents: "none",
-  },
-  waterSplashImage: {
-    width: "100%",
-    height: "100%",
-  },
-  waterPreviewTextGroup: {
-    flex: 1,
-    minWidth: 0,
-    gap: 3,
-    zIndex: 1,
-  },
-  waterPreviewAmount: {
-    fontSize: 29,
-    fontWeight: "900",
-    lineHeight: 34,
-  },
-  previewActionButton: {
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-  },
-  previewActionText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  previewChevronGroup: {
-    width: 76,
-    alignItems: "flex-end",
-    gap: 1,
-    paddingTop: 4,
-    zIndex: 1,
-  },
-  swipeHint: {
-    textAlign: "right",
-    fontSize: 12,
-    fontWeight: "800",
-    lineHeight: 15,
-  },
-  previewChevron: {
-    display: "none",
-  },
-  waterPreviewProgressArea: {
     gap: 8,
-    paddingLeft: 0,
-    paddingRight: 0,
-    zIndex: 1,
   },
-  waterPreviewProgressTrack: {
-    height: 9,
-    overflow: "hidden",
-    borderRadius: 999,
-  },
-  waterPreviewProgressFill: {
-    height: "100%",
-    borderRadius: 999,
-  },
-  waterPreviewDots: {
+  waterPreviewLabels: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    columnGap: 6,
   },
-  waterPreviewDot: {
-    width: 14,
-    height: 14,
-    borderWidth: 1,
-    borderRadius: 999,
-  },
+  waterPreviewTitle: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
+  waterPreviewAmount: { fontSize: 16, lineHeight: 20, fontWeight: "600" },
+  waterPreviewCaption: { fontSize: 12, lineHeight: 16 },
+  waterPreviewProgressTrack: { height: 5, overflow: "hidden", borderRadius: 3 },
   cardHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
