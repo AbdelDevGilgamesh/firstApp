@@ -1,4 +1,3 @@
-import Svg, { Path } from 'react-native-svg';
 import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useLanguage } from '@/src/context/LanguageContext';
@@ -43,17 +42,19 @@ export function FoodRow({
   variant = "light",
 }: FoodRowProps) {
   const theme = useAppTheme();
-  const isDark = variant === "dark";
+  const isDark = variant === "dark" || theme.isDark;
   const { t } = useLanguage();
   const reducedMotion = useReducedMotion();
   const accent = entry.source === "barcode" ? "#4585E7"
     : entry.source === "meal_photo" ? "#1AA982"
     : entry.source === "custom" ? "#9765DA" : "#E6A13C";
+  // Compare energy from macros only. Keep the logged calorie total independent.
   const nutrients = [
-    { label: "P", value: entry.protein, color: isDark ? "#97C8FF" : "#275FBE", bg: theme.today.cardBlueIconBg },
-    { label: "C", value: entry.carbs, color: isDark ? "#79E7B6" : "#126A4A", bg: theme.primarySoft },
-    { label: "F", value: entry.fat, color: isDark ? "#FFC483" : "#A14F12", bg: theme.today.cardOrangeIconBg },
+    { label: "P", value: entry.protein, factor: 4, color: isDark ? "#97C8FF" : "#275FBE" },
+    { label: "C", value: entry.carbs, factor: 4, color: isDark ? "#79E7B6" : "#087454" },
+    { label: "F", value: entry.fat, factor: 9, color: isDark ? "#FFC483" : "#B85A12" },
   ];
+  const segments = nutrients.filter(({ value }) => Number.isFinite(value) && (value ?? 0) > 0);
   const canSwipeDelete = deleteMode === "swipe" && Boolean(onDelete);
   const canShowActions = deleteMode === "actions" && Boolean(onOpenActions);
   const translateX = useRef(new Animated.Value(0)).current;
@@ -156,7 +157,6 @@ export function FoodRow({
           {
             backgroundColor: theme.today.foodCardBg,
             borderColor: theme.today.foodCardBorder,
-
             transform: [{ translateX }],
           },
         ]}
@@ -176,15 +176,8 @@ export function FoodRow({
           wrapperStyle={styles.rowPressableWrapper}
         >
           <View style={styles.top}>
-            <View style={styles.emblem} pointerEvents="none">
-              <Svg width={56} height={60} viewBox="0 0 56 60" style={StyleSheet.absoluteFill}>
-                <Path d="M28 1L55 13V44L28 59 1 44V13Z" fill={accent} />
-                <Path d="M28 4L52 15V40L28 54 4 40V15Z" fill={theme.card} />
-                <Path d="M28 4L52 15V40L28 54 4 40V15Z" fill={accent} opacity={0.14} />
-                <Path d="M1 13L28 1L55 13L28 7Z" fill="white" opacity={0.45} />
-                <Path d="M1 44L28 55L55 44L28 59Z" fill="#291B19" opacity={0.2} />
-              </Svg>
-              <FoodIcon name={entry.name} source={entry.source} size={36} />
+            <View style={[styles.slot, { borderColor: accent + "99", backgroundColor: accent + "12" }]}>
+              <FoodIcon name={entry.name} source={entry.source} size={38} />
             </View>
             <View style={styles.nameGroup}>
               <Text numberOfLines={2} style={[styles.name, { color: theme.text }]}>{entry.name}</Text>
@@ -192,25 +185,25 @@ export function FoodRow({
                 {quantityLabel || t("food.serving")}
               </Text>
             </View>
-            <View style={[styles.energy, {
-              backgroundColor: theme.token.background, borderColor: theme.token.border,
-            }]}>
-              <View style={styles.energyValue}>
-                <MaterialCommunityIcons name="fire" size={16} color={isDark ? "#FFB048" : "#CE6011"} />
-                <Text style={[styles.calories, { color: theme.token.text }]}>{entry.calories}</Text>
-              </View>
-              <Text style={[styles.unit, { color: theme.token.text }]}>kcal</Text>
+            <View style={styles.energy}>
+              <Text style={[styles.calories, { color: theme.primary }]}>{entry.calories}</Text>
+              <Text style={[styles.unit, { color: theme.primary }]}>kcal</Text>
             </View>
             {canShowActions && <View style={styles.menuSpace} />}
           </View>
+          {segments.length > 0 && (
+            <View style={styles.macroBar} accessible={false} testID="food-macro-bar">
+              {segments.map(({ label, value, factor, color }) => (
+                <View key={label} style={{ flex: (value ?? 0) * factor, backgroundColor: color }} />
+              ))}
+            </View>
+          )}
           <View style={styles.stats}>
-            {nutrients.map(({ label, value, color, bg }) => (
-              <View key={label} style={[styles.stat, { backgroundColor: bg, borderColor: color + "26" }]}>
-                <Text style={[styles.statText, { color: theme.text }]}>
-                  <Text style={{ color, fontWeight: "900" }}>{label} </Text>
-                  {formatMacro(value)}g
-                </Text>
-              </View>
+            {nutrients.map(({ label, value, color }) => (
+              <Text key={label} style={[styles.statText, { color: theme.text }]}>
+                <Text style={{ color, fontWeight: "800" }}>{label} </Text>
+                {value == null ? "—" : `${formatMacro(value)}g`}
+              </Text>
             ))}
           </View>
         </PressableScale>
@@ -221,9 +214,7 @@ export function FoodRow({
             onPress={() => onOpenActions?.(entry)}
             style={({ pressed }) => [styles.menuButton, pressed && styles.rowPressed]}
           >
-            <View style={[styles.menuFace, { backgroundColor: theme.chipBackground, borderColor: theme.cardBorder }]}>
-              <MaterialCommunityIcons name="dots-horizontal" size={20} color={theme.text} />
-            </View>
+            <MaterialCommunityIcons name="dots-horizontal" size={21} color={theme.mutedText} />
           </Pressable>
         )}
       </Animated.View>
@@ -234,7 +225,7 @@ export function FoodRow({
 const styles = StyleSheet.create({
   swipeContainer: {
     overflow: "hidden",
-    borderRadius: 20,
+    borderRadius: 16,
     marginBottom: 2,
   },
   swipeDelete: {
@@ -255,27 +246,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "900",
   },
-  row: { borderWidth: 1, borderBottomWidth: 3 },
+  row: { borderRadius: 16, borderWidth: 1, borderBottomWidth: 3 },
   rowPressableWrapper: { width: "100%" },
   rowPressable: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 10, gap: 8 },
   top: { flexDirection: "row", gap: 8, alignItems: "center" },
-  emblem: { width: 56, height: 60, alignItems: "center", justifyContent: "center", paddingBottom: 4 },
+  slot: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderBottomWidth: 2,
+    alignItems: "center", justifyContent: "center" },
   nameGroup: { flex: 1, gap: 3, minWidth: 0 },
   name: { fontSize: 16, fontWeight: "800", lineHeight: 20 },
   quantity: { fontSize: 13, fontWeight: "500" },
-  energy: { alignItems: "center", borderRadius: 13, paddingHorizontal: 6, paddingVertical: 4,
-    borderWidth: 1, borderBottomWidth: 2, minWidth: 60 },
-  energyValue: { flexDirection: "row", alignItems: "center", gap: 2 },
-  calories: { fontSize: 17, fontWeight: "900", fontVariant: ["tabular-nums"] },
-  unit: { fontSize: 10, fontWeight: "700" },
-  stats: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  stat: { flexGrow: 1, flexBasis: "30%", alignItems: "center", justifyContent: "center",
-    borderRadius: 9, borderWidth: 1, minHeight: 26, paddingVertical: 3 },
-  statText: { fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  menuSpace: { width: 34 },
-  menuButton: { position: "absolute", end: 6, top: 17, width: 44, height: 44,
-    alignItems: "center", justifyContent: "center" },
-  menuFace: { width: 32, height: 32, borderRadius: 11, borderBottomWidth: 2,
+  energy: { flexDirection: "row", alignItems: "baseline", gap: 3 },
+  calories: { fontSize: 20, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  unit: { fontSize: 11, fontWeight: "600" },
+  macroBar: { flexDirection: "row", height: 5, borderRadius: 3, overflow: "hidden", gap: 2 },
+  stats: { flexDirection: "row", flexWrap: "wrap", rowGap: 4 },
+  statText: { flexGrow: 1, flexBasis: "33%", textAlign: "center", fontSize: 12,
+    fontWeight: "600", fontVariant: ["tabular-nums"] },
+  menuSpace: { width: 28 },
+  menuButton: { position: "absolute", end: 2, top: 9, width: 44, height: 44,
     alignItems: "center", justifyContent: "center" },
   rowPressed: { opacity: 0.72 },
 });
