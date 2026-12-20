@@ -28,6 +28,7 @@ import { FoodDefinition } from '@/src/foods';
 import { useAppTheme } from '@/src/theme/appTheme';
 
 type SearchFoodBottomSheetProps = {
+  focusSearch?: boolean;
   categories: string[];
   getFoodKey: (food: FoodDefinition) => string;
   isFavorite: (food: FoodDefinition) => boolean;
@@ -46,6 +47,7 @@ type SearchFoodBottomSheetProps = {
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
 export function SearchFoodBottomSheet({
+  focusSearch = true,
   categories,
   getFoodKey,
   isFavorite,
@@ -138,6 +140,7 @@ export function SearchFoodBottomSheet({
         Keyboard.dismiss();
         return;
       }
+      if (!focusSearch) return;
       const timer = setTimeout(() => inputRef.current?.focus(), 80);
       return () => clearTimeout(timer);
     }
@@ -156,8 +159,8 @@ export function SearchFoodBottomSheet({
           toValue: 0,
           useNativeDriver: true,
         }),
-      ]).start(() => {
-        setTimeout(() => inputRef.current?.focus(), 80);
+      ]).start(({ finished }) => {
+        if (finished && focusSearch) inputRef.current?.focus();
       });
       return;
     }
@@ -177,7 +180,7 @@ export function SearchFoodBottomSheet({
     ]).start(() => {
       setIsRendered(false);
     });
-  }, [backdropOpacity, translateY, visible, reducedMotion]);
+  }, [backdropOpacity, translateY, visible, reducedMotion, focusSearch]);
 
   return (
     <Modal animationType="none" onRequestClose={onClose} transparent visible={isRendered}>
@@ -213,7 +216,7 @@ export function SearchFoodBottomSheet({
               </View>
 
               <View style={styles.header}>
-                <Text style={[styles.title, { color: theme.text }]}>{displayTitle}</Text>
+                <Text numberOfLines={1} style={[styles.title, { color: theme.text, flexShrink: 1 }]}>{displayTitle}</Text>
                 <Pressable
                   accessibilityLabel={t('common.close')}
                   accessibilityRole="button"
@@ -270,6 +273,7 @@ export function SearchFoodBottomSheet({
                     <Pressable
                       accessibilityRole="button"
                       key={category}
+                      accessibilityState={{ selected: isSelected }}
                       onPress={() => setSelectedCategory(category)}
                       style={({ pressed }) => [
                         styles.categoryChip,
@@ -292,6 +296,7 @@ export function SearchFoodBottomSheet({
             </View>
 
             <FlatList
+              key={selectedCategory}
               contentContainerStyle={[
                 styles.resultsContent,
                 { paddingBottom: Math.max(insets.bottom, 14) + 140 },

@@ -640,6 +640,7 @@ export default function AddFoodScreen() {
   }, [allFoods]);
 
   const [search, setSearch] = useState('');
+  const [focusSearch, setFocusSearch] = useState(false);
   const [searchSheetVisible, setSearchSheetVisible] = useState(false);
   const [activeMode, setActiveMode] = useState<AddMode>('find');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -823,13 +824,18 @@ export default function AddFoodScreen() {
     [mealVoiceRecorder],
   );
 
+  const rankedFoods = useMemo(() => {
+    return [...allFoods].sort((a, b) =>
+      (foodUsageCounts[getFoodKey(b)] ?? 0) - (foodUsageCounts[getFoodKey(a)] ?? 0));
+  }, [allFoods, foodUsageCounts]);
+
+  const previewFoods = useMemo(() => {
+    const pinned = allFoods.filter((food) => pinnedFoodKeys.includes(getFoodKey(food)));
+    return pinned.length ? pinned : rankedFoods.slice(0, 2);
+  }, [allFoods, pinnedFoodKeys, rankedFoods]);
+
   const visibleFoods = useMemo(() => {
     const query = search.trim();
-    const categoryFoods =
-      selectedCategory === 'All'
-        ? allFoods
-        : allFoods.filter((food) => food.category === selectedCategory);
-
     if (query) {
       return searchFoods({
         foods: allFoods,
@@ -841,16 +847,10 @@ export default function AddFoodScreen() {
       });
     }
 
-    const pinnedFoods = categoryFoods.filter((food) => pinnedFoodKeys.includes(getFoodKey(food)));
-
-    if (pinnedFoods.length > 0) {
-      return pinnedFoods;
-    }
-
-    return [...categoryFoods]
-      .sort((a, b) => (foodUsageCounts[getFoodKey(b)] ?? 0) - (foodUsageCounts[getFoodKey(a)] ?? 0))
-      .slice(0, 2);
-  }, [allFoods, foodUsageCounts, pinnedFoodKeys, search, selectedCategory]);
+    return selectedCategory === 'All'
+      ? rankedFoods
+      : rankedFoods.filter((food) => food.category === selectedCategory);
+  }, [allFoods, foodUsageCounts, rankedFoods, search, selectedCategory]);
 
   const isSearching = search.trim().length > 0;
   const resultsTitle = isSearching
@@ -1054,6 +1054,13 @@ export default function AddFoodScreen() {
     const nextMealLabel = getMealLabelState();
     setMealLabel(nextMealLabel.selected);
     setCustomMealLabel(nextMealLabel.custom);
+  }
+
+  function openSearchSheet(category = 'All', focus = false) {
+    setSearch('');
+    setSelectedCategory(category);
+    setFocusSearch(focus);
+    setSearchSheetVisible(true);
   }
 
   function closeSearchSheet({ clearSearch = false }: { clearSearch?: boolean } = {}) {
@@ -5212,7 +5219,7 @@ export default function AddFoodScreen() {
       <Screen scroll={false}>
         <FlatList
           contentContainerStyle={styles.listContent}
-          data={visibleFoods}
+          data={previewFoods}
           keyExtractor={getFoodKey}
           keyboardDismissMode="none"
           keyboardShouldPersistTaps="always"
@@ -5236,7 +5243,7 @@ export default function AddFoodScreen() {
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setSearchSheetVisible(true)}
+                  onPress={() => openSearchSheet('All', true)}
                   style={({ pressed }) => [
                     styles.searchLauncher,
                     {
@@ -5266,7 +5273,7 @@ export default function AddFoodScreen() {
                         accessibilityRole="button"
                         accessibilityState={{ selected: isSelected }}
                         key={category}
-                        onPress={() => setSelectedCategory(category)}
+                        onPress={() => openSearchSheet(category)}
                         style={({ pressed }) => [
                           styles.categoryButton,
                           {
@@ -5306,6 +5313,7 @@ export default function AddFoodScreen() {
                 <Text style={[styles.resultsTitle, textStyle]}>{t('add.scanOptions')}</Text>
                 <View style={styles.primaryScanGrid}>
                   <AddQuickActionCard
+                    artwork="basket-outline"
                     accentColor={theme.today.accentBlue}
                     delay={0}
                     icon={appIcons.barcode}
@@ -5318,6 +5326,7 @@ export default function AddFoodScreen() {
                     title={t('add.scanProduct')}
                   />
                   <AddQuickActionCard
+                    artwork="food-outline"
                     accentColor={theme.success}
                     delay={70}
                     icon={appIcons.camera}
@@ -5330,6 +5339,7 @@ export default function AddFoodScreen() {
                     title={t('add.scanMeal')}
                   />
                   <AddQuickActionCard
+                    artwork="pot-steam-outline"
                     accentColor={theme.warning}
                     delay={140}
                     icon={appIcons.meal}
@@ -5342,6 +5352,7 @@ export default function AddFoodScreen() {
                     title={t('add.buildMeal')}
                   />
                   <AddQuickActionCard
+                    artwork="notebook-plus-outline"
                     accentColor={theme.purple}
                     delay={210}
                     icon={appIcons.edit}
@@ -5361,7 +5372,7 @@ export default function AddFoodScreen() {
                   <Text style={[styles.resultsTitle, textStyle]}>{t('add.recentlyLogged')}</Text>
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => setSearchSheetVisible(true)}
+                    onPress={() => openSearchSheet()}
                     style={({ pressed }) => [styles.viewAllButton, pressed && styles.buttonPressed]}>
                     <Text style={[styles.viewAllText, { color: theme.success }]}>{t('add.viewAll')}</Text>
                     <Ionicons color={theme.success} name={appIcons.chevronForward} size={16} />
@@ -5372,6 +5383,7 @@ export default function AddFoodScreen() {
           }
         />
         <SearchFoodBottomSheet
+          focusSearch={focusSearch}
           categories={categories}
           getFoodKey={getFoodKey}
           isFavorite={(food) => pinnedFoodKeys.includes(getFoodKey(food))}
@@ -5383,7 +5395,7 @@ export default function AddFoodScreen() {
           selectedCategory={selectedCategory}
           setSearchQuery={setSearch}
           setSelectedCategory={setSelectedCategory}
-          title={t('add.searchFood')}
+          title={selectedCategory === 'All' ? t('add.searchFood') : selectedCategory}
           visible={searchSheetVisible}
         />
       </Screen>
