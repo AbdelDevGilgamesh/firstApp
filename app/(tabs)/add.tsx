@@ -5475,19 +5475,25 @@ function NutritionFactsField({
 }) {
   const theme = addScreenTheme(useAppTheme(), 'scan');
   const { t } = useLanguage();
+  const [focused, setFocused] = useState(false);
   return (
-    <View style={[styles.nutritionFieldCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }, variant === 'full' ? styles.nutritionFieldFull : styles.nutritionFieldHalf, error && { backgroundColor: theme.warningSoft, borderColor: theme.warning }]}>
-      <View style={styles.nutritionFieldHeader}>
-        <Text style={[styles.nutritionInputLabel, { color: theme.text }]}>{label}</Text>
-        {required ? <Text style={[styles.nutritionRequiredBadge, { backgroundColor: theme.warningSoft, color: theme.warning }]}>{t("food.required")}</Text> : null}
-      </View>
-      <View style={[styles.nutritionInputRow, { backgroundColor: theme.surfaceMuted }]}>
+    <View style={[styles.nutritionField, variant === 'full' ? styles.nutritionFieldFull : styles.nutritionFieldHalf]}>
+      <Text style={[styles.nutritionInputLabel, { color: theme.text }]}>
+        {label}{required && <Text style={{ color: theme.primary }}> *</Text>}
+      </Text>
+      <View style={[styles.nutritionInputRow, {
+        backgroundColor: error ? theme.warningSoft : theme.card,
+        borderColor: error ? theme.warning : focused ? theme.primary : theme.cardBorder,
+      }]}>
         <TextInput
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          selectionColor={theme.primary}
           inputMode="decimal"
           keyboardType="decimal-pad"
           onChangeText={onChangeText}
           placeholder="0"
-          accessibilityLabel={label}
+          accessibilityLabel={required ? [label, t('food.required'), unit].join(' ') : [label, unit].join(' ')}
           placeholderTextColor={theme.mutedText}
           style={[styles.nutritionReviewInput, { color: theme.text }]}
           value={value}
@@ -6063,7 +6069,7 @@ function ScanProductScreen({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
-          {!permission ? (
+          {shouldShowNutritionReviewSection ? null : !permission ? (
             <Text style={[styles.foodResultMeta, { color: theme.mutedText }]}>{t('scanProduct.checkingPermission')}</Text>
           ) : !permission.granted ? (
             <View style={[styles.manualPrompt, { backgroundColor: theme.cardAlt }]}>
@@ -6418,23 +6424,19 @@ function ScanProductScreen({
             <View style={nutritionFactsStep === 'review' ? styles.nutritionFlow : styles.nutritionReadFlow}>
               {nutritionFactsStep === 'review' ? (
                 <>
-                  <View style={[styles.nutritionSourcePill, { backgroundColor: theme.primarySoft }]}>
-                    <Ionicons name={appIcons.document} size={13} color={theme.primary} />
-                    <Text style={[styles.nutritionSourcePillText, { color: theme.primary }]}>{t('scanProduct.nutritionFacts')}</Text>
-                  </View>
-
                   <View style={[styles.nutritionSummaryCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
                     {nutritionFactsImageUri ? (
                       <Image source={{ uri: nutritionFactsImageUri }} style={styles.nutritionThumbnail} />
                     ) : (
-                      <View style={styles.nutritionThumbnailPlaceholder} />
+                      <Ionicons name={appIcons.barcode} size={32} color={theme.primary} />
                     )}
                     <View style={styles.nutritionSummaryText}>
                       <TextInput
                         onChangeText={setNutritionProductName}
                         placeholder={t('scanProduct.scannedProduct')}
-                        placeholderTextColor="#9A9FA6"
-                        style={[styles.nutritionNameInput, { color: theme.text }]}
+                        accessibilityLabel={t('scanProduct.scannedProduct')}
+                        placeholderTextColor={theme.mutedText}
+                        style={[styles.nutritionNameInput, { color: theme.text, borderColor: theme.cardBorder }]}
                         value={nutritionProductName}
                       />
                       <Text style={[styles.nutritionBarcodeText, { color: theme.mutedText }]}>{t('scanProduct.barcode', { barcode: nutritionFactsBarcode })}</Text>
@@ -6447,10 +6449,39 @@ function ScanProductScreen({
                     </Text>
                   ) : null}
 
-                  <View style={styles.nutritionValuesSection}>
+                  <View style={styles.nutritionSectionCard}>
                     <View style={styles.nutritionSectionHeader}>
+                      <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('nutrition.servingBasis')}</Text>
+                    </View>
+                    <View style={[styles.nutritionSegment, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                      {(['100g', '100ml', 'serving'] as NutritionServingBasis[]).map((basis) => {
+                        const active = nutritionServingBasis === basis;
+                        const label = basis === '100g'
+                          ? t('nutrition.per100g')
+                          : basis === '100ml'
+                            ? t('nutrition.per100ml')
+                            : t('nutrition.perServing');
+
+                        return (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
+                            key={basis}
+                            onPress={() => setNutritionServingBasis(basis)}
+                            style={[styles.nutritionSegmentButton, active && { backgroundColor: theme.actionFill }]}>
+                            <Text style={[styles.nutritionSegmentText, { color: active ? '#FFFFFF' : theme.mutedText }]}>
+                              {label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <View style={styles.nutritionValuesSection}>
+                    <View style={styles.nutritionHeadingRow}>
                       <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('scanProduct.nutritionFacts')}</Text>
-                      <Text style={[styles.nutritionSectionHint, { color: theme.mutedText }]}>{t('ai.reviewBeforeSaving')}</Text>
+                      <Text style={[styles.nutritionSectionHint, { color: theme.primary }]}>* {t('food.required')}</Text>
                     </View>
                     <View style={styles.nutritionGrid}>
                       <NutritionFactsField
@@ -6494,35 +6525,6 @@ function ScanProductScreen({
                         value={nutritionSaturatedFat}
                         onChangeText={setNutritionSaturatedFat}
                       />
-                    </View>
-                  </View>
-
-                  <View style={[styles.nutritionSectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-                    <View style={styles.nutritionSectionHeader}>
-                      <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('nutrition.servingBasis')}</Text>
-                      <Text style={[styles.nutritionSectionHint, { color: theme.mutedText }]}>{t('scanProduct.checkValuesBeforeSaving')}</Text>
-                    </View>
-                    <View style={[styles.nutritionSegment, { backgroundColor: theme.surfaceMuted }]}>
-                      {(['100g', '100ml', 'serving'] as NutritionServingBasis[]).map((basis) => {
-                        const active = nutritionServingBasis === basis;
-                        const label = basis === '100g'
-                          ? t('nutrition.per100g')
-                          : basis === '100ml'
-                            ? t('nutrition.per100ml')
-                            : t('nutrition.perServing');
-
-                        return (
-                          <Pressable
-                            accessibilityRole="button"
-                            key={basis}
-                            onPress={() => setNutritionServingBasis(basis)}
-                            style={[styles.nutritionSegmentButton, active && { backgroundColor: theme.primary }]}>
-                            <Text style={[styles.nutritionSegmentText, { color: active ? theme.onPrimary : theme.mutedText }]}>
-                              {label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
                     </View>
                   </View>
 
@@ -7907,20 +7909,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: '#F3F4F6',
   },
-  nutritionFlow: {
-    gap: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 24,
-    backgroundColor: '#FAFBFC',
-    padding: 18,
-    paddingBottom: 28,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 22,
-    elevation: 2,
-  },
+  nutritionFlow: { gap: 14, paddingBottom: 16 },
   nutritionReadFlow: {
     gap: 18,
     paddingBottom: 28,
@@ -7982,21 +7971,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
   },
-  nutritionSectionCard: {
-    gap: 12,
-    borderWidth: 1,
-    borderColor: '#E8ECE8',
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    padding: 16,
+  nutritionSectionCard: { gap: 6 },
+  nutritionValuesSection: { gap: 8 },
+  nutritionSectionHeader: { gap: 3 },
+  nutritionHeadingRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6,
   },
-  nutritionValuesSection: {
-    gap: 12,
-  },
-  nutritionSectionHeader: {
-    gap: 3,
-  },
-  nutritionSectionTitle: designTypography.sectionTitle,
+  nutritionSectionTitle: { fontSize: 16, lineHeight: 21, fontWeight: '700' },
   nutritionSectionHint: designTypography.caption,
   nutritionHelpText: {
     color: '#6B7280',
@@ -8075,96 +8056,28 @@ const styles = StyleSheet.create({
   },
   nutritionInfoBody: designTypography.caption,
   nutritionSummaryCard: {
-    flexDirection: 'row',
-    gap: 14,
-    alignItems: 'center',
-    borderWidth: 0,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.04,
-    shadowRadius: 16,
-    elevation: 1,
+    flexDirection: 'row', gap: 12, alignItems: 'center',
+    borderWidth: 1, borderRadius: 16, padding: 10,
   },
-  nutritionThumbnail: {
-    width: 76,
-    height: 76,
-    borderRadius: 18,
-    backgroundColor: '#F3F4F6',
-  },
-  nutritionThumbnailPlaceholder: {
-    width: 76,
-    height: 76,
-    borderRadius: 18,
-    backgroundColor: '#F3F4F6',
-  },
-  nutritionSummaryText: {
-    flex: 1,
-    gap: 6,
-    minWidth: 0,
-  },
+  nutritionThumbnail: { width: 60, height: 60, borderRadius: 10 },
+  nutritionSummaryText: { flex: 1, gap: 3, minWidth: 0 },
   nutritionNameInput: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: '#E8ECE8',
-    borderRadius: 16,
-    backgroundColor: '#FAFBF8',
-    color: '#111827',
-    paddingHorizontal: 12,
-    fontSize: 17,
-    fontWeight: '900',
+    minHeight: 44, borderBottomWidth: 1, padding: 0, fontSize: 16, fontWeight: '700',
   },
-  nutritionBarcodeText: {
-    color: '#6B7280',
-    fontSize: 12,
-    fontWeight: '800',
+  nutritionBarcodeText: { fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
+  nutritionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  nutritionField: { gap: 4, justifyContent: 'flex-end' },
+  nutritionFieldFull: { width: '100%' },
+  nutritionFieldHalf: { flexBasis: '46%', flexGrow: 1, minWidth: 112 },
+  nutritionReviewInput: {
+    fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'],
+    minHeight: 44, minWidth: 0, flex: 1, padding: 0,
   },
-  nutritionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  nutritionFieldCard: { gap: 8, padding: 12, borderWidth: 1, borderRadius: 16 },
-  nutritionFieldCardError: {
-    borderColor: '#F4C983',
-    backgroundColor: '#FFF9EC',
-  },
-  nutritionFieldFull: {
-    width: '100%',
-  },
-  nutritionFieldHalf: {
-    width: '47.8%',
-    minWidth: 132,
-    flexGrow: 1,
-  },
-  nutritionFieldHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
-  nutritionReviewInput: { ...designTypography.bodyStrong, minHeight: 48, flex: 1, padding: 0 },
   nutritionInputRow: {
-    minHeight: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 16,
-    backgroundColor: '#F8FAF8',
-    paddingHorizontal: 13,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    borderWidth: 1, borderRadius: 12, paddingHorizontal: 12,
   },
-  nutritionRequiredBadge: {
-    overflow: 'hidden',
-    borderRadius: 999,
-    backgroundColor: '#FFF2D9',
-    color: '#A16207',
-    fontSize: 10,
-    fontWeight: '900',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  nutritionUnitText: {
-    color: '#6B7280',
-    fontSize: 12,
-    fontWeight: '900',
-  },
+  nutritionUnitText: { fontSize: 13, fontWeight: '500' },
   nutritionInlineWarning: {
     borderRadius: 14,
     backgroundColor: '#FFF8EA',
@@ -8176,43 +8089,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   nutritionSegment: {
-    flexDirection: 'row',
-    gap: 6,
-    borderRadius: 18,
-    backgroundColor: '#F3F6F3',
-    padding: 5,
+    flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: 14, padding: 3,
   },
-  nutritionSegmentButton: { minHeight: 48, flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 12, padding: 4 },
-  nutritionSegmentButtonActive: {
-    borderColor: 'transparent',
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
+  nutritionSegmentButton: {
+    minHeight: 44, flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 11, padding: 3,
   },
-  nutritionSegmentText: {
-    color: '#6B7280',
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  nutritionSegmentTextActive: {
-    color: '#2563EB',
-  },
-  nutritionActionBar: {
-    gap: 12,
-    borderWidth: 0,
-    borderColor: 'transparent',
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    padding: 10,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 18,
-    elevation: 2,
-  },
+  nutritionSegmentText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  nutritionActionBar: { gap: 8 },
   nutritionSecondaryActions: {
     flexDirection: 'row',
     gap: 10,
@@ -8724,21 +8607,6 @@ const styles = StyleSheet.create({
   nutritionReviewTitleBlock: {
     flex: 1,
     gap: 4,
-  },
-  nutritionSourcePill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 999,
-    backgroundColor: '#EAF7EF',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  nutritionSourcePillText: {
-    color: '#2E7D57',
-    fontSize: 11,
-    fontWeight: '900',
   },
   scanBarcodePill: {
     alignSelf: 'flex-start',
