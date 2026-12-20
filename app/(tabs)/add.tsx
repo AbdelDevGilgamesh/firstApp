@@ -5397,6 +5397,8 @@ export default function AddFoodScreen() {
       style={styles.keyboardView}>
       <Screen scroll={false}>
         <FlatList
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
           data={previewFoods}
           keyExtractor={getFoodKey}

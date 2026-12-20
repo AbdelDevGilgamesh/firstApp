@@ -37,6 +37,8 @@ export function Screen({ children, scroll = true, tint }: ScreenProps) {
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
       {backdrop}
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,

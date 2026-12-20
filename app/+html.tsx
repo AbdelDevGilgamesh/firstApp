@@ -28,6 +28,8 @@ export default function Root({ children }: { children: React.ReactNode }) {
 }
 
 const responsiveBackground = `
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
 body {
   background-color: #fff;
 }
