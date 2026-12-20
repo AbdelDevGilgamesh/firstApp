@@ -1,3 +1,4 @@
+import { appIcons } from '@/src/icons/appIcons';
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -56,15 +57,15 @@ const GOAL_OPTIONS: Array<{ value: NutritionGoal; subtitleKey: string }> = [
 ];
 
 const STYLE_OPTIONS: Array<{ value: NutritionStyle; icon: React.ComponentProps<typeof Ionicons>['name']; descriptionKey: string }> = [
-  { value: 'balanced', icon: 'restaurant-outline', descriptionKey: 'nutritionProfile.balancedDescription' },
-  { value: 'high_protein', icon: 'egg-outline', descriptionKey: 'nutritionProfile.highProteinDescription' },
-  { value: 'low_carb', icon: 'leaf-outline', descriptionKey: 'nutritionProfile.lowCarbDescription' },
-  { value: 'keto', icon: 'water-outline', descriptionKey: 'nutritionProfile.ketoDescription' },
-  { value: 'mediterranean', icon: 'sunny-outline', descriptionKey: 'nutritionProfile.mediterraneanDescription' },
-  { value: 'vegetarian', icon: 'nutrition-outline', descriptionKey: 'nutritionProfile.vegetarianDescription' },
-  { value: 'bulking', icon: 'barbell-outline', descriptionKey: 'nutritionProfile.bulkingDescription' },
-  { value: 'cutting', icon: 'flag-outline', descriptionKey: 'nutritionProfile.cuttingDescription' },
-  { value: 'custom', icon: 'options-outline', descriptionKey: 'nutritionProfile.customStyleDescription' },
+  { value: 'balanced', icon: appIcons.meal, descriptionKey: 'nutritionProfile.balancedDescription' },
+  { value: 'high_protein', icon: appIcons.eggOutline, descriptionKey: 'nutritionProfile.highProteinDescription' },
+  { value: 'low_carb', icon: appIcons.leaf, descriptionKey: 'nutritionProfile.lowCarbDescription' },
+  { value: 'keto', icon: appIcons.water, descriptionKey: 'nutritionProfile.ketoDescription' },
+  { value: 'mediterranean', icon: appIcons.sunnyOutline, descriptionKey: 'nutritionProfile.mediterraneanDescription' },
+  { value: 'vegetarian', icon: appIcons.nutrition, descriptionKey: 'nutritionProfile.vegetarianDescription' },
+  { value: 'bulking', icon: appIcons.protein, descriptionKey: 'nutritionProfile.bulkingDescription' },
+  { value: 'cutting', icon: appIcons.goals, descriptionKey: 'nutritionProfile.cuttingDescription' },
+  { value: 'custom', icon: appIcons.optionsOutline, descriptionKey: 'nutritionProfile.customStyleDescription' },
 ];
 
 const SEX_OPTIONS: Array<{ value: NutritionSex; labelKey: string }> = [
@@ -1133,7 +1134,7 @@ export default function SettingsScreen() {
         <AppIllustration name="leaves" size={116} style={{ position: 'absolute', right: -8, top: -8, opacity: 0.35 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={[styles.avatar, { backgroundColor: theme.primarySoft }]}>
-            <Ionicons name="person-outline" size={24} color={theme.primary} />
+            <Ionicons name={appIcons.profile} size={24} color={theme.primary} />
           </View>
           <View style={styles.rowText}>
             <Text style={[designTypography.cardTitle, { color: theme.text }]}>{t('settings.yourProfile')}</Text>
@@ -1143,37 +1144,37 @@ export default function SettingsScreen() {
         <Text style={[designTypography.caption, { color: theme.mutedText }]}>{t('settings.nutritionSetupDescription')}</Text>
         <View style={[styles.insightButton, { backgroundColor: theme.primarySoft }]}>
           <Text style={[designTypography.label, { color: theme.primary }]}>{t('settings.updateProfile')}</Text>
-          <Ionicons name="arrow-forward" size={18} color={theme.primary} />
+          <Ionicons name={appIcons.arrowForward} size={18} color={theme.primary} />
         </View>
       </PressableScale>
 
       <SettingsSection title={t('settings.account')}>
-        <SettingsRow icon="person-outline" onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
-        <SettingsRow icon="nutrition-outline" onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />
-        <SettingsRow icon="wallet-outline" onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />
+        <SettingsRow icon={appIcons.profile} onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
+        <SettingsRow icon={appIcons.nutrition} onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />
+        <SettingsRow icon={appIcons.wallet} onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.preferences')}>
-        <SettingsRow icon="language-outline" onPress={() => setActivePanel('language')} subtitle={currentLanguageLabel} title={t('settings.language')} />
-        <SettingsRow icon="moon-outline" onPress={() => setActivePanel('appearance')} subtitle={todayDashboardStyle === 'premiumDark' ? t('settings.premiumDarkTheme') : t('settings.classicTheme')} title={t('settings.appearance')} />
+        <SettingsRow icon={appIcons.language} onPress={() => setActivePanel('language')} subtitle={currentLanguageLabel} title={t('settings.language')} />
+        <SettingsRow icon={appIcons.appearance} onPress={() => setActivePanel('appearance')} subtitle={todayDashboardStyle === 'premiumDark' ? t('settings.premiumDarkTheme') : t('settings.classicTheme')} title={t('settings.appearance')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.tracking')}>
-        <SettingsRow icon="flag-outline" onPress={() => setActivePanel('dailyGoal')} subtitle={t('settings.goalsSubtitle')} title={t('settings.goals')} />
-        <SettingsRow icon="water-outline" onPress={() => setActivePanel('dailyGoal')} subtitle={waterSummary} title={t('settings.waterIntake')} />
-        <SettingsRow icon="flame-outline" subtitle={streakSummary} title={t('settings.dailyStreak')} />
+        <SettingsRow icon={appIcons.goals} onPress={() => setActivePanel('dailyGoal')} subtitle={t('settings.goalsSubtitle')} title={t('settings.goals')} />
+        <SettingsRow icon={appIcons.water} onPress={() => setActivePanel('dailyGoal')} subtitle={waterSummary} title={t('settings.waterIntake')} />
+        <SettingsRow icon={appIcons.streak} subtitle={streakSummary} title={t('settings.dailyStreak')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.supportAbout')}>
-        <SettingsRow icon="chatbubble-outline" subtitle={t('settings.aboutSubtitle')} title={t('settings.contactSupport')} />
-        <SettingsRow icon="information-circle-outline" onPress={() => setActivePanel('about')} subtitle={t('settings.aboutSubtitle')} title={t('settings.aboutTestMode')} />
-        <SettingsRow icon="document-text-outline" subtitle={t('settings.aboutSubtitle')} title={t('settings.termsConditions')} />
-        <SettingsRow icon="shield-checkmark-outline" subtitle={t('settings.aboutSubtitle')} title={t('settings.privacy')} />
+        <SettingsRow icon={appIcons.support} subtitle={t('settings.aboutSubtitle')} title={t('settings.contactSupport')} />
+        <SettingsRow icon={appIcons.info} onPress={() => setActivePanel('about')} subtitle={t('settings.aboutSubtitle')} title={t('settings.aboutTestMode')} />
+        <SettingsRow icon={appIcons.document} subtitle={t('settings.aboutSubtitle')} title={t('settings.termsConditions')} />
+        <SettingsRow icon={appIcons.privacy} subtitle={t('settings.aboutSubtitle')} title={t('settings.privacy')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.developerTestMode')}>
-        <SettingsRow icon="sync-outline" onPress={() => setActivePanel('sync')} subtitle={t('settings.syncSubtitle')} title={t('settings.databaseSync')} />
-        <SettingsRow icon="add-circle-outline" onPress={() => setActivePanel('tokens')} subtitle={t('settings.testModeNoPayment')} title={t('settings.tokens')} />
+        <SettingsRow icon={appIcons.sync} onPress={() => setActivePanel('sync')} subtitle={t('settings.syncSubtitle')} title={t('settings.databaseSync')} />
+        <SettingsRow icon={appIcons.addFood} onPress={() => setActivePanel('tokens')} subtitle={t('settings.testModeNoPayment')} title={t('settings.tokens')} />
       </SettingsSection>
 
       <AppConfirmSheet
@@ -1478,7 +1479,7 @@ function SettingsRow({
         <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
         <Text style={[styles.rowSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>
       </View>
-      {onPress ? <Ionicons name="chevron-forward" size={18} color={theme.mutedText} /> : null}
+      {onPress ? <Ionicons name={appIcons.chevronForward} size={18} color={theme.mutedText} /> : null}
     </>
   );
 

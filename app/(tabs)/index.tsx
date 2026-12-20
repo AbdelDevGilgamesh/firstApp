@@ -1,3 +1,4 @@
+import { appIcons } from '@/src/icons/appIcons';
 import { StarCoin } from "@/src/components/StarCoin";
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
@@ -314,7 +315,7 @@ export default function HomeScreen() {
             ]}
           >
             <Ionicons
-              name={pageIndex === 0 ? "water" : "arrow-back"}
+              name={pageIndex === 0 ? appIcons.hydration : appIcons.arrowBack}
               color={theme.today.accentBlue}
               size={22}
             />
@@ -395,7 +396,7 @@ export default function HomeScreen() {
                     >
                       <Ionicons
                         color={remainingCalories < 0 ? theme.today.trendOrange : theme.today.accentGreen}
-                        name={remainingCalories < 0 ? "alert-circle-outline" : "leaf-outline"}
+                        name={remainingCalories < 0 ? appIcons.error : appIcons.leaf}
                         size={15}
                       />
                     </View>
@@ -421,7 +422,7 @@ export default function HomeScreen() {
                     nativeShadowColor(theme.shadow),
                   ]}
                 >
-                  <Ionicons color={theme.today.accentGreen} name="trending-up-outline" size={23} />
+                  <Ionicons color={theme.today.accentGreen} name={appIcons.trend} size={23} />
                 </View>
               </View>
 
@@ -438,7 +439,7 @@ export default function HomeScreen() {
                     color={theme.today.accentBlue}
                     gradientColors={["#2F6BFF", "#6FA8FF"]}
                     goal={macroGoals.protein}
-                    icon="barbell-outline"
+                    icon={appIcons.protein}
                     label={t("today.protein")}
                     trackColor={theme.today.blueTrack}
                     value={macros.protein}
@@ -447,7 +448,7 @@ export default function HomeScreen() {
                     color={theme.today.accentGreen}
                     gradientColors={["#1FBF75", "#7DDFC0"]}
                     goal={macroGoals.carbs}
-                    icon="leaf-outline"
+                    icon={appIcons.leaf}
                     label={t("today.carbs")}
                     trackColor={theme.today.greenDecoration}
                     value={macros.carbs}
@@ -456,7 +457,7 @@ export default function HomeScreen() {
                     color={theme.today.accentOrange}
                     gradientColors={["#F2A531", "#F7D58B"]}
                     goal={macroGoals.fat}
-                    icon="water-outline"
+                    icon={appIcons.water}
                     label={t("today.fat")}
                     trackColor={theme.today.macroFatBg}
                     value={macros.fat}
@@ -467,7 +468,7 @@ export default function HomeScreen() {
               <View style={[darkStyles.dashboardStatsDivider, { backgroundColor: theme.today.foodCardBorder }]} />
               <View style={darkStyles.dashboardStatsRow}>
                 <DashboardStatItem
-                  icon="restaurant-outline"
+                  icon={appIcons.meal}
                   label={t("today.eaten")}
                   tone="primary"
                   unit="cal"
@@ -475,7 +476,7 @@ export default function HomeScreen() {
                 />
                 <View style={[darkStyles.dashboardStatSeparator, { backgroundColor: theme.today.foodCardBorder }]} />
                 <DashboardStatItem
-                  icon={remainingCalories >= 0 ? "leaf-outline" : "alert-circle-outline"}
+                  icon={remainingCalories >= 0 ? appIcons.leaf : appIcons.error}
                   label={remainingCalories >= 0 ? t("today.remaining") : t("today.overGoal")}
                   tone={remainingCalories >= 0 ? "good" : "warning"}
                   unit="cal"
@@ -483,7 +484,7 @@ export default function HomeScreen() {
                 />
                 <View style={[darkStyles.dashboardStatSeparator, { backgroundColor: theme.today.foodCardBorder }]} />
                 <DashboardStatItem
-                  icon="analytics-outline"
+                  icon={appIcons.analytics}
                   label={t("today.netCalories")}
                   tone="neutral"
                   unit="cal"
@@ -505,7 +506,7 @@ export default function HomeScreen() {
             </Text>
             <View style={darkStyles.quickGrid}>
               <QuickAction
-                icon="scan-outline"
+                icon={appIcons.scan}
                 label={t("today.scanFood")}
                 subtitle={t("today.fastBarcode")}
                 tone="blue"
@@ -514,7 +515,7 @@ export default function HomeScreen() {
                 }
               />
               <QuickAction
-                icon="time-outline"
+                icon={appIcons.recent}
                 label={t("today.recent")}
                 subtitle={t("today.logAgain")}
                 tone="green"
@@ -523,7 +524,7 @@ export default function HomeScreen() {
                 }
               />
               <QuickAction
-                icon="heart"
+                icon={appIcons.favorites}
                 label={t("today.favorites")}
                 subtitle={t("today.savedMeals")}
                 tone="rose"
@@ -532,7 +533,7 @@ export default function HomeScreen() {
                 }
               />
               <QuickAction
-                icon="restaurant-outline"
+                icon={appIcons.meal}
                 label={t("today.prepareMeal")}
                 subtitle={t("today.planAhead")}
                 tone="orange"
@@ -789,7 +790,7 @@ function LoggingStreakBanner({
           { backgroundColor: theme.isDark ? "#2D1B12" : "#FFF0DA" },
         ]}
       >
-        <Ionicons name="flame" color={headerPillColors.streakIcon} size={22} />
+        <Ionicons name={appIcons.streakActive} color={headerPillColors.streakIcon} size={22} />
       </View>
       <View style={darkStyles.streakContent}>
         <Text style={[darkStyles.streakTitle, { color: theme.text }]}>
@@ -959,7 +960,7 @@ function TokenPill({ tokenBalance }: { tokenBalance: number }) {
         </Animated.View>
         <Text style={styles.tokenText}>{tokenBalance}</Text>
         <View style={styles.tokenPlus}>
-          <Ionicons color="#073D2D" name="add" size={15} />
+          <Ionicons color="#073D2D" name={appIcons.add} size={15} />
         </View>
       </View>
     </Pressable>
@@ -1058,7 +1059,7 @@ function CalorieRing({
       <View style={styles.ringCenter}>
         <Ionicons
           color={progressStroke}
-          name="flame-outline"
+          name={appIcons.streak}
           size={size >= 130 ? 20 : 18}
         />
         <Text
@@ -1536,7 +1537,7 @@ function WaterPreview({
             {isUnlocked ? count : t("today.unlockHydration")}
           </Text>
         </View>
-        <Ionicons color={palette.icon} name="chevron-forward" size={18} />
+        <Ionicons color={palette.icon} name={appIcons.chevronForward} size={18} />
       </View>
       {isUnlocked && (
         <View style={[darkStyles.waterPreviewProgressTrack, { backgroundColor: palette.soft }]}>
@@ -1827,7 +1828,7 @@ function QuickAction({
           {subtitle}
         </Text>
       </View>
-      <Ionicons color={palette.icon} name="chevron-forward" size={18} />
+      <Ionicons color={palette.icon} name={appIcons.chevronForward} size={18} />
     </Pressable>
   );
 }

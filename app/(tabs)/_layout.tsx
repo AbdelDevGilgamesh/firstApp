@@ -1,3 +1,4 @@
+import { appIcons } from '@/src/icons/appIcons';
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import React from "react";
@@ -76,9 +77,9 @@ export default function TabLayout() {
           title: t("tabs.today"),
           tabBarIcon: ({ focused }) => (
             <TabBarIcon
-              activeName="home"
+              activeName={appIcons.todayActive}
               focused={focused}
-              inactiveName="home-outline"
+              inactiveName={appIcons.today}
               theme={theme}
             />
           ),
@@ -90,9 +91,9 @@ export default function TabLayout() {
           title: t("tabs.add"),
           tabBarIcon: ({ focused }) => (
             <TabBarIcon
-              activeName="add-circle"
+              activeName={appIcons.addFoodActive}
               focused={focused}
-              inactiveName="add-circle-outline"
+              inactiveName={appIcons.addFood}
               theme={theme}
             />
           ),
@@ -104,9 +105,9 @@ export default function TabLayout() {
           title: t("tabs.history"),
           tabBarIcon: ({ focused }) => (
             <TabBarIcon
-              activeName="calendar"
+              activeName={appIcons.historyActive}
               focused={focused}
-              inactiveName="calendar-outline"
+              inactiveName={appIcons.history}
               theme={theme}
             />
           ),
@@ -118,9 +119,9 @@ export default function TabLayout() {
           title: t("tabs.settings"),
           tabBarIcon: ({ focused }) => (
             <TabBarIcon
-              activeName="settings"
+              activeName={appIcons.settingsActive}
               focused={focused}
-              inactiveName="settings-outline"
+              inactiveName={appIcons.settings}
               theme={theme}
             />
           ),

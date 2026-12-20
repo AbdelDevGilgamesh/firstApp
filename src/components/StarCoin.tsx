@@ -1,8 +1,8 @@
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
-export function StarCoin() {
+export function StarCoin({ size = 28 }: { size?: number } = {}) {
   return (
-    <Svg width={28} height={28} viewBox="0 0 32 32" accessible={false}>
+    <Svg width={size} height={size} viewBox="0 0 32 32" accessible={false}>
       <Defs>
         <LinearGradient id="coinRim" x1="0%" y1="0%" x2="35%" y2="100%">
           <Stop offset="0" stopColor="#FFF9B2" />

@@ -1,3 +1,5 @@
+import { appIcons } from '@/src/icons/appIcons';
+import { CategoryIcon } from '@/src/icons/FoodIcon';
 import { useReducedMotion } from 'react-native-reanimated';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Ionicons } from '@expo/vector-icons';
@@ -221,7 +223,7 @@ export function SearchFoodBottomSheet({
                     { backgroundColor: theme.chipBackground },
                     pressed && styles.pressed,
                   ]}>
-                  <Ionicons color={theme.mutedText} name="close" size={18} />
+                  <Ionicons color={theme.mutedText} name={appIcons.close} size={18} />
                 </Pressable>
               </View>
             </View>
@@ -234,7 +236,7 @@ export function SearchFoodBottomSheet({
                   borderColor: theme.cardBorder,
                 },
               ]}>
-              <Ionicons color={theme.mutedText} name="search" size={18} />
+              <Ionicons color={theme.mutedText} name={appIcons.search} size={18} />
               <TextInput
                 ref={inputRef}
                 autoCapitalize="words"
@@ -250,7 +252,7 @@ export function SearchFoodBottomSheet({
                   accessibilityRole="button"
                   hitSlop={8}
                   onPress={() => setSearchQuery('')}>
-                  <Ionicons color={theme.mutedText} name="close-circle" size={18} />
+                  <Ionicons color={theme.mutedText} name={appIcons.closeCircle} size={18} />
                 </Pressable>
               ) : null}
             </View>
@@ -274,6 +276,7 @@ export function SearchFoodBottomSheet({
                         { backgroundColor: isSelected ? theme.primary : theme.chipBackground },
                         pressed && styles.pressed,
                       ]}>
+                      <CategoryIcon category={category} color={isSelected ? theme.onPrimary : theme.primary} />
                       <Text
                         numberOfLines={1}
                         style={[
@@ -384,7 +387,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     marginBottom: 14,
   },
-  categoryChip: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 24 },
+  categoryChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 24 },
   categoryText: designTypography.label,
   resultsList: {
     flex: 1,

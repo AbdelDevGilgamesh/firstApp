@@ -1,3 +1,4 @@
+import { appIcons } from '@/src/icons/appIcons';
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { motion, softShadow } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -78,7 +79,7 @@ export function AddQuickActionCard({
             <Ionicons color={activeColor} name={icon} size={22} />
           </View>
           <View style={[styles.arrowCircle, { backgroundColor: theme.card, borderColor: `${activeColor}22` }]}>
-            <Ionicons color={activeColor} name="chevron-forward" size={16} />
+            <Ionicons color={activeColor} name={appIcons.chevronForward} size={16} />
           </View>
         </View>
         <View style={styles.textGroup}>

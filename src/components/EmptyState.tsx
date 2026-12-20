@@ -1,3 +1,4 @@
+import { appIcons } from '@/src/icons/appIcons';
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { AppButton } from '@/src/components/AppPrimitives';
@@ -29,7 +30,7 @@ export function EmptyState({ title, message, onAction, actionLabel }: EmptyState
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.message, { color: theme.mutedText }]}>{message}</Text>
       {onAction && actionLabel ? (
-        <AppButton icon="add" label={actionLabel} onPress={onAction} />
+        <AppButton icon={appIcons.add} label={actionLabel} onPress={onAction} />
       ) : null}
     </View>
   );

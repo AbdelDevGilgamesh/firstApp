@@ -1,8 +1,11 @@
+import { appIcons } from '@/src/icons/appIcons';
+import { StarCoin } from '@/src/components/StarCoin';
+import { CategoryIcon } from '@/src/icons/FoodIcon';
 import { FoodThumbnail } from '@/src/components/FoodVisuals';
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designColors, designTypography, softShadow } from '@/src/theme/designSystem';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import {
   AudioModule,
   RecordingOptions,
@@ -104,7 +107,6 @@ const PRIORITY_CATEGORIES = [
   'Drinks',
   'Prepared meals',
 ];
-const CATEGORY_ICON_FALLBACK: ComponentProps<typeof Ionicons>['name'] = 'sparkles-outline';
 const MEAL_PHOTO_TOKEN_COST = 5;
 const AI_AUTOFILL_TOKEN_COST = 1;
 const DEFAULT_MEAL_LABELS = [
@@ -289,39 +291,6 @@ function getFoodKey(food: FoodDefinition) {
   return `${food.source}:${food.id}`;
 }
 
-function getCategoryIconName(category: string): ComponentProps<typeof Ionicons>['name'] {
-  const normalized = normalizeText(category);
-
-  if (normalized === 'all') {
-    return 'grid-outline';
-  }
-
-  if (normalized.includes('meat') || normalized.includes('seafood')) {
-    return 'restaurant-outline';
-  }
-
-  if (normalized.includes('grain') || normalized.includes('bakery')) {
-    return 'leaf-outline';
-  }
-
-  if (normalized.includes('dairy') || normalized.includes('egg')) {
-    return 'cafe-outline';
-  }
-
-  if (normalized.includes('fruit') || normalized.includes('vegetable')) {
-    return 'nutrition-outline';
-  }
-
-  if (normalized.includes('drink')) {
-    return 'water-outline';
-  }
-
-  if (normalized.includes('meal') || normalized.includes('moroccan')) {
-    return 'fast-food-outline';
-  }
-
-  return CATEGORY_ICON_FALLBACK;
-}
 
 function mapOnlineLookupProduct(product: OnlineProductLookupProduct): FoodDefinition {
   const serving = parseServingSize(product.servingSize);
@@ -642,11 +611,11 @@ export default function AddFoodScreen() {
           pressed && styles.scanTokenPillPressed,
         ]}>
         <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-          <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+          <StarCoin size={21} />
         </View>
         <Text style={[styles.scanTokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
         <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-          <Ionicons name="add" size={18} color="#FFFFFF" />
+          <Ionicons name={appIcons.add} size={18} color="#FFFFFF" />
         </View>
       </Pressable>
     );
@@ -3125,7 +3094,8 @@ export default function AddFoodScreen() {
           onPress={() => openFoodDetails(food)}
           style={({ pressed }) => [styles.foodResultMain, pressed && styles.foodResultPressed]}>
           <View style={styles.foodResultHeader}>
-            <Text style={[styles.foodResultName, textStyle]}>{food.name}</Text>
+            <FoodThumbnail name={food.name} category={food.category} size={32} />
+          <Text style={[styles.foodResultName, textStyle]}>{food.name}</Text>
             <Text style={[styles.foodResultCalories, { color: theme.success }]}>{food.baseCalories} cal</Text>
           </View>
           <Text style={[styles.foodResultMeta, mutedTextStyle]}>
@@ -3180,7 +3150,7 @@ export default function AddFoodScreen() {
           styles.dropdownResultRow,
           pressed && styles.foodResultPressed,
         ]}>
-        <FoodThumbnail category={food.category} size={40} />
+        <FoodThumbnail name={food.name} category={food.category} size={40} />
         <View style={styles.dropdownFoodMain}>
           <Text numberOfLines={1} style={[styles.dropdownFoodName, textStyle]}>
             {food.name}
@@ -3209,7 +3179,7 @@ export default function AddFoodScreen() {
             { backgroundColor: isPinned ? theme.actionFill : theme.chipBackground },
             pressed && styles.pinButtonPressed,
           ]}>
-          <Ionicons name={isPinned ? 'star' : 'star-outline'} color={isPinned ? '#FFFFFF' : theme.mutedText} size={20} />
+          <Ionicons name={isPinned ? appIcons.saved : appIcons.saveFavorite} color={isPinned ? '#FFFFFF' : theme.mutedText} size={20} />
         </Pressable>
       </Pressable>
     );
@@ -3222,6 +3192,7 @@ export default function AddFoodScreen() {
         onPress={() => openIngredientDetails(food)}
         style={({ pressed }) => [styles.ingredientResult, surfaceStyle, pressed && styles.foodResultPressed]}>
         <View style={styles.foodResultHeader}>
+          <FoodThumbnail name={food.name} category={food.category} size={32} />
           <Text style={[styles.foodResultName, textStyle]}>{food.name}</Text>
           <Text style={[styles.foodResultCalories, { color: theme.success }]}>{food.baseCalories} cal</Text>
         </View>
@@ -3275,7 +3246,7 @@ export default function AddFoodScreen() {
                     accessibilityRole="button"
                     onPress={() => setActiveMode('find')}
                     style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                    <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                    <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                     <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                   </Pressable>
                   {renderHeaderTokenPill()}
@@ -3294,7 +3265,7 @@ export default function AddFoodScreen() {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}>
                 <View style={[styles.buildMealCompactBadge, { backgroundColor: theme.successSoft }]}>
-                  <Ionicons name="sparkles-outline" size={14} color={theme.success} />
+                  <Ionicons name={appIcons.ai} size={14} color={theme.success} />
                   <Text style={[styles.buildMealCompactBadgeText, { color: theme.successDark }]}>
                     AI meal builder
                   </Text>
@@ -3313,7 +3284,7 @@ export default function AddFoodScreen() {
                   <View style={styles.mealComposerFooter}>
                     <View style={styles.mealComposerMeta}>
                       <View style={[styles.mealComposerPill, { backgroundColor: theme.success + '10' }]}>
-                        <Ionicons name="sparkles-outline" size={15} color={theme.success} />
+                        <Ionicons name={appIcons.ai} size={15} color={theme.success} />
                         <Text style={[styles.mealComposerPillText, { color: theme.mutedText }]}>
                           Editable before saving
                         </Text>
@@ -3341,7 +3312,7 @@ export default function AddFoodScreen() {
                       {voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission' ? (
                         <ActivityIndicator color={theme.success} size="small" />
                       ) : (
-                        <Ionicons name="mic-outline" size={20} color={theme.success} />
+                        <Ionicons name={appIcons.voice} size={20} color={theme.success} />
                       )}
                     </Pressable>
                   </View>
@@ -3444,7 +3415,7 @@ export default function AddFoodScreen() {
                       { backgroundColor: canGenerate ? theme.actionFill : theme.chipBackground, shadowColor: theme.success },
                       pressed && canGenerate ? styles.buttonPressed : null,
                     ]}>
-                    <Ionicons name="sparkles-outline" size={18} color={canGenerate ? '#FFFFFF' : theme.mutedText} />
+                    <Ionicons name={appIcons.ai} size={18} color={canGenerate ? '#FFFFFF' : theme.mutedText} />
                     <Text style={[styles.buildMealGenerateText, { color: canGenerate ? '#FFFFFF' : theme.mutedText }]}>
                       {isGeneratingAiAutofill
                         ? t('ai.creatingEstimate')
@@ -3466,7 +3437,7 @@ export default function AddFoodScreen() {
                       { backgroundColor: theme.card, borderColor: theme.cardBorder },
                       pressed && styles.buttonPressed,
                     ]}>
-                    <Ionicons name="create-outline" size={18} color={theme.text} />
+                    <Ionicons name={appIcons.edit} size={18} color={theme.text} />
                     <Text style={[styles.buildMealManualText, { color: theme.text }]}>{t('ai.buildManually')}</Text>
                   </Pressable>
                 </View>
@@ -3504,7 +3475,7 @@ export default function AddFoodScreen() {
                   accessibilityRole="button"
                   onPress={() => setActiveMode('find')}
                   style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                  <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                  <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                   <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                 </Pressable>
                 {renderHeaderTokenPill()}
@@ -3523,7 +3494,7 @@ export default function AddFoodScreen() {
               showsVerticalScrollIndicator={false}>
               <View style={styles.buildMealIntroRow}>
                 <View style={[styles.buildMealIntroIcon, { backgroundColor: theme.success + '18' }]}>
-                  <Ionicons name="sparkles-outline" size={16} color={theme.success} />
+                  <Ionicons name={appIcons.ai} size={16} color={theme.success} />
                 </View>
                 <View style={styles.buildMealIntroCopy}>
                   <Text style={[styles.buildMealIntroTitle, { color: theme.text }]}>AI food builder</Text>
@@ -3547,7 +3518,7 @@ export default function AddFoodScreen() {
                 />
                 <View style={styles.mealComposerFooter}>
                   <View style={[styles.mealComposerPill, { backgroundColor: theme.success + '10' }]}>
-                    <Ionicons name="checkmark-circle-outline" size={15} color={theme.success} />
+                    <Ionicons name={appIcons.confirmed} size={15} color={theme.success} />
                     <Text style={[styles.mealComposerPillText, { color: theme.mutedText }]}>
                       Editable before saving
                     </Text>
@@ -3587,7 +3558,7 @@ export default function AddFoodScreen() {
                     },
                     pressed && canGenerate ? styles.buttonPressed : null,
                   ]}>
-                  <Ionicons name="sparkles-outline" size={18} color={canGenerate ? '#FFFFFF' : theme.mutedText} />
+                  <Ionicons name={appIcons.ai} size={18} color={canGenerate ? '#FFFFFF' : theme.mutedText} />
                   <Text style={[styles.buildMealGenerateText, { color: canGenerate ? '#FFFFFF' : theme.mutedText }]}>
                     {isGeneratingAiAutofill
                       ? t('ai.creatingEstimate')
@@ -3611,7 +3582,7 @@ export default function AddFoodScreen() {
                     { backgroundColor: theme.card, borderColor: theme.cardBorder },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={18} color={theme.text} />
+                  <Ionicons name={appIcons.edit} size={18} color={theme.text} />
                   <Text style={[styles.buildMealManualText, { color: theme.text }]}>{t('ai.addManually')}</Text>
                 </Pressable>
               </View>
@@ -3632,7 +3603,7 @@ export default function AddFoodScreen() {
                 <View style={[styles.aiFoodResultPanel, { backgroundColor: theme.card, shadowColor: theme.shadow }]}>
                   <View style={styles.aiFoodResultBadgeRow}>
                     <View style={[styles.aiFoodResultBadge, { backgroundColor: theme.success + '12' }]}>
-                      <Ionicons name="sparkles-outline" size={13} color={theme.success} />
+                      <Ionicons name={appIcons.ai} size={13} color={theme.success} />
                       <Text style={[styles.aiFoodResultBadgeText, { color: theme.success }]}>AI estimate</Text>
                     </View>
                     {foodProviderName ? (
@@ -3681,7 +3652,7 @@ export default function AddFoodScreen() {
                   </View>
 
                   <View style={[styles.aiFoodReviewNote, { backgroundColor: theme.success + '0D' }]}>
-                    <Ionicons name="create-outline" size={15} color={theme.success} />
+                    <Ionicons name={appIcons.edit} size={15} color={theme.success} />
                     <Text style={[styles.aiFoodReviewNoteText, { color: theme.mutedText }]}>
                       Review and adjust before saving.
                     </Text>
@@ -3696,7 +3667,7 @@ export default function AddFoodScreen() {
                         { backgroundColor: theme.actionFill, shadowColor: theme.actionFill },
                         pressed && styles.buttonPressed,
                       ]}>
-                      <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
+                      <Ionicons name={appIcons.confirmed} size={18} color="#FFFFFF" />
                       <Text style={styles.aiFoodUseButtonText}>Use this estimate</Text>
                     </Pressable>
                     <Pressable
@@ -3707,7 +3678,7 @@ export default function AddFoodScreen() {
                         { backgroundColor: theme.card, borderColor: theme.cardBorder },
                         pressed && styles.buttonPressed,
                       ]}>
-                      <Ionicons name="pencil-outline" size={17} color={theme.text} />
+                      <Ionicons name={appIcons.pencil} size={17} color={theme.text} />
                       <Text style={[styles.aiFoodEditButtonText, { color: theme.text }]}>{t('meal.editDescription')}</Text>
                     </Pressable>
                   </View>
@@ -3732,6 +3703,7 @@ export default function AddFoodScreen() {
                   <Text style={[styles.foodResultName, textStyle]}>{aiMealResult.mealName}</Text>
                   {aiMealResult.ingredients.map((ingredient) => (
                     <View key={`${ingredient.name}-${ingredient.quantityValue}`} style={[styles.ingredientRow, softSurfaceStyle]}>
+                      <FoodThumbnail name={ingredient.name} size={30} />
                       <View style={styles.flexField}>
                         <Text style={[styles.foodResultName, textStyle]}>
                           {ingredient.name} · {ingredient.quantityValue}
@@ -4095,7 +4067,7 @@ export default function AddFoodScreen() {
                     { backgroundColor: theme.chipBackground },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="close" size={20} color={theme.text} />
+                  <Ionicons name={appIcons.close} size={20} color={theme.text} />
                 </Pressable>
               </View>
 
@@ -4202,7 +4174,7 @@ export default function AddFoodScreen() {
                   accessibilityRole="button"
                   onPress={handleEditAiMealDescription}
                   style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                  <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                  <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                   <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                 </Pressable>
                 {renderHeaderTokenPill()}
@@ -4278,6 +4250,7 @@ export default function AddFoodScreen() {
                           },
                         ]}>
                         <View style={styles.mealReviewIngredientRow}>
+                          <FoodThumbnail name={ingredient.name} size={30} />
                           <View style={styles.mealReviewIngredientMain}>
                             <Text style={[styles.mealReviewIngredientName, { color: theme.text }]}>
                               {ingredient.name}
@@ -4300,7 +4273,7 @@ export default function AddFoodScreen() {
                                 { backgroundColor: theme.primarySoft },
                                 pressed && styles.buttonPressed,
                               ]}>
-                              <Ionicons name="create-outline" size={18} color={theme.primary} />
+                              <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
                             </Pressable>
                             <Pressable
                               accessibilityLabel={`Delete ${ingredient.name}`}
@@ -4311,7 +4284,7 @@ export default function AddFoodScreen() {
                                 { backgroundColor: theme.dangerSoft },
                                 pressed && styles.buttonPressed,
                               ]}>
-                              <Ionicons name="trash-outline" size={18} color={theme.danger} />
+                              <Ionicons name={appIcons.deleteItem} size={18} color={theme.danger} />
                             </Pressable>
                           </View>
                         </View>
@@ -4340,7 +4313,7 @@ export default function AddFoodScreen() {
                     (!hasIngredients || isSaving) && styles.buttonDisabled,
                     pressed && hasIngredients && !isSaving ? styles.buttonPressed : null,
                   ]}>
-                  <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name={appIcons.confirmed} size={18} color="#FFFFFF" />
                   <Text style={[styles.buildMealGenerateText, { color: '#FFFFFF' }]}>
                     {isSaving ? t('common.saving') : t('meal.save')}
                   </Text>
@@ -4353,7 +4326,7 @@ export default function AddFoodScreen() {
                     { backgroundColor: theme.card, borderColor: theme.cardBorder },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={18} color={theme.text} />
+                  <Ionicons name={appIcons.edit} size={18} color={theme.text} />
                   <Text style={[styles.buildMealManualText, { color: theme.text }]}>{t('meal.editDescription')}</Text>
                 </Pressable>
               </View>
@@ -4390,7 +4363,7 @@ export default function AddFoodScreen() {
                   accessibilityRole="button"
                   onPress={() => setActiveMode('find')}
                   style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                  <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                  <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                   <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                 </Pressable>
                 {renderHeaderTokenPill()}
@@ -4420,7 +4393,7 @@ export default function AddFoodScreen() {
                     ]}>
                     <AppIllustration name="leaves" size={112} style={{ position: 'absolute', right: -4, top: -8, opacity: 0.28 }} />
                     <View style={[styles.scanMealHeroIcon, { backgroundColor: theme.successSoft }]}>
-                      <Ionicons name="camera-outline" size={27} color={theme.successDark} />
+                      <Ionicons name={appIcons.camera} size={27} color={theme.successDark} />
                     </View>
                     <View style={styles.scanMealHeroText}>
                       <Text style={[styles.scanMealHeroTitle, { color: theme.text }]}>
@@ -4452,7 +4425,7 @@ export default function AddFoodScreen() {
                         { backgroundColor: theme.actionFill, shadowColor: theme.actionFill },
                         pressed && styles.buttonPressed,
                       ]}>
-                      <Ionicons name="camera-outline" size={20} color="#FFFFFF" />
+                      <Ionicons name={appIcons.camera} size={20} color="#FFFFFF" />
                       <Text style={styles.scanMealPrimaryText}>{t('scanMeal.takePhoto')}</Text>
                     </Pressable>
                     <Pressable
@@ -4463,7 +4436,7 @@ export default function AddFoodScreen() {
                         { backgroundColor: theme.card, borderColor: theme.cardBorder },
                         pressed && styles.buttonPressed,
                       ]}>
-                      <Ionicons name="image-outline" size={20} color={theme.primary} />
+                      <Ionicons name={appIcons.photo} size={20} color={theme.primary} />
                       <Text style={[styles.scanMealSecondaryText, { color: theme.text }]}>{t('scanMeal.pickImage')}</Text>
                     </Pressable>
                   </View>
@@ -4515,7 +4488,7 @@ export default function AddFoodScreen() {
                   ) : null}
                   {mealPhotoEstimateError ? (
                     <View style={[styles.mealPhotoLoadingPanel, { backgroundColor: theme.warningSoft, borderColor: theme.cardBorder }]}>
-                      <Ionicons name="alert-circle-outline" size={22} color={theme.warning} />
+                      <Ionicons name={appIcons.error} size={22} color={theme.warning} />
                       <View style={styles.mealPhotoPreviewText}>
                         <Text style={[styles.noticeTitle, { color: theme.text }]}>{t('scanMeal.estimateFailedTitle')}</Text>
                         <Text style={[styles.noticeText, { color: theme.mutedText }]}>{mealPhotoEstimateError}</Text>
@@ -4532,7 +4505,7 @@ export default function AddFoodScreen() {
                       (!canSpendTokens(MEAL_PHOTO_TOKEN_COST) || isEstimatingMealPhoto) && styles.disabledAction,
                       pressed && !isEstimatingMealPhoto ? styles.buttonPressed : null,
                     ]}>
-                    {isEstimatingMealPhoto ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="sparkles-outline" size={20} color="#FFFFFF" />}
+                    {isEstimatingMealPhoto ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name={appIcons.ai} size={20} color="#FFFFFF" />}
                     <Text style={styles.scanMealPrimaryText}>
                       {isEstimatingMealPhoto ? t('scanMeal.estimatingMeal') : t('scanMeal.estimateWithAi')}
                     </Text>
@@ -4567,7 +4540,7 @@ export default function AddFoodScreen() {
                       { backgroundColor: theme.card, borderColor: theme.cardBorder },
                       pressed && styles.buttonPressed,
                     ]}>
-                    <Ionicons name="create-outline" size={18} color={theme.primary} />
+                    <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
                     <Text style={[styles.scanMealSecondaryText, { color: theme.text }]}>{t('ai.buildManually')}</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button" disabled={isEstimatingMealPhoto} onPress={resetMealPhotoFlow}>
@@ -4686,11 +4659,11 @@ export default function AddFoodScreen() {
                 pressed && styles.scanTokenPillPressed,
               ]}>
               <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-                <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+                <StarCoin size={21} />
               </View>
               <Text style={[styles.tokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
               <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-                <Ionicons name="add" size={18} color="#FFFFFF" />
+                <Ionicons name={appIcons.add} size={18} color="#FFFFFF" />
               </View>
             </Pressable>
             {isMealNameEditing || !mealName.trim() ? (
@@ -4776,7 +4749,10 @@ export default function AddFoodScreen() {
 
             {selectedIngredient ? (
               <View style={[styles.ingredientEditor, softSurfaceStyle]}>
-                <Text style={[styles.resultsTitle, textStyle]}>{selectedIngredient.name}</Text>
+                <View style={styles.foodResultHeader}>
+                  <FoodThumbnail name={selectedIngredient.name} size={36} />
+                  <Text style={[styles.resultsTitle, textStyle, { flex: 1 }]}>{selectedIngredient.name}</Text>
+                </View>
                 {ingredientServingPresets.length > 0 ? (
                   <View style={styles.presets}>
                     {ingredientServingPresets.map((preset) => {
@@ -4883,6 +4859,7 @@ export default function AddFoodScreen() {
             ) : (
               mealIngredients.map((ingredient, index) => (
                 <View key={`${ingredient.foodId}-${index}`} style={[styles.ingredientRow, softSurfaceStyle]}>
+                  <FoodThumbnail name={ingredient.name} size={30} />
                   <View style={styles.flexField}>
                     <Text style={[styles.foodResultName, textStyle]}>
                       {ingredient.name} — {ingredient.quantity}
@@ -4963,9 +4940,12 @@ export default function AddFoodScreen() {
           </View>
 
           <View style={[styles.card, surfaceStyle]}>
-            <Text style={[styles.title, textStyle]}>
-              {manualReviewSource === 'aiFoodEstimate' ? t('food.reviewName') : manualMode ? t('add.addCustom') : name}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <FoodThumbnail name={name} category={selectedFood?.category} size={44} />
+              <Text style={[styles.title, textStyle, { flexShrink: 1 }]}>
+                {manualReviewSource === 'aiFoodEstimate' ? t('food.reviewName') : manualMode ? t('add.addCustom') : name}
+              </Text>
+            </View>
             {!manualMode && selectedFood ? (
               <Text style={[styles.subtitle, mutedTextStyle]}>
                 {selectedFood.baseCalories} cal · base serving {selectedFood.baseQuantity}
@@ -5259,7 +5239,7 @@ export default function AddFoodScreen() {
                     },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons color={theme.mutedText} name="search" size={19} />
+                  <Ionicons color={theme.mutedText} name={appIcons.search} size={19} />
                   <Text style={[styles.searchLauncherText, { color: theme.mutedText }]}>
                     {t('add.searchPlaceholder')}
                   </Text>
@@ -5290,11 +5270,7 @@ export default function AddFoodScreen() {
                           isSelected && { backgroundColor: theme.actionFill, borderColor: theme.actionFill },
                           pressed && styles.buttonPressed,
                         ]}>
-                        <Ionicons
-                          color={isSelected ? '#FFFFFF' : theme.success}
-                          name={getCategoryIconName(category)}
-                          size={17}
-                        />
+                        <CategoryIcon category={category} color={isSelected ? '#FFFFFF' : theme.success} />
                         <Text
                           numberOfLines={1}
                           style={[
@@ -5325,7 +5301,7 @@ export default function AddFoodScreen() {
                   <AddQuickActionCard
                     accentColor={theme.today.accentBlue}
                     delay={0}
-                    icon="barcode-outline"
+                    icon={appIcons.barcode}
                     onPress={() => {
                       Keyboard.dismiss();
                       setActiveMode('scan');
@@ -5337,7 +5313,7 @@ export default function AddFoodScreen() {
                   <AddQuickActionCard
                     accentColor={theme.success}
                     delay={70}
-                    icon="camera-outline"
+                    icon={appIcons.camera}
                     onPress={() => {
                       Keyboard.dismiss();
                       setActiveMode('mealPhoto');
@@ -5349,7 +5325,7 @@ export default function AddFoodScreen() {
                   <AddQuickActionCard
                     accentColor={theme.warning}
                     delay={140}
-                    icon="restaurant-outline"
+                    icon={appIcons.meal}
                     onPress={() => {
                       Keyboard.dismiss();
                       openMealAiFlow();
@@ -5361,7 +5337,7 @@ export default function AddFoodScreen() {
                   <AddQuickActionCard
                     accentColor={theme.purple}
                     delay={210}
-                    icon="create-outline"
+                    icon={appIcons.edit}
                     onPress={() => {
                       Keyboard.dismiss();
                       openCustomAiFlow();
@@ -5381,7 +5357,7 @@ export default function AddFoodScreen() {
                     onPress={() => setSearchSheetVisible(true)}
                     style={({ pressed }) => [styles.viewAllButton, pressed && styles.buttonPressed]}>
                     <Text style={[styles.viewAllText, { color: theme.success }]}>{t('add.viewAll')}</Text>
-                    <Ionicons color={theme.success} name="chevron-forward" size={16} />
+                    <Ionicons color={theme.success} name={appIcons.chevronForward} size={16} />
                   </Pressable>
                 </View>
               </View>
@@ -6067,7 +6043,7 @@ function ScanProductScreen({
                 accessibilityRole="button"
                 onPress={handleScanProductBack}
                 style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                 <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
               </Pressable>
               <Pressable
@@ -6084,11 +6060,11 @@ function ScanProductScreen({
                   pressed && styles.scanTokenPillPressed,
                 ]}>
                 <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-                  <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+                  <StarCoin size={21} />
                 </View>
                 <Text style={[styles.scanTokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
                 <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-                  <Ionicons name="add" size={18} color="#FFFFFF" />
+                  <Ionicons name={appIcons.add} size={18} color="#FFFFFF" />
                 </View>
               </Pressable>
             </View>
@@ -6142,7 +6118,7 @@ function ScanProductScreen({
                       <View style={[styles.barcodeFrameCorner, styles.barcodeCornerBottomLeft]} />
                       <View style={[styles.barcodeFrameCorner, styles.barcodeCornerBottomRight]} />
                       <View style={styles.barcodePill}>
-                        <Ionicons name="barcode-outline" size={15} color="#FFFFFF" />
+                        <Ionicons name={appIcons.barcode} size={15} color="#FFFFFF" />
                         <Text style={styles.barcodePillText}>Barcode</Text>
                       </View>
                     </View>
@@ -6159,7 +6135,7 @@ function ScanProductScreen({
                       <View style={[styles.frameCorner, styles.frameCornerBottomLeft]} />
                       <View style={[styles.frameCorner, styles.frameCornerBottomRight]} />
                       <View style={styles.nutritionFramePill}>
-                        <Ionicons name="document-text-outline" size={14} color="#FFFFFF" />
+                        <Ionicons name={appIcons.document} size={14} color="#FFFFFF" />
                         <Text style={styles.nutritionFrameText}>{t('scanProduct.nutritionFacts')}</Text>
                       </View>
                     </View>
@@ -6171,7 +6147,7 @@ function ScanProductScreen({
                 <View style={styles.captureLabelSection}>
                   <View style={styles.captureInstructionRow}>
                     <View style={[styles.captureInstructionIcon, { backgroundColor: theme.success + '18' }]}>
-                      <Ionicons name="sparkles-outline" size={15} color={theme.success} />
+                      <Ionicons name={appIcons.ai} size={15} color={theme.success} />
                     </View>
                     <Text style={[styles.captureInstructionText, { color: theme.mutedText }]}>
                       {t('scanProduct.labelFrameTip')}
@@ -6187,7 +6163,7 @@ function ScanProductScreen({
                       (isCapturingNutritionLabel || isExtractingNutritionText) && styles.buttonDisabled,
                       pressed && styles.buttonPressed,
                     ]}>
-                    <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
+                    <Ionicons name={appIcons.camera} size={18} color="#FFFFFF" />
                     <Text style={styles.capturePrimaryButtonText}>
                       {isCapturingNutritionLabel || isExtractingNutritionText
                         ? t('scanProduct.readingNutritionLabel')
@@ -6262,7 +6238,7 @@ function ScanProductScreen({
             <View style={[styles.scanFallbackPanel, { backgroundColor: theme.isDark ? '#15231C' : '#F3FAF3' }]}>
               <View style={styles.scanFallbackHeaderRow}>
                 <View style={[styles.scanFallbackIcon, { backgroundColor: theme.success + '1F' }]}>
-                  <Ionicons name="checkmark-circle-outline" size={22} color={theme.success} />
+                  <Ionicons name={appIcons.confirmed} size={22} color={theme.success} />
                 </View>
                 <View style={styles.scanFallbackTextBlock}>
                   <Text style={[styles.scanFallbackBadge, { color: theme.success }]}>PRODUCT FOUND</Text>
@@ -6273,7 +6249,7 @@ function ScanProductScreen({
                 {incompleteFallbackProduct.brand ? ` - ${incompleteFallbackProduct.brand}` : ''}
               </Text>
               <View style={[styles.scanBarcodePill, { backgroundColor: theme.cardAlt }]}>
-                <Ionicons name="barcode-outline" size={14} color={theme.mutedText} />
+                <Ionicons name={appIcons.barcode} size={14} color={theme.mutedText} />
                 <Text style={[styles.scanBarcodePillText, { color: theme.mutedText }]}>
                   {t('scanProduct.barcode', { barcode: incompleteFallbackProduct.barcode })}
                 </Text>
@@ -6300,7 +6276,7 @@ function ScanProductScreen({
                     (nutritionFactsStep === 'loading' || isExtractingNutritionText) && styles.buttonDisabled,
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name={appIcons.document} size={18} color="#FFFFFF" />
                   <Text style={styles.scanPrimaryActionText}>{t('scanProduct.scanNutritionFacts')}</Text>
                 </Pressable>
                 <Pressable
@@ -6311,7 +6287,7 @@ function ScanProductScreen({
                     { backgroundColor: theme.cardAlt },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={17} color={theme.text} />
+                  <Ionicons name={appIcons.edit} size={17} color={theme.text} />
                   <Text style={[styles.scanSecondaryActionText, { color: theme.text }]}>
                     {t('scanProduct.addManually')}
                   </Text>
@@ -6320,7 +6296,7 @@ function ScanProductScreen({
                   accessibilityRole="button"
                   onPress={handleScanAgain}
                   style={({ pressed }) => [styles.scanTertiaryAction, pressed && styles.buttonPressed]}>
-                  <Ionicons name="refresh-outline" size={17} color={theme.primary} />
+                  <Ionicons name={appIcons.retry} size={17} color={theme.primary} />
                   <Text style={[styles.scanTertiaryActionText, { color: theme.primary }]}>
                     {t('scanProduct.scanAgain')}
                   </Text>
@@ -6333,7 +6309,7 @@ function ScanProductScreen({
             <View style={[styles.scanFallbackPanel, { backgroundColor: theme.isDark ? '#261E16' : '#FFF8EA' }]}>
               <View style={styles.scanFallbackHeaderRow}>
                 <View style={[styles.scanFallbackIcon, { backgroundColor: theme.warning + '22' }]}>
-                  <Ionicons name="alert-circle-outline" size={22} color={theme.warning} />
+                  <Ionicons name={appIcons.error} size={22} color={theme.warning} />
                 </View>
                 <View style={styles.scanFallbackTextBlock}>
                   <Text style={[styles.scanFallbackBadge, { color: theme.warning }]}>LOOKUP ISSUE</Text>
@@ -6343,7 +6319,7 @@ function ScanProductScreen({
                 We could not match this barcode in the local food database.
               </Text>
               <View style={[styles.scanBarcodePill, { backgroundColor: theme.cardAlt }]}>
-                <Ionicons name="barcode-outline" size={14} color={theme.mutedText} />
+                <Ionicons name={appIcons.barcode} size={14} color={theme.mutedText} />
                 <Text style={[styles.scanBarcodePillText, { color: theme.mutedText }]}>
                   {t('scanProduct.barcode', { barcode: networkErrorBarcode })}
                 </Text>
@@ -6362,7 +6338,7 @@ function ScanProductScreen({
                     (nutritionFactsStep === 'loading' || isExtractingNutritionText) && styles.buttonDisabled,
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name={appIcons.document} size={18} color="#FFFFFF" />
                   <Text style={styles.scanPrimaryActionText}>{t('scanProduct.scanNutritionFacts')}</Text>
                 </Pressable>
                 <Pressable
@@ -6373,7 +6349,7 @@ function ScanProductScreen({
                     { backgroundColor: theme.cardAlt },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={17} color={theme.text} />
+                  <Ionicons name={appIcons.edit} size={17} color={theme.text} />
                   <Text style={[styles.scanSecondaryActionText, { color: theme.text }]}>
                     {t('scanProduct.addManually')}
                   </Text>
@@ -6382,7 +6358,7 @@ function ScanProductScreen({
                   accessibilityRole="button"
                   onPress={handleScanAgain}
                   style={({ pressed }) => [styles.scanTertiaryAction, pressed && styles.buttonPressed]}>
-                  <Ionicons name="refresh-outline" size={17} color={theme.primary} />
+                  <Ionicons name={appIcons.retry} size={17} color={theme.primary} />
                   <Text style={[styles.scanTertiaryActionText, { color: theme.primary }]}>
                     {t('scanProduct.scanAgain')}
                   </Text>
@@ -6395,7 +6371,7 @@ function ScanProductScreen({
             <View style={[styles.scanFallbackPanel, { backgroundColor: theme.isDark ? '#261E16' : '#FFF8EA' }]}>
               <View style={styles.scanFallbackHeaderRow}>
                 <View style={[styles.scanFallbackIcon, { backgroundColor: theme.warning + '22' }]}>
-                  <Ionicons name="search-outline" size={22} color={theme.warning} />
+                  <Ionicons name={appIcons.searchOutline} size={22} color={theme.warning} />
                 </View>
                 <View style={styles.scanFallbackTextBlock}>
                   <Text style={[styles.scanFallbackBadge, { color: theme.warning }]}>NOT IN DATABASE</Text>
@@ -6405,7 +6381,7 @@ function ScanProductScreen({
                 We could not match this barcode in the local food database.
               </Text>
               <View style={[styles.scanBarcodePill, { backgroundColor: theme.cardAlt }]}>
-                <Ionicons name="barcode-outline" size={14} color={theme.mutedText} />
+                <Ionicons name={appIcons.barcode} size={14} color={theme.mutedText} />
                 <Text style={[styles.scanBarcodePillText, { color: theme.mutedText }]}>
                   {t('scanProduct.barcode', { barcode: barcodeFallbackValue })}
                 </Text>
@@ -6424,7 +6400,7 @@ function ScanProductScreen({
                     (nutritionFactsStep === 'loading' || isExtractingNutritionText) && styles.buttonDisabled,
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name={appIcons.document} size={18} color="#FFFFFF" />
                   <Text style={styles.scanPrimaryActionText}>
                     {nutritionFactsStep === 'loading' || isExtractingNutritionText
                       ? 'Reading nutrition label...'
@@ -6439,7 +6415,7 @@ function ScanProductScreen({
                     { backgroundColor: theme.cardAlt },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={17} color={theme.text} />
+                  <Ionicons name={appIcons.edit} size={17} color={theme.text} />
                   <Text style={[styles.scanSecondaryActionText, { color: theme.text }]}>
                     {t('scanProduct.addManually')}
                   </Text>
@@ -6448,7 +6424,7 @@ function ScanProductScreen({
                   accessibilityRole="button"
                   onPress={handleScanAgain}
                   style={({ pressed }) => [styles.scanTertiaryAction, pressed && styles.buttonPressed]}>
-                  <Ionicons name="refresh-outline" size={17} color={theme.primary} />
+                  <Ionicons name={appIcons.retry} size={17} color={theme.primary} />
                   <Text style={[styles.scanTertiaryActionText, { color: theme.primary }]}>
                     {t('scanProduct.scanAgain')}
                   </Text>
@@ -6462,7 +6438,7 @@ function ScanProductScreen({
               {nutritionFactsStep === 'review' ? (
                 <>
                   <View style={[styles.nutritionSourcePill, { backgroundColor: theme.primarySoft }]}>
-                    <Ionicons name="document-text-outline" size={13} color="#2E7D57" />
+                    <Ionicons name={appIcons.document} size={13} color="#2E7D57" />
                     <Text style={[styles.nutritionSourcePillText, { color: theme.primary }]}>{t('scanProduct.nutritionFacts')}</Text>
                   </View>
 
@@ -6618,7 +6594,7 @@ function ScanProductScreen({
                     ) : null}
                     {nutritionFactsStep === 'loading' || isExtractingNutritionText ? (
                       <View style={styles.nutritionReadingPill}>
-                        <Ionicons name="sparkles-outline" size={14} color="#FFFFFF" />
+                        <Ionicons name={appIcons.ai} size={14} color="#FFFFFF" />
                         <Text style={styles.nutritionReadingText}>{t('scanProduct.readingNutritionLabel')}</Text>
                       </View>
                     ) : null}
@@ -6632,7 +6608,7 @@ function ScanProductScreen({
 
                   <View style={[styles.nutritionInfoNotice, { backgroundColor: theme.primarySoft }]}>
                     <View style={styles.nutritionInfoIcon}>
-                      <Ionicons name="information-circle-outline" size={18} color="#2E7D57" />
+                      <Ionicons name={appIcons.info} size={18} color="#2E7D57" />
                     </View>
                     <View style={styles.nutritionInfoTextBlock}>
                       <Text style={[styles.nutritionInfoTitle, { color: theme.text }]}>{t('scanProduct.completeManually')}</Text>

@@ -1,4 +1,6 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { appIcons } from '@/src/icons/appIcons';
+import { StarCoin } from '@/src/components/StarCoin';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ComponentProps, PropsWithChildren } from 'react';
 import {
@@ -178,13 +180,13 @@ export function TokenPill() {
         pressed && styles.pressed,
       ]}>
       <View style={[styles.tokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-        <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+        <StarCoin size={21} />
       </View>
       <Text style={[styles.tokenPillText, { color: headerPillColors.tokenText }]}>
         {t('today.tokens', { count: tokenBalance })}
       </Text>
       <View style={[styles.tokenPlusButton, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-        <Ionicons color="#FFFFFF" name="add" size={18} />
+        <Ionicons color="#FFFFFF" name={appIcons.add} size={18} />
       </View>
     </Pressable>
   );
@@ -202,7 +204,7 @@ export function AppHeader({ onBack, showTokenPill = false, subtitle, title }: Ap
             accessibilityRole="button"
             onPress={onBack}
             style={({ pressed }) => [styles.headerBack, pressed && styles.pressed]}>
-            <Ionicons color={theme.primary} name="chevron-back" size={17} />
+            <Ionicons color={theme.primary} name={appIcons.chevronBack} size={17} />
             <Text style={[styles.headerBackText, { color: theme.primary }]}>{t('common.back')}</Text>
           </Pressable>
         ) : (

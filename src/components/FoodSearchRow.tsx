@@ -1,3 +1,4 @@
+import { appIcons } from '@/src/icons/appIcons';
 import { FoodThumbnail, MacroBadgeGroup } from '@/src/components/FoodVisuals';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
@@ -32,7 +33,7 @@ export function FoodSearchRow({ food, isFavorite, onPress, onToggleFavorite }: F
           borderBottomColor: theme.cardBorder,
         },
       ]}>
-      <FoodThumbnail category={food.category} size={40} />
+      <FoodThumbnail name={food.name} category={food.category} size={40} />
 
       <View style={styles.content}>
         <Text numberOfLines={2} style={[styles.name, { color: theme.text }]}>
@@ -63,12 +64,12 @@ export function FoodSearchRow({ food, isFavorite, onPress, onToggleFavorite }: F
             style={styles.starButton}>
             <Ionicons
               color={isFavorite ? theme.warning : theme.mutedText}
-              name={isFavorite ? 'star' : 'star-outline'}
+              name={isFavorite ? appIcons.saved : appIcons.saveFavorite}
               size={18}
             />
           </PressableScale>
           <View style={[styles.addButton, { backgroundColor: theme.actionFill }]}>
-            <Ionicons color="#FFFFFF" name="add" size={16} />
+            <Ionicons color="#FFFFFF" name={appIcons.add} size={16} />
           </View>
         </View>
       </View>

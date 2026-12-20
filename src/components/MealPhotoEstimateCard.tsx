@@ -1,3 +1,4 @@
+import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -151,6 +152,7 @@ export function MealPhotoEstimateCard({
         {(estimate.items ?? []).map((item, index) => (
           <View key={item.id} style={[styles.itemCard, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
             <View style={styles.itemTopRow}>
+              <FoodIcon name={item.name} size={30} />
               <TextInput
                 value={item.name}
                 onChangeText={(value) => updateItem(index, { name: value })}

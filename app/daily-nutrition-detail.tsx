@@ -1,3 +1,5 @@
+import { appIcons } from '@/src/icons/appIcons';
+import { FoodIcon } from '@/src/icons/FoodIcon';
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -218,7 +220,7 @@ export default function DailyNutritionDetailScreen() {
             { backgroundColor: theme.card },
             pressed && styles.pressed,
           ]}>
-          <Ionicons color={theme.text} name="chevron-back" size={20} />
+          <Ionicons color={theme.text} name={appIcons.chevronBack} size={20} />
         </Pressable>
         <View style={styles.dateSwitcher}>
           <Pressable
@@ -226,7 +228,7 @@ export default function DailyNutritionDetailScreen() {
             accessibilityLabel={t('dailyDetail.previous')}
             onPress={() => setSelectedDate((date) => addDays(date, -1))}
             style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}>
-            <Ionicons color={theme.mutedText} name="chevron-back" size={18} />
+            <Ionicons color={theme.mutedText} name={appIcons.chevronBack} size={18} />
           </Pressable>
           <Text style={[styles.dateTitle, { color: theme.text }]}>{formatDetailDate(selectedDate, language, t('today.title'))}</Text>
           <Pressable
@@ -234,7 +236,7 @@ export default function DailyNutritionDetailScreen() {
             accessibilityLabel={t('dailyDetail.next')}
             onPress={() => setSelectedDate((date) => addDays(date, 1))}
             style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}>
-            <Ionicons color={theme.mutedText} name="chevron-forward" size={18} />
+            <Ionicons color={theme.mutedText} name={appIcons.chevronForward} size={18} />
           </Pressable>
         </View>
         <View style={styles.iconButtonSpacer} />
@@ -405,7 +407,7 @@ function MacroProgressCard({
     <View style={[styles.macroCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
       <View style={styles.macroHeader}>
         <View style={[styles.macroIcon, { backgroundColor: `${color}1F` }]}>
-          <Ionicons color={color} name="analytics-outline" size={17} />
+          <Ionicons color={color} name={appIcons.analytics} size={17} />
         </View>
         <View style={styles.macroTitleGroup}>
           <Text style={[styles.macroTitle, { color: theme.text }]}>{label}</Text>
@@ -468,13 +470,14 @@ function MealTimelineSection({ meal }: { meal: MealSection }) {
         </View>
         <View style={styles.mealRight}>
           <Text style={[styles.mealCalories, { color: theme.success }]}>{meal.calories} cal</Text>
-          <Ionicons color={theme.mutedText} name={expanded ? 'chevron-up' : 'chevron-down'} size={18} />
+          <Ionicons color={theme.mutedText} name={expanded ? appIcons.chevronUp : appIcons.chevronDown} size={18} />
         </View>
       </Pressable>
       {expanded ? (
         <View style={styles.foodList}>
           {meal.entries.map((entry) => (
             <View key={entry.id} style={[styles.foodRow, { borderTopColor: theme.cardBorder }]}>
+              <FoodIcon name={entry.name} size={32} />
               <View style={styles.foodTextGroup}>
                 <Text style={[styles.foodName, { color: theme.text }]}>{entry.name}</Text>
                 <Text style={[styles.foodMeta, { color: theme.mutedText }]}>
