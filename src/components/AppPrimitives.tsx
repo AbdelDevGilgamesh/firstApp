@@ -1,3 +1,4 @@
+import { GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { StarCoin } from '@/src/components/StarCoin';
 import { Ionicons } from '@expo/vector-icons';
@@ -126,6 +127,7 @@ export function AppButton({
           borderRadius: theme.radii.large,
 
         },
+        isFilled && !disabled && raised,
         disabled && styles.disabled,
         pressed && !disabled ? styles.pressed : null,
         style,
@@ -229,7 +231,7 @@ export function AppHeader({ onBack, showTokenPill = false, subtitle, title }: Ap
         {showTokenPill ? <TokenPill /> : null}
       </View>
       <View style={styles.headerTextBlock}>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>{title}</Text>
+        <GameTitle icon={appIcons.nutrition} tone="green">{title}</GameTitle>
         {subtitle ? (
           <Text style={[styles.headerSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>
         ) : null}

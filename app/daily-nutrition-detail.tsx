@@ -1,13 +1,13 @@
+import { GameBadge } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { FoodIcon } from '@/src/icons/FoodIcon';
-import { AppIllustration } from '@/src/components/AppIllustration';
+import { NutritionHud, ProgressMeter } from '@/src/components/NutritionHud';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
-import { useReducedMotion } from 'react-native-reanimated';
+
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  Animated,
   LayoutAnimation,
   Platform,
   Pressable,
@@ -18,7 +18,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle } from 'react-native-svg';
+
 
 import { useCalories } from '@/src/context/CalorieContext';
 import { useLanguage } from '@/src/context/LanguageContext';
@@ -27,7 +27,7 @@ import { loadWaterLog } from '@/src/storage';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { FoodEntry, WaterLogEntry } from '@/src/types';
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
 const FIBER_GOAL = 30;
 const WATER_GLASS_ML = 250;
 
@@ -189,7 +189,7 @@ export default function DailyNutritionDetailScreen() {
 
   const entries = getEntriesForDate(selectedDate);
   const calories = entries.reduce((total, entry) => total + entry.calories, 0);
-  const remaining = dailyGoal - calories;
+
   const macros = useMemo(() => sumMacros(entries), [entries]);
   const meals = useMemo(() => groupMeals(entries), [entries]);
   const waterGlasses = waterEntries.reduce((total, entry) => total + entry.amountMl, 0) / WATER_GLASS_ML;
@@ -243,7 +243,7 @@ export default function DailyNutritionDetailScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <DailyNutritionHero calories={calories} dailyGoal={dailyGoal} remaining={remaining} />
+        <View style={styles.heroCard}><NutritionHud totalCalories={calories} dailyGoal={dailyGoal} /></View>
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('dailyDetail.macroBreakdown')}</Text>
@@ -300,82 +300,6 @@ export default function DailyNutritionDetailScreen() {
   );
 }
 
-function DailyNutritionHero({
-  calories,
-  dailyGoal,
-  remaining,
-}: {
-  calories: number;
-  dailyGoal: number;
-  remaining: number;
-}) {
-  const theme = useAppTheme();
-  const { t } = useLanguage();
-  const progress = dailyGoal > 0 ? Math.min(calories / dailyGoal, 1) : 0;
-  const reducedMotion = useReducedMotion();
-  const size = 176;
-  const strokeWidth = 16;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const animatedProgress = useRef(new Animated.Value(0)).current;
-  const strokeDashoffset = animatedProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [circumference, 0],
-  });
-
-  useEffect(() => {
-    animatedProgress.setValue(0);
-    Animated.timing(animatedProgress, {
-      duration: reducedMotion ? 0 : 300,
-      toValue: progress,
-      useNativeDriver: false,
-    }).start();
-  }, [animatedProgress, progress, reducedMotion]);
-
-  return (
-    <View
-      style={[
-        styles.heroCard,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
-      ]}>
-      <AppIllustration name="leaves" size={120} style={{ position: 'absolute', bottom: 0, right: -4, opacity: 0.18 }} />
-      <View style={styles.heroRingWrap}>
-        <Svg height={size} width={size}>
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            fill="none"
-            r={radius}
-            stroke={theme.today.blueTrack}
-            strokeWidth={strokeWidth}
-          />
-          <AnimatedCircle
-            cx={size / 2}
-            cy={size / 2}
-            fill="none"
-            r={radius}
-            stroke={theme.today.accentBlue}
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={strokeDashoffset}
-            strokeLinecap="round"
-            strokeWidth={strokeWidth}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        </Svg>
-        <View style={styles.heroCenter}>
-          <Text style={[styles.heroCalories, { color: theme.text }]}>{calories}</Text>
-          <Text style={[styles.heroGoal, { color: theme.mutedText }]}>/ {dailyGoal} cal</Text>
-        </View>
-      </View>
-      <Text style={[styles.remainingText, { color: remaining >= 0 ? theme.success : theme.warning }]}>
-        {remaining >= 0
-          ? t('today.caloriesRemaining', { count: remaining })
-          : t('today.caloriesOver', { count: Math.abs(remaining) })}
-      </Text>
-    </View>
-  );
-}
-
 function MacroProgressCard({
   color,
   goal,
@@ -391,24 +315,11 @@ function MacroProgressCard({
 }) {
   const theme = useAppTheme();
   const progress = goal > 0 ? Math.min(value / goal, 1) : 0;
-  const reducedMotion = useReducedMotion();
-  const animated = useRef(new Animated.Value(0)).current;
-  const width = animated.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
-
-  useEffect(() => {
-    Animated.timing(animated, {
-      duration: reducedMotion ? 0 : 300,
-      toValue: progress,
-      useNativeDriver: false,
-    }).start();
-  }, [animated, progress, reducedMotion]);
-
   return (
     <View style={[styles.macroCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
       <View style={styles.macroHeader}>
-        <View style={[styles.macroIcon, { backgroundColor: `${color}1F` }]}>
-          <Ionicons color={color} name={appIcons.analytics} size={17} />
-        </View>
+        <GameBadge icon={color === theme.today.accentBlue ? appIcons.protein : color === theme.today.accentOrange ? appIcons.water : appIcons.leaf} size={32}
+          tone={color === theme.today.accentBlue ? 'blue' : color === theme.today.accentOrange ? 'orange' : 'green'} />
         <View style={styles.macroTitleGroup}>
           <Text style={[styles.macroTitle, { color: theme.text }]}>{label}</Text>
           <Text style={[styles.macroHelper, { color: theme.mutedText }]}>{helper}</Text>
@@ -420,9 +331,8 @@ function MacroProgressCard({
           <Text style={[styles.macroPercent, { color }]}>{Math.round(progress * 100)}%</Text>
         </View>
       </View>
-      <View style={[styles.macroTrack, { backgroundColor: theme.isDark ? '#253047' : '#EEF1ED' }]}>
-        <Animated.View style={[styles.macroFill, { backgroundColor: color, width }]} />
-      </View>
+      <ProgressMeter id={label} value={value} goal={goal} colors={[color, color]}
+        track={theme.isDark ? '#30423C' : '#E9EDF0'} />
     </View>
   );
 }
@@ -525,35 +435,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionTitle: designTypography.sectionTitle,
-  heroCard: { ...softShadow, alignItems: 'center', overflow: 'hidden', borderRadius: 24, borderWidth: 1, padding: 16, gap: 12 },
-  heroRingWrap: { alignItems: 'center', justifyContent: 'center' },
-  heroCenter: {
-    position: 'absolute',
-    alignItems: 'center',
-  },
-  heroCalories: designTypography.screenTitle,
-  heroGoal: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  remainingText: {
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  macroCard: {
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 14,
-  },
+  heroCard: { overflow: "hidden", borderRadius: 21 },
+  macroCard: { gap: 9, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14 },
   macroHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  macroIcon: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-  },
   macroTitleGroup: { flexGrow: 1, flexBasis: 104, gap: 4 },
   macroTitle: {
     fontSize: 15,
@@ -568,15 +452,6 @@ const styles = StyleSheet.create({
   macroPercent: {
     fontSize: 12,
     fontWeight: '900',
-  },
-  macroTrack: {
-    height: 9,
-    overflow: 'hidden',
-    borderRadius: 999,
-  },
-  macroFill: {
-    height: '100%',
-    borderRadius: 999,
   },
   metricsGrid: {
     flexDirection: 'row',

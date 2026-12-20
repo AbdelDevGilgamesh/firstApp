@@ -1,3 +1,4 @@
+import { GameBadge } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { FoodThumbnail, MacroBadgeGroup } from '@/src/components/FoodVisuals';
 import { useLanguage } from '@/src/context/LanguageContext';
@@ -81,16 +82,7 @@ export function FoodBrowseCard({
             />
           </PressableScale>
 
-          <View
-            style={[
-              styles.addButton,
-              {
-                backgroundColor: theme.actionFill,
-                shadowColor: theme.primary,
-              },
-            ]}>
-            <Ionicons color="#FFFFFF" name={appIcons.add} size={19} />
-          </View>
+          <GameBadge icon={appIcons.add} tone="blue" size={38} />
         </View>
       </View>
     </PressableScale>

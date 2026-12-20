@@ -1,3 +1,4 @@
+import { GameBadge, raised } from '@/src/components/GameKit';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,7 +42,7 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
   const theme = useAppTheme();
   const { t } = useLanguage();
   const variant = dialog?.variant ?? 'info';
-  const tone = getVariantTone(variant, theme);
+
 
   return (
     <Modal
@@ -58,9 +59,8 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
         />
         {dialog ? (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBadge, { backgroundColor: tone.soft }]}>
-              <Ionicons name={ICON_BY_VARIANT[variant]} size={26} color={tone.strong} />
-            </View>
+            <GameBadge icon={ICON_BY_VARIANT[variant]} size={46}
+              tone={variant === 'danger' ? 'rose' : variant === 'warning' ? 'orange' : variant === 'success' ? 'green' : 'blue'} />
             <Text style={[styles.title, { color: theme.text }]}>{dialog.title}</Text>
             {dialog.message ? (
               <Text style={[styles.message, { color: theme.mutedText }]}>{dialog.message}</Text>
@@ -85,6 +85,7 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
                     onPress={() => onActionPress(action)}
                     style={({ pressed }) => [
                       styles.actionButton,
+                      (actionVariant === "primary" || actionVariant === "danger") && raised,
                       {
                         backgroundColor: actionColors.background,
                         borderColor: actionColors.border,
@@ -105,22 +106,6 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
       </View>
     </Modal>
   );
-}
-
-function getVariantTone(variant: AppDialogVariant, theme: ReturnType<typeof useAppTheme>) {
-  if (variant === 'success') {
-    return { soft: theme.successSoft, strong: theme.success };
-  }
-
-  if (variant === 'warning') {
-    return { soft: theme.warningSoft, strong: theme.warning };
-  }
-
-  if (variant === 'danger') {
-    return { soft: theme.dangerSoft, strong: theme.danger };
-  }
-
-  return { soft: theme.primarySoft, strong: theme.primary };
 }
 
 function getActionColors(variant: AppDialogActionVariant, theme: ReturnType<typeof useAppTheme>) {
@@ -167,7 +152,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(20, 23, 20, 0.42)',
   },
   card: { ...softShadow, width: '100%', maxWidth: 420, alignItems: 'center', borderWidth: 1, borderRadius: 24, padding: 20 },
-  iconBadge: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, marginBottom: 12 },
   title: { ...designTypography.sectionTitle, textAlign: 'center' },
   message: { ...designTypography.body, marginTop: 8, textAlign: 'center' },
   helperBox: {

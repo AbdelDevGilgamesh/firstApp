@@ -1,4 +1,5 @@
-import { motion, softShadow } from '@/src/theme/designSystem';
+import { GameBadge } from '@/src/components/GameKit';
+import { motion } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef } from 'react';
@@ -56,11 +57,12 @@ export function AddQuickActionCard({
   return (
     <Animated.View
       style={[
-        softShadow,
+
         styles.wrapper,
         {
           backgroundColor: theme.card,
-          borderColor: theme.cardBorder,
+          borderColor: activeColor + "50",
+          borderBottomWidth: 3,
           borderRadius: theme.radii.large,
           opacity: entrance,
           transform: [{ translateY }],
@@ -72,7 +74,7 @@ export function AddQuickActionCard({
         onPress={onPress}
         wrapperStyle={{ flex: 1 }}
         style={styles.card}>
-        <View style={[styles.accentLine, { backgroundColor: activeColor }]} />
+
         <View
           pointerEvents="none"
           accessibilityElementsHidden
@@ -80,9 +82,10 @@ export function AddQuickActionCard({
           style={[styles.artwork, { opacity: theme.isDark ? 0.32 : 0.21 }]}>
           <MaterialCommunityIcons name={artwork} color={activeColor} size={60} />
         </View>
-        <View style={[styles.iconCircle, { backgroundColor: `${activeColor}16` }]}>
-          <Ionicons color={activeColor} name={icon} size={22} />
-        </View>
+        <GameBadge icon={icon} size={42} tone={
+          artwork === 'basket-outline' ? 'blue' : artwork === 'food-outline' ? 'green' :
+          artwork === 'pot-steam-outline' ? 'orange' : 'violet'
+        } />
         <View style={styles.textGroup}>
           <Text style={[styles.title, { color: theme.text }]}>
             {title}
@@ -106,25 +109,11 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 12,
   },
-  accentLine: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    left: 0,
-    height: 3,
-  },
   artwork: {
     position: 'absolute',
     end: 7,
     top: 3,
     transform: [{ rotate: '10deg' }],
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
   },
   textGroup: {
     gap: 2,

@@ -1,3 +1,4 @@
+import { GameBadge, raised } from '@/src/components/GameKit';
 import { useRef, useState, type ReactNode } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { appIcons } from '@/src/icons/appIcons';
@@ -152,7 +153,7 @@ export function MealPhotoEstimateCard({
           <MacroPill label={t('today.fat')} value={`${estimate.fat} g`} color="#DA873A" />
         </View>
         <View style={[styles.notice, { backgroundColor: low ? theme.warningSoft : theme.cardAlt }]}>
-          <Ionicons name={appIcons.info} size={18} color={low ? theme.warning : theme.primary} />
+          <GameBadge icon={appIcons.info} tone={low ? "orange" : "green"} size={28} />
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={[styles.noticeTitle, { color: theme.text }]}>{estimate.confidence}</Text>
             <Text style={[styles.noticeText, { color: theme.mutedText }]}>{estimate.explanation}</Text>
@@ -367,7 +368,7 @@ const styles = StyleSheet.create({
   actions: {
     gap: 10,
   },
-  primaryButton: {
+  primaryButton: { ...raised,
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',

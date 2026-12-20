@@ -1,5 +1,6 @@
+import { GameBadge, raised } from '@/src/components/GameKit';
 import { useReducedMotion } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useEffect, useRef } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -72,9 +73,8 @@ export function AppConfirmSheet({
               transform: [{ translateY }],
             },
           ]}>
-          <View style={[styles.iconBubble, { backgroundColor: `${accentColor}22` }]}>
-            <Ionicons name={type === 'warning' ? 'alert-circle-outline' : 'information-circle-outline'} color={accentColor} size={24} />
-          </View>
+          <GameBadge size={42} tone={type === 'warning' ? 'orange' : 'blue'}
+            icon={type === 'warning' ? 'alert-circle-outline' : 'information-circle-outline'} />
           <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
           <Text style={[styles.message, { color: theme.mutedText }]}>{message}</Text>
           <View style={styles.actions}>
@@ -115,13 +115,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(2, 6, 23, 0.46)',
   },
   sheet: { ...softShadow, gap: 12, borderTopWidth: 1, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 20 },
-  iconBubble: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-  },
   iconText: {
     fontSize: 18,
     fontWeight: '900',
@@ -141,7 +134,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 16,
   },
-  primaryButton: {
+  primaryButton: { ...raised,
     minHeight: 52,
     flex: 1,
     alignItems: 'center',

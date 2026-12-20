@@ -1,3 +1,4 @@
+import { GameTitle } from '@/src/components/GameKit';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import EditScreenInfo from '@/components/EditScreenInfo';
@@ -10,7 +11,8 @@ export default function ModalScreen() {
   const { t } = useLanguage();
   return (
     <Screen>
-      <Stack.Screen options={{ title: t('settings.developerTestMode') }} />
+      <Stack.Screen options={{ title: t('settings.title') }} />
+      <GameTitle icon="construct-outline" tone="violet">{t('settings.developerTestMode')}</GameTitle>
       <EditScreenInfo path="app/modal.tsx" />
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
     </Screen>

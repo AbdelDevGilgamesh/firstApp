@@ -1,9 +1,10 @@
+import { GameBadge, GameScene, GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { StarCoin } from '@/src/components/StarCoin';
 import { TokenPill } from '@/src/components/AppPrimitives';
 import { CategoryIcon } from '@/src/icons/FoodIcon';
 import { FoodThumbnail } from '@/src/components/FoodVisuals';
-import { AppIllustration } from '@/src/components/AppIllustration';
+
 import { designColors, designTypography, softShadow } from '@/src/theme/designSystem';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -3265,7 +3266,7 @@ export default function AddFoodScreen() {
                   <TokenPill />
                 </View>
                 <View style={styles.scanHeaderTextBlock}>
-                  <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.buildMeal')}</Text>
+                  <GameTitle icon={appIcons.meal} tone="orange">{t('add.buildMeal')}</GameTitle>
                   <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
                     Describe your meal and review the ingredients before saving.
                   </Text>
@@ -3494,7 +3495,7 @@ export default function AddFoodScreen() {
                 <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
-                <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.addCustom')}</Text>
+                <GameTitle icon={appIcons.edit} tone="violet">{t('add.addCustom')}</GameTitle>
                 <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
                   Create a reusable food and save it locally.
                 </Text>
@@ -4066,7 +4067,7 @@ export default function AddFoodScreen() {
               <View style={styles.ingredientSheetHandle} />
               <View style={styles.ingredientSheetHeader}>
                 <View style={styles.ingredientSheetHeaderText}>
-                  <Text style={[styles.ingredientSheetTitle, { color: theme.text }]}>{t('meal.edit')}</Text>
+                  <GameTitle small icon={appIcons.edit} tone="orange">{t('meal.edit')}</GameTitle>
                   <Text style={[styles.ingredientSheetSubtitle, { color: theme.mutedText }]}>
                     {t('meal.editHint')}
                   </Text>
@@ -4193,7 +4194,7 @@ export default function AddFoodScreen() {
                 <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
-                <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('meal.review')}</Text>
+                <GameTitle icon={appIcons.meal} tone="orange">{t('meal.review')}</GameTitle>
                 <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
                   {t('meal.reviewHint')}
                 </Text>
@@ -4388,7 +4389,7 @@ export default function AddFoodScreen() {
                 <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
-                <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{mealPhotoEstimateVisible ? t('meal.review') : t('add.scanMeal')}</Text>
+                <GameTitle icon={appIcons.camera} tone="green">{mealPhotoEstimateVisible ? t('meal.review') : t('add.scanMeal')}</GameTitle>
                 {!mealPhotoUri && (
                   <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
                     {t('scanMeal.headerSubtitle')}
@@ -4413,10 +4414,6 @@ export default function AddFoodScreen() {
                         shadowColor: theme.shadow,
                       },
                     ]}>
-                    <AppIllustration name="leaves" size={112} style={{ position: 'absolute', right: -4, top: -8, opacity: 0.28 }} />
-                    <View style={[styles.scanMealHeroIcon, { backgroundColor: theme.successSoft }]}>
-                      <Ionicons name={appIcons.camera} size={27} color={theme.successDark} />
-                    </View>
                     <View style={styles.scanMealHeroText}>
                       <Text style={[styles.scanMealHeroTitle, { color: theme.text }]}>
                         {t('scanMeal.estimateTitle')}
@@ -4694,7 +4691,7 @@ export default function AddFoodScreen() {
               </Pressable>
               <TokenPill />
             </View>
-            <Text style={[styles.scanHeaderTitle, textStyle]}>{t('today.prepareMeal')}</Text>
+            <GameTitle icon={appIcons.meal} tone="orange">{t('today.prepareMeal')}</GameTitle>
           </View>
 
           <View style={[styles.recipePanel, panel]}>
@@ -4975,7 +4972,7 @@ export default function AddFoodScreen() {
               </Pressable>
               <TokenPill />
             </View>
-            <Text style={[styles.scanHeaderTitle, textStyle]}>{t('add.addCustom')}</Text>
+            <GameTitle icon={appIcons.edit} tone="violet">{t('add.addCustom')}</GameTitle>
           </View>
 
           <View style={styles.recipeSection}>
@@ -5118,12 +5115,14 @@ export default function AddFoodScreen() {
 
           <View style={[styles.card, surfaceStyle]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <FoodThumbnail
+              {manualMode || manualReviewSource === 'aiFoodEstimate' ?
+                <GameBadge tone="violet" icon={appIcons.edit} size={42} /> :
+                <FoodThumbnail
                 name={name}
                 category={selectedFood?.category}
                 source={editingEntry?.source ?? (manualBarcode ? 'barcode' : selectedFood?.source)}
                 size={44}
-              />
+              />}
               <Text style={[styles.title, textStyle, { flexShrink: 1 }]}>
                 {manualReviewSource === 'aiFoodEstimate' ? t('food.reviewName') : manualMode ? t('add.addCustom') : name}
               </Text>
@@ -5416,10 +5415,10 @@ export default function AddFoodScreen() {
                     shadowColor: theme.shadow,
                   },
                 ]}>
-                <AppIllustration name="leaves" size={104} style={[styles.addSprig, { opacity: theme.isDark ? 0.32 : 0.75 }]} />
-                <View style={styles.addHubTitleGroup}>
-                  <Text style={[styles.addHeroTitle, { color: theme.text }]}>{t('add.title')}</Text>
-                  <Text style={[styles.addHeroSubtitle, { color: theme.mutedText }]}>{t('add.subtitle')}</Text>
+                <GameScene world="camp" />
+                <View style={[styles.addHubTitleGroup, { width: '68%', minHeight: 80 }]}>
+                  <Text accessibilityRole="header" style={[styles.addHeroTitle, { color: '#FFFFFF', fontSize: 27 }]}>{t('add.title')}</Text>
+                  <Text style={[styles.addHeroSubtitle, { color: '#E0EEFF' }]}>{t('add.subtitle')}</Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"
@@ -5461,7 +5460,7 @@ export default function AddFoodScreen() {
                             borderColor: theme.cardBorder,
                             shadowColor: theme.shadow,
                           },
-                          isSelected && { backgroundColor: theme.actionFill, borderColor: theme.actionFill },
+                          isSelected && { backgroundColor: "#2865CB", borderColor: "#2054AA", borderBottomWidth: 3 },
                           pressed && styles.buttonPressed,
                         ]}>
                         <CategoryIcon category={category} color={isSelected ? '#FFFFFF' : theme.success} />
@@ -5676,7 +5675,7 @@ function ManualIngredientEditor({ initialName, ingredient, onSave, onCancel }: {
   return (
     <View style={[styles.recipeEditor, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
       <View style={styles.foodResultHeader}>
-        <FoodThumbnail name={values.name} size={34} />
+        {values.name.trim() ? <FoodThumbnail name={values.name} size={34} /> : <GameBadge icon={appIcons.meal} tone="orange" size={34} />}
         <TextInput
           accessibilityLabel={t('meal.ingredient')}
           placeholder={t('add.foodName')}
@@ -6383,7 +6382,7 @@ function ScanProductScreen({
               <TokenPill />
             </View>
             <View style={styles.scanHeaderTextBlock}>
-              <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{scanProductHeader.title}</Text>
+              <GameTitle icon={appIcons.barcode} tone="blue">{scanProductHeader.title}</GameTitle>
               <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
                 {scanProductHeader.subtitle}
               </Text>
@@ -7095,10 +7094,9 @@ const styles = StyleSheet.create({
     shadowRadius: 26,
     elevation: 3,
   },
-  addHubTitleGroup: { paddingEnd: 68, gap: 4 },
+  addHubTitleGroup: { gap: 4 },
   addHeroTitle: designTypography.screenTitle,
   addHeroSubtitle: designTypography.label,
-  addSprig: { position: 'absolute', right: -4, top: -6 },
   addHubSearchInput: {
     minHeight: 56,
     borderRadius: 20,
@@ -7406,7 +7404,7 @@ const styles = StyleSheet.create({
   buildMealActions: {
     gap: 10,
   },
-  buildMealGenerateButton: {
+  buildMealGenerateButton: { ...raised,
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
@@ -7479,7 +7477,7 @@ const styles = StyleSheet.create({
     gap: 18,
     paddingBottom: 32,
   },
-  mealReviewSummaryCard: { gap: 12, padding: 16, borderWidth: 1, borderRadius: 24 },
+  mealReviewSummaryCard: { borderBottomWidth: 3, gap: 12, padding: 16, borderWidth: 1, borderRadius: 24 },
   mealReviewBadgeRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -7705,7 +7703,7 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 22,
   },
-  ingredientSheetActionButton: {
+  ingredientSheetActionButton: { ...raised,
     minHeight: 52,
     flex: 1,
     alignItems: 'center',
@@ -7859,7 +7857,7 @@ const styles = StyleSheet.create({
   aiFoodResultActions: {
     gap: 10,
   },
-  aiFoodUseButton: {
+  aiFoodUseButton: { ...raised,
     minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
@@ -8058,7 +8056,7 @@ const styles = StyleSheet.create({
   scanHeaderTextBlock: {
     gap: 5,
   },
-  scanHeaderTitle: designTypography.screenTitle,
+
   scanHeaderSubtitle: designTypography.body,
   scanProductScrollContent: {
     gap: 18,
@@ -8077,13 +8075,6 @@ const styles = StyleSheet.create({
     height: 142,
     borderRadius: 71,
     opacity: 0.65,
-  },
-  scanMealHeroIcon: {
-    width: 58,
-    height: 58,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 22,
   },
   scanMealHeroText: {
     gap: 7,
@@ -8111,7 +8102,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
-  scanMealPrimaryButton: {
+  scanMealPrimaryButton: { ...raised,
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
@@ -8162,7 +8153,7 @@ const styles = StyleSheet.create({
   photoDecision: { gap: 10 },
   photoNote: { flexDirection: 'row', gap: 8, paddingHorizontal: 4, paddingBottom: 4 },
   photoNoteText: { flex: 1, fontSize: 14, lineHeight: 20 },
-  photoEstimateButton: {
+  photoEstimateButton: { ...raised,
     minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
@@ -8285,7 +8276,7 @@ const styles = StyleSheet.create({
   nameEditInput: {
     flex: 1,
   },
-  doneButton: {
+  doneButton: { ...raised,
     minWidth: 78,
     alignItems: 'center',
     justifyContent: 'center',
@@ -8410,7 +8401,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     textAlignVertical: 'top',
   },
-  nutritionPrimaryButton: {
+  nutritionPrimaryButton: { ...raised,
     minHeight: 56,
     width: '100%',
     alignItems: 'center',
@@ -8684,7 +8675,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
   },
-  manualButton: {
+  manualButton: { ...raised,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
@@ -8745,10 +8736,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.025)',
   },
   barcodeFrameCorner: {
-    position: 'absolute',
-    width: 34,
-    height: 34,
-    borderColor: 'rgba(255,255,255,0.72)',
+    position: 'absolute', width: 34, height: 34, borderColor: '#FFE289',
   },
   barcodeCornerTopLeft: {
     top: -1,
@@ -8914,7 +8902,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 19,
   },
-  capturePrimaryButton: {
+  capturePrimaryButton: { ...raised,
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
@@ -9221,7 +9209,7 @@ const styles = StyleSheet.create({
   },
   secondaryButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, padding: 12, flexShrink: 1 },
   secondaryButtonText: { ...designTypography.bodyStrong, textAlign: 'center' },
-  button: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: designColors.primary, padding: 12 },
+  button: { ...raised, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: designColors.primary, padding: 12 },
   buttonDisabled: {
     backgroundColor: '#AAB8AF',
   },

@@ -1,4 +1,5 @@
-import { AppIllustration } from '@/src/components/AppIllustration';
+import { appIcons } from '@/src/icons/appIcons';
+import { GameScene, GameTitle } from '@/src/components/GameKit';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { router } from 'expo-router';
@@ -114,9 +115,7 @@ export default function HistoryScreen() {
 
   return (
     <Screen>
-      <Text accessibilityRole="header" style={[designTypography.screenTitle, { color: theme.text }]}>
-        {t('tabs.history')}
-      </Text>
+      <GameTitle tone="orange" icon={appIcons.historyActive}>{t('tabs.history')}</GameTitle>
       {isLoading ? (
         <View accessibilityLabel={t('common.loading')} accessible style={[styles.week, { backgroundColor: theme.card }]}>
           {[80, 160, 100].map(width => (
@@ -135,13 +134,13 @@ export default function HistoryScreen() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dates}>
                 {daySummaries.map(summary => {
                   const selected = summary.date === activeDate;
-                  const color = selected ? theme.onPrimary : theme.text;
+                  const color = theme.text;
                   return (
                     <Pressable key={summary.date} accessibilityRole="button" accessibilityState={{ selected }}
                       onPress={() => setSelectedDate(summary.date)}
                       style={({ pressed }) => [styles.day, {
-                        backgroundColor: selected ? theme.primary : theme.card,
-                        borderColor: selected ? theme.primary : theme.cardBorder,
+                        backgroundColor: selected ? theme.warningSoft : theme.card,
+                        borderColor: selected ? theme.warning : theme.cardBorder,
                         opacity: pressed ? 0.8 : 1,
                       }]}>
                       <Text style={[designTypography.label, { color }]}>{dateLabel.format(new Date(summary.date + 'T12:00:00'))}</Text>
@@ -190,11 +189,13 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
 
   return (
     <View style={[styles.week, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-      <AppIllustration name="leaves" size={100} style={styles.leaves} />
-      <View>
-        <Text style={[designTypography.label, { color: theme.primary }]}>{t('history.week')}</Text>
-        <Text style={[designTypography.screenTitle, { color: theme.text }]}>{stats.averageCalories} kcal</Text>
-        <Text style={caption}>{t('history.average')}</Text>
+      <View style={styles.landscape}>
+        <GameScene world="ruins" />
+        <View style={{ width: '66%', gap: 2 }}>
+          <Text style={[designTypography.label, { color: '#FFE09C' }]}>{t('history.week')}</Text>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={[designTypography.screenTitle, { color: 'white' }]}>{stats.averageCalories} kcal</Text>
+          <Text style={[designTypography.caption, { color: '#FFE7DA' }]}>{t('history.average')}</Text>
+        </View>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.plot}>
         {stats.days.map(day => {
@@ -205,10 +206,10 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
               onPress={() => setSelected(day.date)}
               style={({ pressed }) => [styles.column, { opacity: pressed ? 0.7 : 1 }]}>
               <View style={[styles.track, { backgroundColor: theme.surfaceMuted }]}>
-                <View style={{ backgroundColor: focused ? theme.primary : theme.success, borderRadius: 8,
-                  opacity: focused ? 1 : 0.55, height: `${(day.totalCalories / peak) * 100}%` }} />
+                <View style={{ backgroundColor: focused ? "#F08A25" : theme.today.accentOrange, borderTopWidth: day.totalCalories > 0 ? 2 : 0, borderTopColor: "#FFCA70", borderRadius: 6,
+                  opacity: focused ? 1 : 0.68, height: `${(day.totalCalories / peak) * 100}%` }} />
               </View>
-              <Text style={[designTypography.caption, { color: focused ? theme.primary : theme.mutedText }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[designTypography.caption, { color: focused ? theme.warning : theme.mutedText }]}>
                 {day.label}
               </Text>
               <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.amount, { color: theme.text }]}>{day.totalCalories}</Text>
@@ -239,10 +240,10 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
 
 const styles = StyleSheet.create({
   week: { ...softShadow, borderRadius: 24, borderWidth: 1, gap: 16, padding: 16 },
-  leaves: { position: 'absolute', top: 0, right: 0, opacity: 0.24 },
+  landscape: { margin: -16, marginBottom: 0, padding: 16, minHeight: 110, overflow: 'hidden', borderTopLeftRadius: 23, borderTopRightRadius: 23 },
   plot: { flexDirection: 'row', flexGrow: 1 },
-  column: { minWidth: 44, flexGrow: 1, alignItems: 'center', gap: 4 },
-  track: { height: 76, width: 16, justifyContent: 'flex-end', borderRadius: 8 },
+  column: { minWidth: 35, flexGrow: 1, flexBasis: 35, alignItems: 'center', gap: 4 },
+  track: { height: 76, width: 21, justifyContent: 'flex-end', borderRadius: 8 },
   amount: { fontWeight: '600', fontSize: 12, maxWidth: '100%', fontVariant: ['tabular-nums'] },
   summary: { borderTopWidth: 1, paddingTop: 12 },
   dates: { gap: 8 },

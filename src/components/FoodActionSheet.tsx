@@ -1,3 +1,4 @@
+import { GameBadge } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useLanguage } from '@/src/context/LanguageContext';
@@ -86,7 +87,7 @@ function ActionRow({ danger, icon, label, onPress }: { icon: React.ComponentProp
         { borderColor: theme.cardBorder },
         pressed && styles.pressed,
       ]}>
-      <Ionicons name={icon} size={20} color={danger ? theme.danger : theme.primary} />
+      <GameBadge icon={icon} size={31} tone={danger ? "rose" : icon === appIcons.edit ? "blue" : "green"} />
       <Text style={[styles.actionText, { color: danger ? theme.danger : theme.text }]}>{label}</Text>
     </Pressable>
   );

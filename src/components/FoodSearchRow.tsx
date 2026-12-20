@@ -1,3 +1,4 @@
+import { GameBadge } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { FoodThumbnail, MacroBadgeGroup } from '@/src/components/FoodVisuals';
 import { useLanguage } from '@/src/context/LanguageContext';
@@ -68,9 +69,7 @@ export function FoodSearchRow({ food, isFavorite, onPress, onToggleFavorite }: F
               size={18}
             />
           </PressableScale>
-          <View style={[styles.addButton, { backgroundColor: theme.actionFill }]}>
-            <Ionicons color="#FFFFFF" name={appIcons.add} size={16} />
-          </View>
+          <GameBadge icon={appIcons.add} tone="blue" size={32} />
         </View>
       </View>
     </PressableScale>
@@ -115,12 +114,5 @@ const styles = StyleSheet.create({
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  addButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 13,
   },
 });

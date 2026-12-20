@@ -1,3 +1,4 @@
+import { GameBadge } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useLanguage } from '@/src/context/LanguageContext';
@@ -267,9 +268,8 @@ export function AppToast({
             },
             nativeShadowColor(theme.shadow),
           ]}>
-          <View style={[styles.iconBubble, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.72)' }]}>
-            <Ionicons name={toastIcons[type]} color={accentColor} size={20} />
-          </View>
+          <GameBadge icon={toastIcons[type]} size={33}
+            tone={type === 'success' ? 'green' : type === 'error' ? 'rose' : type === 'warning' ? 'orange' : 'blue'} />
           <View style={styles.textBlock}>
             <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>
               {displayTitle}
@@ -350,13 +350,6 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    borderRadius: 999,
-  },
-  iconBubble: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderRadius: 999,
   },
   iconText: {

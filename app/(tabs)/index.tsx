@@ -1,3 +1,4 @@
+import { GameBadge, GameScene, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { TokenPill } from "@/src/components/AppPrimitives";
 import { AppIllustration } from '@/src/components/AppIllustration';
@@ -24,7 +25,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle, Path, G, Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from "react-native-svg";
+import { NutritionHud, ProgressMeter } from '@/src/components/NutritionHud';
 
 import { FoodActionSheet } from "@/src/components/FoodActionSheet";
 import { FoodRow } from "@/src/components/FoodRow";
@@ -87,8 +88,7 @@ function platformShadow(
 export default function HomeScreen() {
   const theme = useAppTheme();
   const { t } = useLanguage();
-  const { width, fontScale } = useWindowDimensions();
-  const compact = width < 360 || fontScale > 1.15;
+  const { width } = useWindowDimensions();
   const pagerRef = useRef<ScrollView>(null);
   const {
     addFood,
@@ -105,7 +105,7 @@ export default function HomeScreen() {
   const today = getDateKey();
   const entries = getEntriesForDate(today);
   const totalCalories = getTotalForDate(today);
-  const remainingCalories = dailyGoal - totalCalories;
+
   const macros = useMemo(() => getMacroTotals(entries), [entries]);
   const macroInsight = useMemo(
     () => getDailyMacroInsight(macros, macroGoals),
@@ -373,29 +373,7 @@ export default function HomeScreen() {
                 pressed && darkStyles.quickPressed,
               ]}
             >
-              <View style={darkStyles.summit}>
-                <SummitScene progress={goalFraction(totalCalories, dailyGoal)} />
-                <View style={darkStyles.summitTitle}>
-                  <Ionicons name={appIcons.streakActive} size={17} color="#FFD572" />
-                  <Text style={darkStyles.summitLabel}>{t("scanMeal.calories")}</Text>
-                  <Ionicons name={appIcons.chevronForward} size={14} color="#CFFAF3" />
-                </View>
-                <Text adjustsFontSizeToFit numberOfLines={1} style={[darkStyles.score, compact && { fontSize: 32 }]}>
-                  {totalCalories}<Text style={darkStyles.target}> / {dailyGoal}</Text>
-                </Text>
-                <Text style={[darkStyles.balance, remainingCalories < 0 && { color: "#FFD099" }]}>
-                  {remainingCalories >= 0
-                    ? t("today.caloriesRemaining", { count: remainingCalories })
-                    : t("today.caloriesOver", { count: Math.abs(remainingCalories) })}
-                </Text>
-                <View style={darkStyles.meterRow}>
-                  <View style={{ flex: 1 }}>
-                    <ProgressMeter id="energy" value={totalCalories} goal={dailyGoal}
-                      colors={["#FFAB38", "#FFE986"]} track="#082D36" height={13} />
-                  </View>
-                  <Text style={darkStyles.percent}>{dailyGoal > 0 ? Math.round(100 * totalCalories / dailyGoal) : 0}%</Text>
-                </View>
-              </View>
+              <NutritionHud totalCalories={totalCalories} dailyGoal={dailyGoal} interactive />
               <View style={darkStyles.macroPanel}>
                 <MacroProgressBar
                   color={theme.today.accentBlue}
@@ -850,86 +828,6 @@ function CompactStreakPill({
   );
 }
 
-// The ridge and flag stay anchored to the right as the card changes width.
-function SummitScene({ progress }: { progress: number }) {
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Svg width="100%" height="100%" viewBox="0 0 360 160" preserveAspectRatio="none">
-        <Defs>
-          <SvgLinearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0" stopColor="#124C64" />
-            <Stop offset="0.55" stopColor="#56C6BA" />
-            <Stop offset="1" stopColor="#FFE394" />
-          </SvgLinearGradient>
-          <SvgLinearGradient id="mist" x1="0%" y1="0%" x2="100%" y2="0%">
-            <Stop offset="0" stopColor="#092E38" />
-            <Stop offset="0.46" stopColor="#0B4149" stopOpacity={0.97} />
-            <Stop offset="0.77" stopColor="#124950" stopOpacity={0} />
-          </SvgLinearGradient>
-        </Defs>
-        <Rect width="360" height="160" fill="url(#sky)" />
-        <Circle cx={292} cy={70} r={62} fill="#FFF5AE" opacity={0.08} />
-        <Circle cx={292} cy={70} r={49} fill="#FFF5AE" opacity={0.16} />
-        <Circle cx={292} cy={70} r={38} fill="#FFDD86" />
-        <Path d="M165 58h55l8-6h14l5 6h26l-28 3h-73z M308 47h18l6-5h15l5 5h8v3h-62z" fill="#FFF9DA" opacity={0.55} />
-        <Path d="M105 112L204 60L223 75 249 46 276 87 337 58 360 74V160H105Z" fill="#388C91" />
-        <Path d="M243 53L249 46 260 63 250 57 248 61Z M322 65L337 58 350 67 338 64 333 68Z" fill="#C3F4DC" />
-        <Path d="M175 126L244 83 257 79 291 38 319 77 331 80 360 110V160H175Z" fill="#146075" />
-        <Path d="M291 38L282 74 265 100 310 80 297 102 360 119 320 76Z" fill="#0A4159" />
-        <Path d="M259 77L291 38 319 77 302 66 297 68 289 56 282 73 279 65Z" fill="#FFF8D8" />
-        <Path d="M291 38L319 77 302 66 297 68 289 56Z" fill="#AEDAD7" />
-        <Path d="M290 40V12" stroke="#17394A" strokeWidth="2.5" />
-        <Path d="M291 13Q299 10 306 14T322 14L314 20 320 26Q311 28 305 24T291 24Z" fill="#FF693D" />
-        <Path d="M291 13Q299 10 306 14T322 14L315 18Q307 18 301 16L291 18Z" fill="#FFAB52" />
-        <Circle cx={290} cy={12} r={2} fill="#FFDE7E" />
-        <Path d="M0 130L158 78 216 95 251 112 306 100 360 76V160H0Z" fill="#147369" />
-        <Path d="M0 140L190 96 253 117 297 108 360 91V160H0Z" fill="#083D42" />
-        {[217,232,243,306,319,331,344,357].map((x,i) => (
-          <G key={x} transform={`translate(${x} ${x < 260 ? 111 : 112 - (x-306)*0.37}) scale(${0.55 + (i%3)*0.25})`}>
-            <Path d="M0 -34L-7 -20H-4L-10 -10H-6L-13 2H13L6 -10H10L4 -20H7Z" fill="#083D42" />
-          </G>
-        ))}
-        <Rect width="360" height="160" fill="url(#mist)" />
-        <Path d="M220 111L254 95 246 87 278 75 274 66 291 41"
-          fill="none" stroke="#FFEDBC" strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" />
-        {[[220,111], [254,95], [278,75], [291,41]].map(([x,y], i) => (
-          <G key={x} transform={`translate(${x} ${y})`}>
-            <Circle r={7} fill="#15394A" stroke={progress >= (i+1)/4 ? "#FFCF4C" : "#A0C8CB"} strokeWidth={1.5} />
-            <Path d="M0 -5L1.5 -1.6 5 -1.5 2 1 3 4.5 0 2.5 -3 4.5 -2 1 -5 -1.5 -1.5 -1.6Z"
-              fill={progress >= (i+1)/4 ? "#FFE175" : "#83A3AC"} />
-          </G>
-        ))}
-        <Path d="M216 20l1.5 4.5L222 26l-4.5 1.5L216 32l-1.5-4.5L210 26l4.5-1.5Z M338 12l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#FFF4AF" />
-      </Svg>
-    </View>
-  );
-}
-
-function goalFraction(value: number, goal: number) {
-  return goal > 0 ? Math.max(0, Math.min(value / goal, 1)) : 0;
-}
-
-// Keep the fill independent of animation frames and SVG viewport sizing on Android.
-function ProgressMeter({ id, value, goal, colors, track, height = 10 }: {
-  id: string; value: number; goal: number; colors: readonly [string, string]; track: string; height?: number;
-}) {
-  const fraction = goalFraction(value, goal);
-  return (
-    <View testID={id} style={{ height, backgroundColor: track, borderRadius: height, overflow: "hidden" }}>
-      <View testID={`${id}-fill`} style={{
-        height, width: `${fraction * 100}%`, backgroundColor: colors[0],
-        borderRadius: height, overflow: "hidden",
-      }}>
-        <View style={{ height: "50%", backgroundColor: colors[1] }} />
-        <View style={{ position: "absolute", top: 1, left: 3, right: 3, height: 1, backgroundColor: "#FFFFFF80" }} />
-      </View>
-      {Array.from({ length: 9 }, (_, i) => (
-        <View key={i} style={{ position: "absolute", top: 0, left: `${(i+1)*10}%`, width: 1.5, height, backgroundColor: track, opacity: 0.7 }} />
-      ))}
-    </View>
-  );
-}
-
 function MacroProgressBar({
   color,
   gradientColors,
@@ -1290,7 +1188,8 @@ function WaterTracker({
         ]}
       >
         <View style={darkStyles.cardHeaderRow}>
-          <Text style={[darkStyles.cardTitle, { color: theme.text }]}>
+          <GameBadge icon={appIcons.hydration} tone="blue" />
+          <Text style={[darkStyles.cardTitle, { color: theme.text, flexShrink: 1 }]}>
             {t("today.waterIntake")}
           </Text>
           <Text style={[darkStyles.waterText, { color: theme.warning }]}>
@@ -1333,29 +1232,15 @@ function WaterTracker({
         </Text>
       </View>
       <View style={darkStyles.hydrationSummary}>
-        <AppIllustration name="splash" size={112} style={{ position: 'absolute', right: -12, bottom: -12, opacity: theme.isDark ? 0.24 : 0.42 }} />
-        <Text style={[darkStyles.waterAmount, { color: theme.text }]}>
+        <GameScene world="lake" />
+        <Text style={[darkStyles.waterAmount, { color: "white", maxWidth: "68%" }]}>
           {unit === "glasses" ? `${round(stats.glasses)} ${t("water.glasses")}` : formatWaterAmount(stats.totalMl, unit)}
         </Text>
-        <Text style={[darkStyles.waterText, { color: theme.mutedText }]}>
+        <Text style={[darkStyles.waterText, { color: "#D5EEFF", maxWidth: "65%" }]}>
           {t("water.count", { count: round(stats.glasses), goal })} · {stats.progressPercent}%
         </Text>
-      </View>
-      <View
-        style={[
-          darkStyles.hydrationTrack,
-          { backgroundColor: theme.chipBackground },
-        ]}
-      >
-        <View
-          style={[
-            darkStyles.hydrationFill,
-            {
-              backgroundColor: theme.today.accentBlue,
-              width: `${stats.progressPercent}%` as const,
-            },
-          ]}
-        />
+        <ProgressMeter id="water-log" value={stats.totalMl} goal={stats.goalMl}
+          colors={["#23B5ED", "#80EAFF"]} track="#06283E" height={12} />
       </View>
       <View style={darkStyles.unitRow}>
         {(["ml", "fl oz", "glasses"] as const).map((nextUnit) => {
@@ -1452,11 +1337,11 @@ function WaterQuickButton({
       onPress={onPress}
       style={({ pressed }) => [
         darkStyles.waterQuickButton,
-        { backgroundColor: theme.chipBackground },
+        { backgroundColor: "#235DC2" },
         pressed && darkStyles.quickPressed,
       ]}
     >
-      <Text style={[darkStyles.waterQuickButtonText, { color: theme.text }]}>
+      <Text style={[darkStyles.waterQuickButtonText, { color: "#FFFFFF" }]}>
         {label}
       </Text>
     </Pressable>
@@ -1498,13 +1383,6 @@ function getHydrationTip(progress: number) {
   return "water.start";
 }
 
-const shortcutColors = {
-  blue: ["#367CEC", "#1A4CA9"],
-  green: ["#11966B", "#056044"],
-  rose: ["#EC5274", "#B82850"],
-  orange: ["#EE8225", "#B94B17"],
-} as const;
-
 function QuickAction({ icon, label, onPress, subtitle, tone }: {
   icon: QuickActionIconName;
   label: string;
@@ -1514,7 +1392,7 @@ function QuickAction({ icon, label, onPress, subtitle, tone }: {
 }) {
   const theme = useAppTheme();
   const { fontScale, width } = useWindowDimensions();
-  const [face, edge] = shortcutColors[tone];
+
 
   return (
     <Pressable
@@ -1525,15 +1403,8 @@ function QuickAction({ icon, label, onPress, subtitle, tone }: {
     >
       {({ pressed }) => (
         <>
-          <View style={[darkStyles.quickIconWell, {
-            backgroundColor: face, borderBottomColor: edge,
-            transform: [{ translateY: pressed ? 3 : 0 }, { scale: pressed ? 0.94 : 1 }],
-          }]}>
-            <View style={darkStyles.keyShine} />
-            <Ionicons color="white" name={icon} size={25} />
-            <Svg width={12} height={12} style={{ position: "absolute", right: 2, top: 1 }}>
-              <Path d="M6 0Q6 6 12 6Q6 6 6 12Q6 6 0 6Q6 6 6 0" fill="#FFF6CE" />
-            </Svg>
+          <View style={pressed && { transform: [{ translateY: 3 }, { scale: 0.94 }] }}>
+            <GameBadge icon={icon} size={49} tone={tone} />
           </View>
           <Text style={[darkStyles.quickButtonText, { color: theme.text }]}>{label}</Text>
         </>
@@ -1713,14 +1584,6 @@ const darkStyles = StyleSheet.create({
   headerLabel: { ...designTypography.screenTitle, flexShrink: 1 },
   mainCard: { ...cardShadow, borderRadius: 22, overflow: "hidden", borderWidth: 1 },
   calorieDetailButton: { borderRadius: 22 },
-  summit: { padding: 17, gap: 5, backgroundColor: "#0A3A43" },
-  summitTitle: { flexDirection: "row", alignItems: "center", gap: 5 },
-  summitLabel: { fontSize: 14, color: "#ECFFFA", fontWeight: "700" },
-  score: { fontSize: 38, color: "white", fontWeight: "900", maxWidth: "72%", letterSpacing: -1 },
-  target: { fontSize: 18, color: "#C0DEDF", fontWeight: "600", letterSpacing: 0 },
-  balance: { color: "#ACF7D9", fontSize: 13, fontWeight: "700", maxWidth: "66%" },
-  meterRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
-  percent: { color: "#FFE597", fontSize: 14, fontWeight: "900" },
   macroPanel: { padding: 16, gap: 14 },
   macroRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   macroHeader: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 4 },
@@ -1891,22 +1754,12 @@ const darkStyles = StyleSheet.create({
     fontWeight: "800",
   },
   hydrationSummary: {
-    gap: 3,
+    gap: 9, borderRadius: 17, overflow: "hidden", padding: 14, minHeight: 126, justifyContent: "space-between",
   },
   waterAmount: {
     color: "#F8FAFC",
     fontSize: 34,
     fontWeight: "900",
-  },
-  hydrationTrack: {
-    height: 10,
-    overflow: "hidden",
-    borderRadius: 10,
-    backgroundColor: "#243047",
-  },
-  hydrationFill: {
-    height: "100%",
-    borderRadius: 10,
   },
   unitRow: {
     flexDirection: "row",
@@ -1929,7 +1782,7 @@ const darkStyles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  waterQuickButton: {
+  waterQuickButton: { ...raised,
     minHeight: 48,
     flex: 1,
     alignItems: "center",
@@ -2001,18 +1854,10 @@ const darkStyles = StyleSheet.create({
   },
   quickGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
   quickButton: { flexBasis: "25%", alignItems: "center", gap: 7 },
-  quickIconWell: {
-    width: 51, height: 49, borderRadius: 17, borderBottomWidth: 4,
-    alignItems: "center", justifyContent: "center", overflow: "hidden",
-  },
-  keyShine: {
-    position: "absolute", top: 2, left: 4, right: 4, height: 19,
-    backgroundColor: "#FFFFFF30", borderRadius: 13, borderTopWidth: 1, borderColor: "#FFFFFF80",
-  },
   quickPressed: {
     opacity: 0.78,
   },
-  unlockButton: {
+  unlockButton: { ...raised,
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",

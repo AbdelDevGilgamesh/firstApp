@@ -1,5 +1,6 @@
+import { GameBadge } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
-import { AppIllustration } from '@/src/components/AppIllustration';
+
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { AppButton } from '@/src/components/AppPrimitives';
 import { StyleSheet, Text, View } from 'react-native';
@@ -26,7 +27,7 @@ export function EmptyState({ title, message, onAction, actionLabel }: EmptyState
           borderRadius: theme.radii.xl,
         },
       ]}>
-      <AppIllustration name="leaves" size={56} />
+      <GameBadge icon={appIcons.goals} tone="blue" size={48} />
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.message, { color: theme.mutedText }]}>{message}</Text>
       {onAction && actionLabel ? (

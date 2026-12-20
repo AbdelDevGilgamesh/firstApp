@@ -1,3 +1,4 @@
+import { GameBadge } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { CategoryIcon } from '@/src/icons/FoodIcon';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -216,6 +217,7 @@ export function SearchFoodBottomSheet({
               </View>
 
               <View style={styles.header}>
+                <GameBadge icon={appIcons.search} tone="blue" size={32} />
                 <Text numberOfLines={1} style={[styles.title, { color: theme.text, flexShrink: 1 }]}>{displayTitle}</Text>
                 <Pressable
                   accessibilityLabel={t('common.close')}

@@ -1,3 +1,4 @@
+import { raised } from '@/src/components/GameKit';
 import { Link, Stack } from 'expo-router';
 import { View } from 'react-native';
 import { EmptyState } from '@/src/components/EmptyState';
@@ -14,7 +15,7 @@ export default function NotFoundScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <EmptyState title={t('common.notFound')} message="404" />
       <View style={{ alignItems: 'center' }}>
-        <Link href="/" style={[designTypography.bodyStrong, { color: theme.primary, padding: 16 }]}>
+        <Link href="/" style={[designTypography.bodyStrong, { ...raised, color: "#FFFFFF", backgroundColor: theme.actionFill, padding: 16, borderRadius: 16 }]}>
           {t('tabs.today')}
         </Link>
       </View>

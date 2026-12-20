@@ -1,5 +1,6 @@
+import { GameScene, GameBadge, GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
-import { AppIllustration } from '@/src/components/AppIllustration';
+
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactNode } from 'react';
@@ -45,6 +46,11 @@ type SettingsPanel =
   | 'sync'
   | 'about';
 type NutritionProfileStep = 'goal' | 'style' | 'bodyInfo' | 'targets';
+const panelIcons = {
+  main: appIcons.settingsActive, appearance: appIcons.appearance, language: appIcons.language,
+  dailyGoal: appIcons.goals, nutritionProfile: appIcons.profile, tokens: appIcons.wallet,
+  sync: appIcons.sync, about: appIcons.info,
+} as const;
 const WATER_UNLOCK_COST = 20;
 
 const GOAL_OPTIONS: Array<{ value: NutritionGoal; subtitleKey: string }> = [
@@ -506,7 +512,7 @@ export default function SettingsScreen() {
             <Text style={[styles.backButtonText, { color: theme.primary }]}>{t('common.back')}</Text>
           </Pressable>
         ) : null}
-        <Text style={[styles.screenTitle, { color: theme.text }]}>{title}</Text>
+        <GameTitle small icon={panelIcons[activePanel]} tone="violet">{title}</GameTitle>
       </View>
     );
   }
@@ -542,8 +548,8 @@ export default function SettingsScreen() {
       <Screen>
         {renderHeader(t('settings.tokens'))}
         <SettingsCard>
-          <View style={styles.tokenBalanceHeader}>
-            <StarCoin />
+          <View style={[styles.tokenBalanceHeader, { backgroundColor: theme.token.background }]}>
+            <StarCoin size={40} />
             <View style={styles.tokenBalanceTextGroup}>
               <Text style={[styles.walletBalance, { color: theme.text }]}>{t('today.tokens', { count: tokenBalance })}</Text>
               {canAddTestTokens && <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.testModeNoPayment')}</Text>}
@@ -749,7 +755,6 @@ export default function SettingsScreen() {
       if (nutritionProfileStep === 'goal') {
         return (
           <SettingsCard>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('nutritionProfile.goal')}</Text>
             <Text style={[styles.subtitle, { color: theme.mutedText }]}>
               {t('nutritionProfile.goalSubtitle')}
             </Text>
@@ -771,7 +776,6 @@ export default function SettingsScreen() {
       if (nutritionProfileStep === 'style') {
         return (
           <SettingsCard>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('nutritionProfile.style')}</Text>
             <Text style={[styles.subtitle, { color: theme.mutedText }]}>
               {t('nutritionProfile.styleSubtitle')}
             </Text>
@@ -794,7 +798,6 @@ export default function SettingsScreen() {
       if (nutritionProfileStep === 'bodyInfo') {
         return (
           <SettingsCard>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('nutritionProfile.bodyInfo')}</Text>
             <Text style={[styles.subtitle, { color: theme.mutedText }]}>
               {t('nutritionProfile.bodyInfoSubtitle')}
             </Text>
@@ -1000,8 +1003,7 @@ export default function SettingsScreen() {
                 style={[
                   styles.stepDot,
                   {
-                    backgroundColor: index <= currentStepIndex ? theme.primary : theme.cardBorder,
-                    flex: index === currentStepIndex ? 1.5 : 1,
+                    backgroundColor: index <= currentStepIndex ? theme.purple : theme.cardBorder, flex: 1,
                   },
                 ]}
               />
@@ -1072,7 +1074,6 @@ export default function SettingsScreen() {
       <Screen>
         {renderHeader(t('settings.language'))}
         <SettingsCard>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.language')}</Text>
           <Text style={[styles.subtitle, { color: theme.mutedText }]}>
             {t('settings.chooseLanguage')}
           </Text>
@@ -1089,11 +1090,11 @@ export default function SettingsScreen() {
                     styles.languageOption,
                     {
                       backgroundColor: isSelected ? theme.chipBackground : theme.cardAlt,
-                      borderColor: isSelected ? theme.primary : theme.cardBorder,
+                      borderColor: isSelected ? theme.purple : theme.cardBorder,
                     },
                   ]}>
                   <Text style={[styles.languageName, { color: theme.text }]}>{option.label}</Text>
-                  <Text style={[styles.languageCheck, { color: isSelected ? theme.primary : theme.mutedText }]}>
+                  <Text style={[styles.languageCheck, { color: isSelected ? theme.purple : theme.mutedText }]}>
                     {isSelected ? '✓' : ''}
                   </Text>
                 </PressableScale>
@@ -1124,27 +1125,20 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <Text accessibilityRole="header" style={[designTypography.screenTitle, { color: theme.text }]}>
-        {t('settings.title')}
-      </Text>
+      <GameTitle icon={appIcons.settingsActive} tone="violet">{t('settings.title')}</GameTitle>
       <PressableScale
         accessibilityRole="button"
         onPress={handleOpenNutritionProfile}
         style={[styles.profileHeader, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-        <AppIllustration name="leaves" size={116} style={{ position: 'absolute', right: -8, top: -8, opacity: 0.35 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={[styles.avatar, { backgroundColor: theme.primarySoft }]}>
-            <Ionicons name={appIcons.profile} size={24} color={theme.primary} />
-          </View>
-          <View style={styles.rowText}>
-            <Text style={[designTypography.cardTitle, { color: theme.text }]}>{t('settings.yourProfile')}</Text>
-            <Text style={[designTypography.label, { color: theme.primary }]}>{nutritionStyleSummary}</Text>
-          </View>
+        <GameScene world="keep" />
+        <View style={{ width: '66%', minHeight: 84, gap: 5 }}>
+          <Text style={[designTypography.sectionTitle, { color: '#FFFFFF' }]}>{t('settings.yourProfile')}</Text>
+          <Text style={[designTypography.label, { color: '#FFE497' }]}>{nutritionStyleSummary}</Text>
         </View>
-        <Text style={[designTypography.caption, { color: theme.mutedText }]}>{t('settings.nutritionSetupDescription')}</Text>
-        <View style={[styles.insightButton, { backgroundColor: theme.primarySoft }]}>
-          <Text style={[designTypography.label, { color: theme.primary }]}>{t('settings.updateProfile')}</Text>
-          <Ionicons name={appIcons.arrowForward} size={18} color={theme.primary} />
+        <Text style={[designTypography.caption, { color: '#F0E9FF' }]}>{t('settings.nutritionSetupDescription')}</Text>
+        <View style={[styles.insightButton, { backgroundColor: '#F0E9FF' }]}>
+          <Text style={[designTypography.label, { color: '#482282', flexShrink: 1 }]}>{t('settings.updateProfile')}</Text>
+          <Ionicons name={appIcons.arrowForward} size={18} color="#482282" />
         </View>
       </PressableScale>
 
@@ -1255,14 +1249,14 @@ function SelectionOption({
         styles.selectionOption,
         {
           backgroundColor: isSelected ? theme.chipBackground : theme.cardAlt,
-          borderColor: isSelected ? theme.primary : theme.cardBorder,
+          borderColor: isSelected ? theme.purple : theme.cardBorder,
         },
       ]}>
       <View style={styles.rowText}>
         <Text style={[styles.optionTitle, { color: theme.text }]}>{title}</Text>
         <Text style={[styles.optionSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>
       </View>
-      <Text style={[styles.optionCheck, { color: isSelected ? theme.primary : theme.mutedText }]}>
+      <Text style={[styles.optionCheck, { color: isSelected ? theme.purple : theme.mutedText }]}>
         {isSelected ? '✓' : ''}
       </Text>
     </PressableScale>
@@ -1292,7 +1286,7 @@ function NutritionStyleCard({
         styles.styleCard,
         {
           backgroundColor: isSelected ? theme.chipBackground : theme.cardAlt,
-          borderColor: isSelected ? theme.primary : theme.cardBorder,
+          borderColor: isSelected ? theme.purple : theme.cardBorder,
         },
       ]}>
       <View style={[styles.styleIcon, { backgroundColor: theme.inputBackground }]}>
@@ -1304,7 +1298,7 @@ function NutritionStyleCard({
           {description}
         </Text>
       </View>
-      <Text style={[styles.optionCheck, { color: isSelected ? theme.primary : theme.mutedText }]}>
+      <Text style={[styles.optionCheck, { color: isSelected ? theme.purple : theme.mutedText }]}>
         {isSelected ? '✓' : ''}
       </Text>
     </PressableScale>
@@ -1333,7 +1327,7 @@ function SmallChip({
         styles.smallChip,
         {
           backgroundColor: isSelected ? theme.actionFill : theme.chipBackground,
-          borderColor: isSelected ? theme.primary : theme.cardBorder,
+          borderColor: isSelected ? theme.purple : theme.cardBorder,
           opacity: disabled ? 0.45 : 1,
         },
         pressed && !disabled ? styles.buttonPressed : null,
@@ -1472,9 +1466,12 @@ function SettingsRow({
   const theme = useAppTheme();
   const content = (
     <>
-      <View style={[styles.settingsIconBubble, { backgroundColor: icon === 'token' ? theme.token.background : theme.primarySoft }]}>
-        {icon === 'token' ? <StarCoin /> : <Ionicons name={icon} size={20} color={theme.primary} />}
-      </View>
+      {icon === 'token' ? <View style={styles.settingsIconBubble}><StarCoin /></View> :
+        <GameBadge icon={icon} size={34} tone={
+          icon === appIcons.water || icon === appIcons.language || icon === appIcons.sync ? 'blue' :
+          icon === appIcons.streak || icon === appIcons.goals ? 'orange' :
+          icon === appIcons.nutrition || icon === appIcons.support ? 'green' : 'violet'
+        } />}
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
         <Text style={[styles.rowSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>
@@ -1540,7 +1537,10 @@ function TokenPlan({
 
   return (
     <View style={[styles.planCard, { backgroundColor: theme.cardAlt }]}>
-      <Text style={[styles.planTitle, { color: theme.text }]}>{t('today.tokens', { count: amount })}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <StarCoin size={23} />
+        <Text style={[styles.planTitle, { color: theme.text, flexShrink: 1 }]}>{t('today.tokens', { count: amount })}</Text>
+      </View>
       <Text style={[styles.planPrice, { color: theme.success }]}>{price}</Text>
       <Pressable
         accessibilityRole="button"
@@ -1582,10 +1582,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
   },
-  screenTitle: { ...designTypography.sectionTitle, flex: 1 },
   profileHeader: { ...softShadow, overflow: 'hidden', borderWidth: 1, borderRadius: 24, padding: 16, gap: 12 },
-  avatar: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  insightButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44, paddingHorizontal: 16, borderRadius: 16 },
+  insightButton: { ...raised, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44, paddingHorizontal: 16, borderRadius: 16 },
   settingsSection: {
     gap: 10,
   },
@@ -1635,12 +1633,12 @@ const styles = StyleSheet.create({
   stepCounter: designTypography.caption,
   stepTitle: designTypography.sectionTitle,
   stepDots: {
-    height: 6,
+    height: 10,
     flexDirection: 'row',
     gap: 6,
   },
   stepDot: {
-    height: 6,
+    height: 10, borderBottomWidth: 2, borderBottomColor: "#1B0D4326",
     borderRadius: 999,
   },
   wizardFooter: {
@@ -1660,7 +1658,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
   },
-  wizardPrimaryButton: {
+  wizardPrimaryButton: { ...raised,
     minHeight: 52,
     flex: 1,
     alignItems: 'center',
@@ -1915,25 +1913,25 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 12,
   },
-  tokenBalanceHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  walletBalance: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  tokenBalanceHeader: { padding: 12, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  walletBalance: { fontSize: 21, lineHeight: 27, fontWeight: '700' },
   tokenBalanceTextGroup: { flex: 1, minWidth: 0, gap: 3 },
   planCard: {
-    flexBasis: 132,
+    flexBasis: 145,
     flexGrow: 1,
     gap: 10,
     borderRadius: 10,
     padding: 14,
   },
   planTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
   },
   planPrice: {
     fontSize: 15,
     fontWeight: '900',
   },
-  planButton: {
+  planButton: { ...raised, paddingHorizontal: 6,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1970,7 +1968,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
   },
-  button: { minHeight: 52, padding: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  button: { ...raised, minHeight: 52, padding: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   buttonDisabled: {
     opacity: 0.55,
   },

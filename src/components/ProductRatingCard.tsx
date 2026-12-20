@@ -1,3 +1,5 @@
+import { ProgressMeter } from '@/src/components/NutritionHud';
+import { raised } from '@/src/components/GameKit';
 import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
@@ -115,6 +117,8 @@ export function ProductRatingCard({ food, onAddToToday, onDismiss }: ProductRati
           </View>
         </View>
 
+        <ProgressMeter id="product-score" value={rating.score} goal={100} track={theme.chipBackground}
+          colors={[ratingColor, ratingColor]} />
         <Text style={[styles.scoreRating, { color: ratingColor }]}>{rating.label}</Text>
       </View>
 
@@ -395,7 +399,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 4,
   },
-  primaryButton: { flex: 1, minHeight: 52, padding: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  primaryButton: { ...raised, flex: 1, minHeight: 52, padding: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 15,
