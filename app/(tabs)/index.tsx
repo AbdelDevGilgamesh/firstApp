@@ -1,3 +1,4 @@
+import { StarCoin } from "@/src/components/StarCoin";
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -301,7 +302,7 @@ export default function HomeScreen() {
               streak={loggingStreak}
             />
           ) : null}
-          <TokenPill compact={width < 380 || !streakBannerVisible} tokenBalance={tokenBalance} />
+          <TokenPill tokenBalance={tokenBalance} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t(pageIndex === 0 ? "today.waterIntake" : "common.back")}
@@ -920,15 +921,10 @@ function CompactStreakPill({
   );
 }
 
-function TokenPill({
-  compact,
-  tokenBalance,
-}: {
-  compact: boolean;
-  tokenBalance: number;
-}) {
+function TokenPill({ tokenBalance }: { tokenBalance: number }) {
   const { t } = useLanguage();
   const theme = useAppTheme();
+  const reducedMotion = useReducedMotion();
   const pulse = useRef(new Animated.Value(1)).current;
   const previousBalance = useRef(tokenBalance);
 
@@ -938,50 +934,34 @@ function TokenPill({
     }
 
     previousBalance.current = tokenBalance;
-    Animated.sequence([
-      Animated.spring(pulse, {
-        friction: 5,
-        tension: 180,
-        toValue: 1.08,
-        useNativeDriver: true,
-      }),
-      Animated.spring(pulse, {
-        friction: 6,
-        tension: 160,
-        toValue: 1,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [pulse, tokenBalance]);
+    if (reducedMotion) return;
+    const animation = Animated.sequence([
+      Animated.timing(pulse, { toValue: 1.14, duration: 95, useNativeDriver: true }),
+      Animated.spring(pulse, { toValue: 1, friction: 5, useNativeDriver: true }),
+    ]);
+    animation.start();
+    return () => {
+      animation.stop();
+      pulse.setValue(1);
+    };
+  }, [pulse, reducedMotion, tokenBalance]);
 
   return (
     <Pressable
-      accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
+      accessibilityLabel={t("today.tokens", { count: tokenBalance })}
       accessibilityRole="button"
       onPress={() => router.push({ pathname: "/settings", params: { panel: "tokens" } })}
-      style={({ pressed }) => [pressed && styles.tokenPillPressed]}
+      style={({ pressed }) => [styles.tokenTarget, pressed && styles.tokenPressed]}
     >
-      <Animated.View
-        style={[
-          styles.tokenBar,
-          {
-            backgroundColor: headerPillColors.tokenBg,
-            borderColor: headerPillColors.tokenBorder,
-          },
-          nativeShadowColor(theme.shadow),
-          { transform: [{ scale: pulse }] },
-        ]}
-      >
-        <View style={[styles.tokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-          <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
+      <View style={[styles.tokenBar, theme.isDark && styles.tokenBarDark]}>
+        <Animated.View style={{ transform: [{ scale: pulse }] }}>
+          <StarCoin />
+        </Animated.View>
+        <Text style={styles.tokenText}>{tokenBalance}</Text>
+        <View style={styles.tokenPlus}>
+          <Ionicons color="#073D2D" name="add" size={15} />
         </View>
-        <Text style={[styles.tokenText, { color: headerPillColors.tokenText }]}>
-          {compact ? tokenBalance : t("today.tokens", { count: tokenBalance })}
-        </Text>
-        {!compact && <View style={[styles.tokenButton, { backgroundColor: headerPillColors.addTokenBg }, nativeShadowColor(headerPillColors.addTokenBg)]}>
-          <Ionicons color="#FFFFFF" name="add" size={20} />
-        </View>}
-      </Animated.View>
+      </View>
     </Pressable>
   );
 }
@@ -2021,13 +2001,6 @@ const darkStyles = StyleSheet.create({
     fontWeight: "900",
   },
   headerLabel: { ...designTypography.screenTitle, flexShrink: 1 },
-  tokenBar: {
-    borderColor: "#26344A",
-    backgroundColor: "#111A29",
-  },
-  tokenText: {
-    color: "#E5E7EB",
-  },
   mainCard: {
     ...cardShadow,
     borderWidth: 1,
@@ -2601,59 +2574,34 @@ const darkStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  tokenTarget: { minHeight: 48, justifyContent: "center" },
+  tokenPressed: { transform: [{ scale: 0.95 }] },
   tokenBar: {
-    minHeight: 38,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 7,
+    gap: 5,
+    paddingEnd: 5,
+    borderRadius: 20,
+    backgroundColor: "#202C44",
     borderWidth: 1,
-    borderColor: "#DADDD4",
-    borderRadius: 999,
-    backgroundColor: "#F7FAFF",
-    paddingLeft: 10,
-    paddingRight: 0,
-    ...platformShadow("0px 4px 8px rgba(2, 6, 23, 0.08)", {
-      shadowColor: "#020617",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 2,
-    }),
+    borderColor: "#132039",
   },
-  tokenPillPressed: {
-    opacity: 0.85,
-  },
+  tokenBarDark: { backgroundColor: "#253857", borderColor: "#496184" },
   tokenText: {
-    color: "#1E1F24",
-    fontSize: 13,
-    fontWeight: "900",
+    color: "#FFF8DB",
+    fontSize: 14,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
   },
-  tokenCoin: {
-    width: 22,
-    height: 22,
+  tokenPlus: {
+    width: 17,
+    height: 17,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 11,
-  },
-  tokenButton: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: -1,
-    borderRadius: 18,
-    backgroundColor: "#2563eb",
-    ...platformShadow("0px 4px 7px rgba(37, 99, 235, 0.22)", {
-      shadowColor: "#2563eb",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.22,
-      shadowRadius: 7,
-      elevation: 3,
-    }),
-  },
-  tokenButtonPressed: {
-    opacity: 0.82,
+    borderRadius: 6,
+    backgroundColor: "#78E6AE",
+    borderBottomWidth: 2,
+    borderBottomColor: "#30A979",
   },
   hero: {
     borderRadius: 8,

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactNode } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { loadProfileId } from '@/src/services/sessionProfile';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { router, useLocalSearchParams } from 'expo-router';
 
@@ -20,7 +20,7 @@ import { APP_LANGUAGES, AppLanguage } from '@/src/i18n';
 import { updateProfileNutrition } from '@/src/services/nutritionProfileDbService';
 import { loadNutritionProfile, saveNutritionProfile } from '@/src/storage';
 import { useAppTheme } from '@/src/theme/appTheme';
-import { headerPillColors } from '@/src/theme/designSystem';
+import { StarCoin } from '@/src/components/StarCoin';
 import {
   ActivityLevel,
   DEFAULT_NUTRITION_PROFILE,
@@ -174,7 +174,7 @@ export default function SettingsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setActivePanel(params.panel === 'goals' ? 'dailyGoal' : 'main');
+      setActivePanel(params.panel === 'goals' ? 'dailyGoal' : params.panel === 'tokens' ? 'tokens' : 'main');
 
       return () => {
         setActivePanel('main');
@@ -542,15 +542,10 @@ export default function SettingsScreen() {
         {renderHeader(t('settings.tokens'))}
         <SettingsCard>
           <View style={styles.tokenBalanceHeader}>
-            <View style={[styles.tokenBalanceCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-              <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={18} />
-            </View>
+            <StarCoin />
             <View style={styles.tokenBalanceTextGroup}>
-              <Text style={[styles.sectionTitle, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
-              {canAddTestTokens && <Text style={[styles.subtitle, { color: headerPillColors.tokenLabel }]}>{t('settings.testModeNoPayment')}</Text>}
-            </View>
-            <View style={[styles.tokenBalancePlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-              <Ionicons name="add" size={20} color="#FFFFFF" />
+              <Text style={[styles.walletBalance, { color: theme.text }]}>{t('today.tokens', { count: tokenBalance })}</Text>
+              {canAddTestTokens && <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.testModeNoPayment')}</Text>}
             </View>
           </View>
           {!walletReady && !walletLoading && (
@@ -1919,40 +1914,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 12,
   },
-  tokenBalanceHeader: {
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  tokenBalanceCoin: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-  },
-  tokenBalanceCoinText: {
-    fontSize: 17,
-    fontWeight: '900',
-    lineHeight: 20,
-  },
-  tokenBalanceTextGroup: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  tokenBalancePlus: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 19,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 7,
-    elevation: 3,
-  },
+  tokenBalanceHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  walletBalance: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  tokenBalanceTextGroup: { flex: 1, minWidth: 0, gap: 3 },
   planCard: {
     flexBasis: 132,
     flexGrow: 1,
