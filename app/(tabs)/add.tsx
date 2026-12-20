@@ -1,4 +1,5 @@
 import { appIcons } from '@/src/icons/appIcons';
+import { StarCoin } from '@/src/components/StarCoin';
 import { TokenPill } from '@/src/components/AppPrimitives';
 import { CategoryIcon } from '@/src/icons/FoodIcon';
 import { FoodThumbnail } from '@/src/components/FoodVisuals';
@@ -27,6 +28,7 @@ import {
   AppState,
   FlatList,
   Image,
+  useWindowDimensions,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -699,6 +701,7 @@ export default function AddFoodScreen() {
   const [manualBarcode, setManualBarcode] = useState<string | null>(null);
   const [manualAddReturnContext, setManualAddReturnContext] = useState<ManualAddReturnContext | null>(null);
   const [scanFallbackRestore, setScanFallbackRestore] = useState<ScanFallbackRestore | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
   const [mealPhotoUri, setMealPhotoUri] = useState<string | null>(null);
   const [mealPhotoEstimateVisible, setMealPhotoEstimateVisible] = useState(false);
   const [mealPhotoAiEstimate, setMealPhotoAiEstimate] = useState<MealPhotoEstimate | null>(null);
@@ -4366,6 +4369,12 @@ export default function AddFoodScreen() {
   }
 
   if (activeMode === 'mealPhoto') {
+    const previewing = !!mealPhotoUri && !mealPhotoEstimateVisible;
+    const canEstimate = canSpendTokens(MEAL_PHOTO_TOKEN_COST);
+    const photoActions = [
+      { source: 'camera', icon: appIcons.camera, label: t('scanMeal.retakePhoto') },
+      { source: 'library', icon: appIcons.photo, label: t('scanMeal.pickAnother') },
+    ] as const;
     return (
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
@@ -4385,13 +4394,16 @@ export default function AddFoodScreen() {
               </View>
               <View style={styles.scanHeaderTextBlock}>
                 <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.scanMeal')}</Text>
-                <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
-                  {t('scanMeal.headerSubtitle')}
-                </Text>
+                {!mealPhotoUri && (
+                  <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
+                    {t('scanMeal.headerSubtitle')}
+                  </Text>
+                )}
               </View>
             </View>
 
             <ScrollView
+              key={previewing ? 'preview' : mealPhotoUri ? 'estimate' : 'picker'}
               contentContainerStyle={styles.scanMealScrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}>
@@ -4483,84 +4495,102 @@ export default function AddFoodScreen() {
                 </>
               ) : null}
 
-              {mealPhotoUri && !mealPhotoEstimateVisible ? (
-                <View style={[styles.mealPhotoPreviewCard, surfaceStyle]}>
-                  <Image source={{ uri: mealPhotoUri }} style={styles.mealPhotoPreviewImage} />
-                  <View style={styles.mealPhotoPreviewText}>
-                    <Text style={[styles.resultsTitle, textStyle]}>{t('scanMeal.reviewEstimate')}</Text>
-                    <Text style={[styles.scanMealHeroDescription, mutedTextStyle]}>
-                      {t('scanMeal.aiEstimateNote')}
-                    </Text>
-                  </View>
-                  {isEstimatingMealPhoto ? (
-                    <View style={[styles.mealPhotoLoadingPanel, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
-                      <ActivityIndicator color={theme.primary} />
-                      <View style={styles.mealPhotoPreviewText}>
-                        <Text style={[styles.noticeTitle, { color: theme.text }]}>{t('scanMeal.estimatingMeal')}</Text>
-                        <Text style={[styles.noticeText, { color: theme.mutedText }]}>{t('scanMeal.thisCanTakeSeconds')}</Text>
-                      </View>
+              {mealPhotoUri && previewing ? (
+                <View style={styles.photoReview}>
+                  <View style={[styles.photoFrame, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                    <View>
+                      <Image
+                        source={{ uri: mealPhotoUri }}
+                        resizeMode="contain"
+                        style={[styles.mealPhotoPreviewImage, { maxHeight: Math.max(175, windowHeight * 0.39) }]}
+                      />
+                      <Pressable
+                        accessibilityLabel={t('common.cancel')}
+                        accessibilityRole="button"
+                        disabled={isEstimatingMealPhoto}
+                        onPress={resetMealPhotoFlow}
+                        style={({ pressed }) => [styles.photoClear, pressed && styles.buttonPressed]}>
+                        <Ionicons name={appIcons.close} size={20} color="#FFFFFF" />
+                      </Pressable>
                     </View>
-                  ) : null}
-                  {mealPhotoEstimateError ? (
-                    <View style={[styles.mealPhotoLoadingPanel, { backgroundColor: theme.warningSoft, borderColor: theme.cardBorder }]}>
+                    <View style={styles.photoTools}>
+                      {photoActions.map(({ source, icon, label }) => (
+                        <Pressable
+                          key={source}
+                          accessibilityRole="button"
+                          disabled={isEstimatingMealPhoto}
+                          onPress={() => selectMealPhoto(source)}
+                          style={({ pressed }) => [
+                            styles.photoTool,
+                            source === 'library' && { borderStartWidth: 1, borderStartColor: theme.cardBorder },
+                            (pressed || isEstimatingMealPhoto) && styles.disabledAction,
+                          ]}>
+                          <Ionicons name={icon} size={19} color={theme.primary} />
+                          <Text style={[styles.photoToolLabel, { color: theme.primary }]}>{label}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+
+                  {mealPhotoEstimateError && (
+                    <View accessibilityRole="alert" style={[styles.mealPhotoLoadingPanel, { backgroundColor: theme.warningSoft, borderColor: theme.cardBorder }]}>
                       <Ionicons name={appIcons.error} size={22} color={theme.warning} />
                       <View style={styles.mealPhotoPreviewText}>
-                        <Text style={[styles.noticeTitle, { color: theme.text }]}>{t('scanMeal.estimateFailedTitle')}</Text>
-                        <Text style={[styles.noticeText, { color: theme.mutedText }]}>{mealPhotoEstimateError}</Text>
+                        <Text style={[styles.noticeTitle, textStyle]}>{t('scanMeal.estimateFailedTitle')}</Text>
+                        <Text style={[styles.noticeText, mutedTextStyle]}>{mealPhotoEstimateError}</Text>
                       </View>
                     </View>
-                  ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isEstimatingMealPhoto || !canSpendTokens(MEAL_PHOTO_TOKEN_COST)}
-                    onPress={handleEstimateMealPhoto}
-                    style={({ pressed }) => [
-                      styles.scanMealPrimaryButton,
-                      { backgroundColor: theme.actionFill, shadowColor: theme.actionFill },
-                      (!canSpendTokens(MEAL_PHOTO_TOKEN_COST) || isEstimatingMealPhoto) && styles.disabledAction,
-                      pressed && !isEstimatingMealPhoto ? styles.buttonPressed : null,
-                    ]}>
-                    {isEstimatingMealPhoto ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name={appIcons.ai} size={20} color="#FFFFFF" />}
-                    <Text style={styles.scanMealPrimaryText}>
-                      {isEstimatingMealPhoto ? t('scanMeal.estimatingMeal') : t('scanMeal.estimateWithAi')}
-                    </Text>
-                  </Pressable>
-                  {!canSpendTokens(MEAL_PHOTO_TOKEN_COST) ? (
-                    <Pressable accessibilityRole="button" onPress={openTokensPanel}>
-                      <Text style={[styles.closeButtonText, { color: theme.primary }]}>{t('scanMeal.notEnoughTokens')}</Text>
+                  )}
+
+                  <View style={styles.photoDecision}>
+                    <View style={styles.photoNote}>
+                      <Ionicons name={appIcons.information} size={18} color={theme.primary} />
+                      <Text style={[styles.photoNoteText, mutedTextStyle]}>
+                        {isEstimatingMealPhoto ? t('scanMeal.thisCanTakeSeconds') : t('scanMeal.aiEstimateNote')}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ busy: isEstimatingMealPhoto }}
+                      accessibilityLabel={isEstimatingMealPhoto ? t('scanMeal.estimatingMeal') : t('scanMeal.estimateWithAi')}
+                      disabled={isEstimatingMealPhoto || !canEstimate}
+                      onPress={handleEstimateMealPhoto}
+                      style={({ pressed }) => [
+                        styles.photoEstimateButton,
+                        { backgroundColor: theme.actionFill },
+                        !canEstimate && !isEstimatingMealPhoto && styles.disabledAction,
+                        pressed && styles.buttonPressed,
+                      ]}>
+                      {isEstimatingMealPhoto ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name={appIcons.ai} size={21} color="#FFFFFF" />}
+                      <Text style={[styles.scanMealPrimaryText, styles.photoFlexibleText]}>
+                        {isEstimatingMealPhoto ? t('scanMeal.estimatingMeal') : t('scanMeal.estimateWithAi').split('·')[0].trim()}
+                      </Text>
+                      {!isEstimatingMealPhoto && (
+                        <View style={styles.photoCost}>
+                          <StarCoin size={20} />
+                          <Text style={styles.photoPrice}>{t('today.tokens', { count: MEAL_PHOTO_TOKEN_COST })}</Text>
+                        </View>
+                      )}
                     </Pressable>
-                  ) : null}
-                  <View style={styles.secondaryRow}>
+                    {!canEstimate && !isEstimatingMealPhoto && (
+                      <Pressable accessibilityRole="button" onPress={openTokensPanel} style={styles.recipeSave}>
+                        <Text style={[styles.photoToolLabel, { color: theme.primary }]}>{t('scanMeal.notEnoughTokens')}</Text>
+                        <Ionicons name={appIcons.chevronForward} size={16} color={theme.primary} />
+                      </Pressable>
+                    )}
                     <Pressable
                       accessibilityRole="button"
                       disabled={isEstimatingMealPhoto}
-                      onPress={resetMealPhotoFlow}
-                      style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.chipBackground }, pressed && styles.buttonPressed]}>
-                      <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('scanMeal.retakePhoto')}</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={isEstimatingMealPhoto}
-                      onPress={() => selectMealPhoto('library')}
-                      style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.chipBackground }, pressed && styles.buttonPressed]}>
-                      <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('scanMeal.pickAnother')}</Text>
+                      onPress={openMealBuilderManually}
+                      style={({ pressed }) => [
+                        styles.scanMealSecondaryButton,
+                        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                        (pressed || isEstimatingMealPhoto) && styles.disabledAction,
+                      ]}>
+                      <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
+                      <Text style={[styles.photoToolLabel, { color: theme.primary }]}>{t('ai.buildManually')}</Text>
                     </Pressable>
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isEstimatingMealPhoto}
-                    onPress={() => setActiveMode('meal')}
-                    style={({ pressed }) => [
-                      styles.scanMealSecondaryButton,
-                      { backgroundColor: theme.card, borderColor: theme.cardBorder },
-                      pressed && styles.buttonPressed,
-                    ]}>
-                    <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
-                    <Text style={[styles.scanMealSecondaryText, { color: theme.text }]}>{t('ai.buildManually')}</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" disabled={isEstimatingMealPhoto} onPress={resetMealPhotoFlow}>
-                    <Text style={[styles.closeButtonText, { color: theme.mutedText }]}>{t('common.cancel')}</Text>
-                  </Pressable>
                 </View>
               ) : null}
 
@@ -8124,22 +8154,32 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
   },
-  mealPhotoPreviewCard: {
-    gap: 16,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 16,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.06,
-    shadowRadius: 20,
-    elevation: 2,
+  photoReview: { gap: 16 },
+  photoFrame: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
+  mealPhotoPreviewImage: { width: '100%', aspectRatio: 4 / 3, backgroundColor: '#12241D' },
+  photoClear: {
+    position: 'absolute', top: 10, end: 10, width: 44, height: 44, borderRadius: 22,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8, 23, 17, 0.72)',
   },
-  mealPhotoPreviewImage: {
-    width: '100%',
-    height: 240,
-    borderRadius: 20,
-    backgroundColor: '#111827',
+  photoTools: { flexDirection: 'row', paddingVertical: 5 },
+  photoTool: {
+    flex: 1, minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center',
+    justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 6,
   },
+  photoToolLabel: { fontSize: 14, fontWeight: '600', flexShrink: 1, textAlign: 'center' },
+  photoDecision: { gap: 10 },
+  photoNote: { flexDirection: 'row', gap: 8, paddingHorizontal: 4, paddingBottom: 4 },
+  photoNoteText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  photoEstimateButton: {
+    minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+  },
+  photoFlexibleText: { flexShrink: 1, textAlign: 'center' },
+  photoCost: {
+    flexDirection: 'row', alignItems: 'center', borderRadius: 16, gap: 4, padding: 4,
+    paddingEnd: 9, backgroundColor: '#FFF3D6',
+  },
+  photoPrice: { fontWeight: '700', color: '#5E390D', fontSize: 12 },
   mealPhotoPreviewText: {
     flex: 1,
     gap: 5,
