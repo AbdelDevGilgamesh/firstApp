@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    paddingVertical: 16,
+    paddingTop: 16,
   },
   scrollView: {
     flex: 1,
