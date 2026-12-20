@@ -683,6 +683,7 @@ export default function AddFoodScreen() {
   const [mealNameTouched, setMealNameTouched] = useState(false);
   const [savedMealId, setSavedMealId] = useState<string | null>(null);
   const [ingredientSearch, setIngredientSearch] = useState('');
+  const [manualIngredientOpen, setManualIngredientOpen] = useState(false);
   const [selectedIngredient, setSelectedIngredient] = useState<FoodDefinition | null>(null);
   const [ingredientQuantity, setIngredientQuantity] = useState('');
   const [ingredientUnit, setIngredientUnit] = useState('');
@@ -2692,6 +2693,7 @@ export default function AddFoodScreen() {
   }
 
   function resetIngredientForm() {
+    setManualIngredientOpen(false);
     setSelectedIngredient(null);
     setIngredientSearch('');
     setIngredientQuantity('');
@@ -2740,6 +2742,11 @@ export default function AddFoodScreen() {
       baseFat: activeIngredient.fat,
     };
 
+    commitIngredient(nextIngredient);
+  }
+
+  function commitIngredient(nextIngredient: MealIngredient) {
+    Keyboard.dismiss();
     setMealIngredients((current) => {
       if (editingIngredientIndex === null) {
         return [...current, nextIngredient];
@@ -2753,6 +2760,11 @@ export default function AddFoodScreen() {
   }
 
   function handleEditIngredient(ingredient: MealIngredient, index: number) {
+    if (ingredient.foodId.startsWith('custom:manual-')) {
+      setEditingIngredientIndex(index);
+      setManualIngredientOpen(true);
+      return;
+    }
     const ingredientFood: FoodDefinition = {
       id: ingredient.foodId,
       name: ingredient.name,
@@ -4702,8 +4714,36 @@ export default function AddFoodScreen() {
             <View style={styles.recipeHeading}>
               <Text style={[styles.recipeTitle, textStyle]}>{t('meal.ingredients')}</Text>
               {mealIngredients.length > 0 && <Text style={[styles.recipeCount, { backgroundColor: theme.primarySoft, color: theme.primary }]}>{mealIngredients.length}</Text>}
+              {!selectedIngredient && !manualIngredientOpen && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setManualIngredientOpen(true);
+                  }}
+                  style={({ pressed }) => [
+                    styles.manualIngredientButton,
+                    { backgroundColor: theme.primarySoft },
+                    pressed && styles.buttonPressed,
+                  ]}>
+                  <Ionicons name={appIcons.add} size={17} color={theme.primary} />
+                  <Text style={[styles.manualIngredientText, { color: theme.primary }]}>{t('ai.addManually')}</Text>
+                </Pressable>
+              )}
             </View>
-            {!selectedIngredient && (
+            {manualIngredientOpen && (
+              <ManualIngredientEditor
+                initialName={ingredientSearch.trim()}
+                ingredient={editingIngredientIndex === null ? undefined : mealIngredients[editingIngredientIndex]}
+                onSave={commitIngredient}
+                onCancel={() => {
+                  Keyboard.dismiss();
+                  setManualIngredientOpen(false);
+                  setEditingIngredientIndex(null);
+                }}
+              />
+            )}
+            {!selectedIngredient && !manualIngredientOpen && (
               <>
                 <View style={[styles.recipeSearch, panel]}>
                   <Ionicons name={appIcons.searchOutline} size={20} color={theme.primary} />
@@ -4850,7 +4890,7 @@ export default function AddFoodScreen() {
             ) : null}
           </View>
 
-          {!selectedIngredient && !ingredientSearch.trim() && (
+          {!selectedIngredient && !manualIngredientOpen && !ingredientSearch.trim() && (
             <>
               {mealIngredients.length > 0 && (
                 <View style={[styles.recipeList, panel]}>
@@ -5566,6 +5606,109 @@ function MealPhotoChoiceGroup({
   );
 }
 
+function ManualIngredientEditor({ initialName, ingredient, onSave, onCancel }: {
+  initialName: string;
+  ingredient?: MealIngredient;
+  onSave: (ingredient: MealIngredient) => void;
+  onCancel: () => void;
+}) {
+  const theme = addScreenTheme(useAppTheme(), 'meal');
+  const { t } = useLanguage();
+  const [values, setValues] = useState(() => ({
+    name: ingredient?.name ?? initialName,
+    quantity: String(ingredient?.quantity ?? 100),
+    unit: ingredient?.unit ?? 'g',
+    calories: String(ingredient?.calories ?? ''),
+    protein: String(ingredient?.protein ?? ''),
+    carbs: String(ingredient?.carbs ?? ''),
+    fat: String(ingredient?.fat ?? ''),
+  }));
+  type Field = keyof typeof values;
+  const [visited, setVisited] = useState<Partial<Record<Field, boolean>>>({});
+  const errors = getFoodFormErrors(values);
+  const valid = !hasErrors(errors) && round(toNumber(values.quantity)) > 0;
+  const update = (field: Field, value: string) =>
+    setValues(current => ({ ...current, [field]: value }));
+  const visit = (field: Field) => setVisited(current => ({ ...current, [field]: true }));
+  const nutrients = [
+    ['calories', t('nutrition.calories'), 'kcal'],
+    ['protein', t('nutrition.protein'), 'g'],
+    ['carbs', t('nutrition.carbs'), 'g'],
+    ['fat', t('nutrition.fat'), 'g'],
+  ] as const;
+
+  function save() {
+    if (!valid) return;
+    const quantity = round(toNumber(values.quantity));
+    const calories = Math.round(toNumber(values.calories));
+    const protein = round(toNumber(values.protein));
+    const carbs = round(toNumber(values.carbs));
+    const fat = round(toNumber(values.fat));
+    onSave({
+      foodId: ingredient?.foodId ?? `custom:manual-${Date.now()}`,
+      name: values.name.trim(), unit: values.unit.trim(), quantity, calories, protein, carbs, fat,
+      baseQuantity: quantity, baseCalories: calories, baseProtein: protein, baseCarbs: carbs, baseFat: fat,
+    });
+  }
+
+  return (
+    <View style={[styles.recipeEditor, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+      <View style={styles.foodResultHeader}>
+        <FoodThumbnail name={values.name} size={34} />
+        <TextInput
+          accessibilityLabel={t('meal.ingredient')}
+          placeholder={t('add.foodName')}
+          placeholderTextColor={theme.mutedText}
+          autoCapitalize="words"
+          value={values.name}
+          onChangeText={value => update('name', value)}
+          onBlur={() => visit('name')}
+          style={[styles.recipeNameInput, { color: theme.text }]}
+        />
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.cancel')} onPress={onCancel} style={styles.recipeIcon}>
+          <Ionicons name={appIcons.close} size={20} color={theme.mutedText} />
+        </Pressable>
+      </View>
+      <FieldError message={visited.name ? errors.name : null} />
+      <View style={styles.rowFields}>
+        {(['quantity', 'unit'] as const).map(field => (
+          <View key={field} style={[styles.field, field === 'unit' ? styles.unitField : styles.flexField]}>
+            <Text style={[styles.label, { color: theme.text }]}>{t('add.' + field)}</Text>
+            <TextInput
+              accessibilityLabel={t('add.' + field)}
+              inputMode={field === 'quantity' ? 'decimal' : 'text'}
+              autoCapitalize="none"
+              selectTextOnFocus
+              value={values[field]}
+              onChangeText={value => update(field, field === 'quantity' ? value.replace(',', '.') : value)}
+              onBlur={() => visit(field)}
+              style={[styles.input, { color: theme.text, backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+            />
+            <FieldError message={visited[field] ? errors[field] : null} />
+          </View>
+        ))}
+      </View>
+      <View style={styles.nutritionHeadingRow}>
+        <Text style={[styles.label, { color: theme.text }]}>{t('scanProduct.nutritionFacts')}</Text>
+        <Text style={[styles.customBasis, { color: theme.primary }]}>{values.quantity} {values.unit}</Text>
+      </View>
+      <View style={styles.nutritionGrid}>
+        {nutrients.map(([field, label, unit]) => (
+          <NutritionFactsField key={field} mode="meal" label={label} unit={unit}
+            value={values[field]} error={visited[field] ? errors[field] : null}
+            onChangeText={value => update(field, value.replace(',', '.'))} onBlur={() => visit(field)} />
+        ))}
+      </View>
+      <Pressable accessibilityRole="button" disabled={!valid} onPress={save}
+        style={({ pressed }) => [styles.button, { backgroundColor: valid ? theme.actionFill : theme.chipBackground }, pressed && styles.buttonPressed]}>
+        <Text style={[styles.buttonText, { color: valid ? '#FFFFFF' : theme.mutedText }]}>
+          {ingredient ? t('common.save') : t('meal.add')}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function NutritionFactsField({
   mode = 'scan',
   onBlur,
@@ -5577,7 +5720,7 @@ function NutritionFactsField({
   value,
   variant = 'half',
 }: {
-  mode?: 'scan' | 'customAi';
+  mode?: 'scan' | 'customAi' | 'meal';
   onBlur?: () => void;
   error?: string | null;
   label: string;
@@ -5614,7 +5757,7 @@ function NutritionFactsField({
         />
         {unit ? <Text style={[styles.nutritionUnitText, { color: theme.mutedText }]}>{unit}</Text> : null}
       </View>
-      {mode === 'customAi' && <FieldError message={error} />}
+      {mode !== 'scan' && <FieldError message={error} />}
     </View>
   );
 }
@@ -6853,7 +6996,12 @@ const styles = StyleSheet.create({
   recipeDot: { width: 6, height: 6, borderRadius: 3 },
   recipeMeta: { fontSize: 12, lineHeight: 17, flexShrink: 1 },
   recipeSection: { gap: 10 },
-  recipeHeading: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  recipeHeading: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  manualIngredientButton: {
+    marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4,
+    minHeight: 44, paddingHorizontal: 12, borderRadius: 14,
+  },
+  manualIngredientText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
   recipeTitle: { fontSize: 19, fontWeight: '700' },
   recipeCount: { fontSize: 13, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden' },
   recipeSearch: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingStart: 14, paddingEnd: 4, borderRadius: 15, borderWidth: 1 },
