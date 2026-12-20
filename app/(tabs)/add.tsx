@@ -402,6 +402,13 @@ type ProductValidationResult = {
   reason: string;
 };
 
+function usableProductName(value?: string | null) {
+  const name = value?.trim().replace(/\s+/g, ' ');
+  return name && !/^(?:(?:scanned|unknown|unnamed) )?(?:product|food|item)$|^(?:unknown|n\/a|null|undefined|[0-9 ]+)$/i.test(name)
+    ? name
+    : undefined;
+}
+
 type IncompleteScannedProduct = {
   barcode: string;
   name: string;
@@ -708,7 +715,16 @@ export default function AddFoodScreen() {
   const [isExtractingNutritionText, setIsExtractingNutritionText] = useState(false);
   const [isSavingNutritionProduct, setIsSavingNutritionProduct] = useState(false);
   const [parsedNutritionFacts, setParsedNutritionFacts] = useState<ParsedNutritionFacts | null>(null);
-  const [nutritionProductName, setNutritionProductName] = useState('Scanned product');
+  const [labelName, setLabelName] = useState<string>();
+  const [editedName, setEditedName] = useState<string>();
+  const matchedProduct = incompleteScannedProduct?.barcode === nutritionFactsBarcode
+    ? incompleteScannedProduct : null;
+  const barcodeName = usableProductName(matchedProduct?.name);
+  const brand = usableProductName(matchedProduct?.brand);
+  const digits = nutritionFactsBarcode?.slice(-6) ?? '';
+  const suggestedName = barcodeName ?? labelName ??
+    (brand ? `${brand} #${digits}` : t('scanProduct.fallbackName', { digits }));
+  const nutritionProductName = editedName ?? suggestedName;
   const [nutritionCalories, setNutritionCalories] = useState('');
   const [nutritionProtein, setNutritionProtein] = useState('');
   const [nutritionCarbs, setNutritionCarbs] = useState('');
@@ -2138,7 +2154,8 @@ export default function AddFoodScreen() {
     setIsExtractingNutritionText(false);
     setIsSavingNutritionProduct(false);
     setParsedNutritionFacts(null);
-    setNutritionProductName('Scanned product');
+    setEditedName(undefined);
+    setLabelName(undefined);
     setNutritionCalories('');
     setNutritionProtein('');
     setNutritionCarbs('');
@@ -2168,7 +2185,10 @@ export default function AddFoodScreen() {
     setNutritionFactsOcrMessage(null);
     setNutritionFactsError(null);
     setParsedNutritionFacts(null);
-    setNutritionProductName('Scanned product');
+    if (barcode !== nutritionFactsBarcode) {
+      setEditedName(undefined);
+      setLabelName(undefined);
+    }
     setNutritionCalories('');
     setNutritionProtein('');
     setNutritionCarbs('');
@@ -2197,9 +2217,8 @@ export default function AddFoodScreen() {
     setNutritionFactsStep('review');
   }
 
-  async function handleNutritionLabelImageSelected(imageUri: string) {
+  async function handleNutritionLabelImageSelected(imageUri: string, barcode = nutritionFactsBarcode) {
     setNutritionFactsImageUri(imageUri);
-    setNutritionProductName('Scanned product');
     setNutritionFactsText('');
     setNutritionFactsOcrMessage(null);
     setNutritionFactsError(null);
@@ -2215,9 +2234,12 @@ export default function AddFoodScreen() {
     try {
       const visionResult = await parseNutritionLabelImage({
         imageUri,
-        productName: nutritionProductName,
-        barcode: nutritionFactsBarcode,
+        productName: incompleteScannedProduct?.barcode === barcode
+          ? usableProductName(incompleteScannedProduct.name) : undefined,
+        barcode,
       });
+      const detectedName = usableProductName(visionResult.productName);
+      if (detectedName && visionResult.confidence !== 'low') setLabelName(detectedName);
       const hasUsableRequiredValue =
         visionResult.parsed.calories !== undefined ||
         [visionResult.parsed.protein, visionResult.parsed.carbs, visionResult.parsed.fat].filter(
@@ -2234,10 +2256,6 @@ export default function AddFoodScreen() {
           type: 'warning',
         });
         return;
-      }
-
-      if (visionResult.productName) {
-        setNutritionProductName(visionResult.productName);
       }
 
       setNutritionFactsText(visionResult.notes.join('\n'));
@@ -2341,7 +2359,7 @@ export default function AddFoodScreen() {
       return;
     }
 
-    await handleNutritionLabelImageSelected(imageUri);
+    await handleNutritionLabelImageSelected(imageUri, barcode);
   }
 
   function handleParseNutritionFactsText() {
@@ -4638,7 +4656,8 @@ export default function AddFoodScreen() {
         setNutritionCarbs={setNutritionCarbs}
         setNutritionFactsText={setNutritionFactsText}
         setNutritionFat={setNutritionFat}
-        setNutritionProductName={setNutritionProductName}
+        setNutritionProductName={setEditedName}
+        isSuggestedName={editedName === undefined}
         setNutritionProtein={setNutritionProtein}
         setNutritionServingBasis={setNutritionServingBasis}
         setNutritionSalt={setNutritionSalt}
@@ -5547,6 +5566,7 @@ type ScanProductScreenProps = {
   setNutritionCarbs: (value: string) => void;
   setNutritionFactsText: (value: string) => void;
   setNutritionFat: (value: string) => void;
+  isSuggestedName: boolean;
   setNutritionProductName: (value: string) => void;
   setNutritionProtein: (value: string) => void;
   setNutritionServingBasis: (value: NutritionServingBasis) => void;
@@ -5599,6 +5619,7 @@ function ScanProductScreen({
   setNutritionCarbs,
   setNutritionFactsText,
   setNutritionFat,
+  isSuggestedName,
   setNutritionProductName,
   setNutritionProtein,
   setNutritionServingBasis,
@@ -5610,6 +5631,7 @@ function ScanProductScreen({
   const theme = addScreenTheme(useAppTheme(), 'scan');
   const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
+  const nameInput = useRef<TextInput>(null);
   const cameraRef = useRef<CameraView>(null);
   const [currentStep, setCurrentStep] = useState<ScanProductStep>('barcodeScanner');
   const [previousStep, setPreviousStep] = useState<ScanProductStep | null>(null);
@@ -6431,10 +6453,24 @@ function ScanProductScreen({
                       <Ionicons name={appIcons.barcode} size={32} color={theme.primary} />
                     )}
                     <View style={styles.nutritionSummaryText}>
+                      {isSuggestedName && (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => nameInput.current?.focus()}
+                          style={styles.nameSuggestion}>
+                          <Ionicons name={appIcons.edit} size={14} color={theme.primary} />
+                          <Text accessibilityLiveRegion="polite" style={[styles.nameSuggestionText, { color: theme.primary }]}>
+                            {t('scanProduct.nameSuggestion')}
+                          </Text>
+                        </Pressable>
+                      )}
                       <TextInput
+                        ref={nameInput}
+                        selectTextOnFocus={isSuggestedName}
                         onChangeText={setNutritionProductName}
-                        placeholder={t('scanProduct.scannedProduct')}
-                        accessibilityLabel={t('scanProduct.scannedProduct')}
+                        placeholder={t('add.foodName')}
+                        accessibilityLabel={t('add.foodName')}
+                        accessibilityHint={isSuggestedName ? t('scanProduct.nameSuggestion') : undefined}
                         placeholderTextColor={theme.mutedText}
                         style={[styles.nutritionNameInput, { color: theme.text, borderColor: theme.cardBorder }]}
                         value={nutritionProductName}
@@ -8061,6 +8097,8 @@ const styles = StyleSheet.create({
   },
   nutritionThumbnail: { width: 60, height: 60, borderRadius: 10 },
   nutritionSummaryText: { flex: 1, gap: 3, minWidth: 0 },
+  nameSuggestion: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 24 },
+  nameSuggestionText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600' },
   nutritionNameInput: {
     minHeight: 44, borderBottomWidth: 1, padding: 0, fontSize: 16, fontWeight: '700',
   },
