@@ -19,17 +19,22 @@ export const raised = {
   borderBottomColor: 'rgba(0, 12, 42, 0.27)',
 } as const;
 
-export function GameBadge({ icon, tone, size = 36 }: { icon: Icon; tone: GameTone; size?: number }) {
+export function GameBadge({ icon, tone, size = 36, soft = false }: {
+  icon: Icon; tone: GameTone; size?: number; soft?: boolean;
+}) {
+  const { isDark } = useAppTheme();
   const [face, edge] = gameColors[tone];
+  const ink = soft ? (isDark ? { blue: "#92C5FF", green: "#78E4B9", rose: "#FF99B5", orange: "#FFBC76", violet: "#CCAAFF" }[tone] : edge) : "white";
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[styles.badge, { width: size, height: size, borderRadius: size * 0.34,
-        backgroundColor: face, borderBottomColor: edge, borderBottomWidth: Math.ceil(size / 14) }]}>
-      <View style={styles.gloss} />
-      <Ionicons color="white" name={icon} size={Math.round(size * 0.51)} />
+        backgroundColor: face, borderBottomColor: edge, borderBottomWidth: Math.ceil(size / 14) },
+        soft && { backgroundColor: face + (isDark ? "30" : "17"), borderWidth: 1, borderBottomWidth: 2, borderColor: face + "38" }]}>
+      <View style={[styles.gloss, soft && { opacity: 0.32 }]} />
+      <Ionicons color={ink} name={icon} size={Math.round(size * 0.51)} />
       <Svg width={size * 0.26} height={size * 0.26} viewBox="0 0 12 12"
         style={{ position: 'absolute', right: 2, top: 1 }}>
-        <Path d="M6 0Q6 6 12 6Q6 6 6 12Q6 6 0 6Q6 6 6 0" fill="#FFF6CE" />
+        <Path d="M6 0Q6 6 12 6Q6 6 6 12Q6 6 0 6Q6 6 6 0" fill={soft ? ink : "#FFF6CE"} />
       </Svg>
     </View>
   );

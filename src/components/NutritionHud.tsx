@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { appIcons } from '@/src/icons/appIcons';
@@ -11,29 +12,52 @@ export function NutritionHud({ totalCalories, dailyGoal, interactive = false }: 
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 360 || fontScale > 1.15;
   const remainingCalories = dailyGoal - totalCalories;
+  const fraction = goalFraction(totalCalories, dailyGoal);
+  const percent = dailyGoal > 0 ? Math.round(100 * totalCalories / dailyGoal) : 0;
+  const prefix = interactive ? "today" : "detail";
+  const size = compact ? 80 : 94;
+  const length = 2 * Math.PI * 42;
   return (
     <View style={styles.summit}>
-      <SummitScene prefix={interactive ? "today" : "detail"} progress={goalFraction(totalCalories, dailyGoal)} />
-      <View style={styles.summitTitle}>
-        <Ionicons name={appIcons.streakActive} size={17} color="#FFD572" />
-        <Text style={styles.summitLabel}>{t("scanMeal.calories")}</Text>
-        {interactive && <Ionicons name={appIcons.chevronForward} size={14} color="#CFFAF3" />}
+      <SummitScene prefix={prefix} progress={fraction} />
+      <View style={[styles.ring, { width: size, height: size }]}>
+        <Svg width={size} height={size} viewBox="0 0 100 100">
+          <Defs>
+            <SvgLinearGradient id={prefix + "-gold"} x1="0%" x2="90%" y1="10%" y2="95%">
+              <Stop offset="0" stopColor="#FFF395" />
+              <Stop offset="0.55" stopColor="#FFC347" />
+              <Stop offset="1" stopColor="#FF812E" />
+            </SvgLinearGradient>
+          </Defs>
+          <Circle cx={50} cy={50} r={48} fill="#062C35" />
+          <Circle cx={50} cy={50} r={42} stroke="#275661" strokeWidth={9} fill="none" />
+          {fraction > 0 && (
+            <Circle testID="energy-arc" cx={50} cy={50} r={42} fill="none"
+              stroke={`url(#${prefix}-gold)`} strokeWidth={9} strokeLinecap="round"
+              strokeDasharray={[length, length]} strokeDashoffset={length * (1 - fraction)}
+              transform="rotate(-90 50 50)" />
+          )}
+        </Svg>
+        <View style={[StyleSheet.absoluteFill, styles.ring]}>
+          <Ionicons name={appIcons.streakActive} size={compact ? 19 : 23} color="#FFD572" />
+          <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.percent, { fontSize: compact ? 16 : 19 }]}>{percent}%</Text>
+        </View>
       </View>
-      <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.score, compact && { fontSize: 32 }]}>
-        {totalCalories}<Text style={styles.target}> / {dailyGoal}</Text>
-      </Text>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={styles.summitTitle}>
+          <Text style={styles.summitLabel}>{t("scanMeal.calories")}</Text>
+          {interactive && <Ionicons name={appIcons.chevronForward} size={14} color="#CFFAF3" />}
+        </View>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.score, compact && { fontSize: 26 }]}>
+          {totalCalories}
+        </Text>
+        <Text style={styles.target}>/ {dailyGoal} kcal</Text>
+      </View>
       <Text style={[styles.balance, remainingCalories < 0 && { color: "#FFD099" }]}>
         {remainingCalories >= 0
           ? t("today.caloriesRemaining", { count: remainingCalories })
           : t("today.caloriesOver", { count: Math.abs(remainingCalories) })}
       </Text>
-      <View style={styles.meterRow}>
-        <View style={{ flex: 1 }}>
-          <ProgressMeter id="energy" value={totalCalories} goal={dailyGoal}
-            colors={["#FFAB38", "#FFE986"]} track="#082D36" height={13} />
-        </View>
-        <Text style={styles.percent}>{dailyGoal > 0 ? Math.round(100 * totalCalories / dailyGoal) : 0}%</Text>
-      </View>
     </View>
   );
 }
@@ -51,7 +75,7 @@ function SummitScene({ progress, prefix }: { progress: number; prefix: string })
           </SvgLinearGradient>
           <SvgLinearGradient id={prefix + "-mist"} x1="0%" y1="0%" x2="100%" y2="0%">
             <Stop offset="0" stopColor="#092E38" />
-            <Stop offset="0.46" stopColor="#0B4149" stopOpacity={0.97} />
+            <Stop offset="0.52" stopColor="#0B4149" stopOpacity={0.97} />
             <Stop offset="0.77" stopColor="#124950" stopOpacity={0} />
           </SvgLinearGradient>
         </Defs>
@@ -98,33 +122,46 @@ function goalFraction(value: number, goal: number) {
 }
 
 // Keep the fill independent of animation frames and SVG viewport sizing on Android.
-export function ProgressMeter({ id, value, goal, colors, track, height = 10 }: {
-  id: string; value: number; goal: number; colors: readonly [string, string]; track: string; height?: number;
+export function ProgressMeter({ id, value, goal, colors, track, height = 10, segments = 10 }: {
+  id: string; value: number; goal: number; colors: readonly [string, string]; track: string; height?: number; segments?: number;
 }) {
   const fraction = goalFraction(value, goal);
+  const gradient = "meter" + useId().replace(/[^a-z0-9]/gi, "");
+  const divisions = Math.min(24, Math.max(1, Math.round(segments)));
   return (
     <View testID={id} style={{ height, backgroundColor: track, borderRadius: height, overflow: "hidden" }}>
       <View testID={`${id}-fill`} style={{
         height, width: `${fraction * 100}%`, backgroundColor: colors[0],
         borderRadius: height, overflow: "hidden",
       }}>
-        <View style={{ height: "50%", backgroundColor: colors[1] }} />
-        <View style={{ position: "absolute", top: 1, left: 3, right: 3, height: 1, backgroundColor: "#FFFFFF80" }} />
+        <Svg width="100%" height={height}>
+          <Defs>
+            <SvgLinearGradient id={gradient} x1="0%" x2="100%" y1="0%" y2="0%">
+              <Stop offset="0" stopColor={colors[0]} />
+              <Stop offset="1" stopColor={colors[1]} />
+            </SvgLinearGradient>
+          </Defs>
+          <Rect width="100%" height={height} fill={`url(#${gradient})`} />
+          <Rect width="100%" height={2} y={1} fill="white" opacity={0.22} />
+        </Svg>
       </View>
-      {Array.from({ length: 9 }, (_, i) => (
-        <View key={i} style={{ position: "absolute", top: 0, left: `${(i+1)*10}%`, width: 1.5, height, backgroundColor: track, opacity: 0.7 }} />
+      {Array.from({ length: divisions - 1 }, (_, i) => (
+        <View key={i} style={{ position: "absolute", top: 0, left: `${(i+1)*100/divisions}%`, width: 1, height, backgroundColor: track, opacity: 0.48 }} />
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  summit: { padding: 17, gap: 5, backgroundColor: "#0A3A43" },
-  summitTitle: { flexDirection: "row", alignItems: "center", gap: 5 },
-  summitLabel: { fontSize: 14, color: "#ECFFFA", fontWeight: "700" },
-  score: { fontSize: 38, color: "white", fontWeight: "900", maxWidth: "72%", letterSpacing: -1 },
-  target: { fontSize: 18, color: "#C0DEDF", fontWeight: "600", letterSpacing: 0 },
-  balance: { color: "#ACF7D9", fontSize: 13, fontWeight: "700", maxWidth: "66%" },
-  meterRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
-  percent: { color: "#FFE597", fontSize: 14, fontWeight: "900" },
+  summit: {
+    flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 8,
+    padding: 14, paddingEnd: "33%", backgroundColor: "#0A3A43",
+  },
+  ring: { justifyContent: "center", alignItems: "center" },
+  summitTitle: { flexDirection: "row", alignItems: "center", gap: 3 },
+  summitLabel: { fontSize: 13, color: "#ECFFFA", fontWeight: "700", flexShrink: 1 },
+  score: { fontSize: 32, color: "white", fontWeight: "900", letterSpacing: -1 },
+  target: { fontSize: 13, color: "#C0DEDF", fontWeight: "600" },
+  balance: { width: "100%", color: "#ACF7D9", fontSize: 13, fontWeight: "700" },
+  percent: { maxWidth: "70%", color: "#FFF0BB", fontWeight: "900" },
 });

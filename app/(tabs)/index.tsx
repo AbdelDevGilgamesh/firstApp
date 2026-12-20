@@ -353,6 +353,7 @@ export default function HomeScreen() {
             contentContainerStyle={[darkStyles.content, { width }]}
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
             style={darkStyles.pageScrollView}
           >
           <View
@@ -377,7 +378,7 @@ export default function HomeScreen() {
               <View style={darkStyles.macroPanel}>
                 <MacroProgressBar
                   color={theme.today.accentBlue}
-                  gradientColors={["#2F6BFF", "#6FA8FF"]}
+                  gradientColors={["#345AE3", "#50BAFF"]}
                   goal={macroGoals.protein}
                   icon={appIcons.protein}
                   label={t("today.protein")}
@@ -386,7 +387,7 @@ export default function HomeScreen() {
                 />
                 <MacroProgressBar
                   color={theme.today.accentGreen}
-                  gradientColors={["#1FBF75", "#7DDFC0"]}
+                  gradientColors={["#0C996B", "#5ADFB8"]}
                   goal={macroGoals.carbs}
                   icon={appIcons.leaf}
                   label={t("today.carbs")}
@@ -395,7 +396,7 @@ export default function HomeScreen() {
                 />
                 <MacroProgressBar
                   color={theme.today.accentOrange}
-                  gradientColors={["#F2A531", "#F7D58B"]}
+                  gradientColors={["#EF8120", "#FFCB55"]}
                   goal={macroGoals.fat}
                   icon={appIcons.water}
                   label={t("today.fat")}
@@ -499,6 +500,7 @@ export default function HomeScreen() {
             contentContainerStyle={[darkStyles.content, { width }]}
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
             style={darkStyles.pageScrollView}
           >
             <WaterTracker
@@ -1125,17 +1127,17 @@ function WaterPreview({
       onPress={isUnlocked ? onOpen : () => router.push({ pathname: "/settings", params: { panel: "goals" } })}
       style={({ pressed }) => [
         darkStyles.waterPreviewCard,
-        { backgroundColor: palette.card, borderColor: theme.today.waterBorder },
+        { backgroundColor: theme.isDark ? "#10293D" : "#ECF7FF", borderColor: theme.today.waterBorder },
         pressed && darkStyles.quickPressed,
       ]}
     >
       <AppIllustration
         name="splash"
         size={128}
-        style={{ position: "absolute", end: -9, bottom: -19, opacity: theme.isDark ? 0.33 : 0.62 }}
+        style={{ position: "absolute", end: -9, bottom: -19, opacity: theme.isDark ? 0.23 : 0.38 }}
       />
       <View style={darkStyles.waterPreviewMainRow}>
-        <AppIllustration name="water" size={32} />
+        <GameBadge icon={appIcons.hydration} tone="blue" size={36} />
         <View style={{ flex: 1, gap: 3 }}>
           <View style={darkStyles.waterPreviewLabels}>
             <Text style={[darkStyles.waterPreviewTitle, { color: theme.text }]}>
@@ -1153,7 +1155,7 @@ function WaterPreview({
       </View>
       {isUnlocked && (
         <ProgressMeter id="water" value={stats.totalMl} goal={stats.goalMl} track={palette.soft}
-          colors={["#2583EA", "#69CBFF"]} height={7} />
+          colors={["#3066E9", "#34CDEC"]} height={9} segments={glassGoal} />
       )}
     </Pressable>
   );
@@ -1239,7 +1241,7 @@ function WaterTracker({
         <Text style={[darkStyles.waterText, { color: "#D5EEFF", maxWidth: "65%" }]}>
           {t("water.count", { count: round(stats.glasses), goal })} · {stats.progressPercent}%
         </Text>
-        <ProgressMeter id="water-log" value={stats.totalMl} goal={stats.goalMl}
+        <ProgressMeter id="water-log" segments={goal} value={stats.totalMl} goal={stats.goalMl}
           colors={["#23B5ED", "#80EAFF"]} track="#06283E" height={12} />
       </View>
       <View style={darkStyles.unitRow}>
@@ -1404,7 +1406,7 @@ function QuickAction({ icon, label, onPress, subtitle, tone }: {
       {({ pressed }) => (
         <>
           <View style={pressed && { transform: [{ translateY: 3 }, { scale: 0.94 }] }}>
-            <GameBadge icon={icon} size={49} tone={tone} />
+            <GameBadge icon={icon} size={49} tone={tone} soft />
           </View>
           <Text style={[darkStyles.quickButtonText, { color: theme.text }]}>{label}</Text>
         </>
@@ -1737,7 +1739,7 @@ const darkStyles = StyleSheet.create({
     flexWrap: "wrap",
     columnGap: 6,
   },
-  waterPreviewTitle: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
+  waterPreviewTitle: { fontSize: 14, lineHeight: 19, fontWeight: "800" },
   waterPreviewAmount: { fontSize: 16, lineHeight: 20, fontWeight: "600" },
   waterPreviewCaption: { fontSize: 12, lineHeight: 16 },
 

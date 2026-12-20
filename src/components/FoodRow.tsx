@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import {
   Animated,
   PanResponder,
+  useWindowDimensions,
   Pressable,
   StyleSheet,
   Text,
@@ -43,6 +44,8 @@ export function FoodRow({
 }: FoodRowProps) {
   const theme = useAppTheme();
   const isDark = variant === "dark";
+  const { width, fontScale } = useWindowDimensions();
+  const narrow = width < 370 || fontScale > 1.15;
   const { t } = useLanguage();
   const reducedMotion = useReducedMotion();
   const rowTheme = {
@@ -143,7 +146,7 @@ export function FoodRow({
       style={[
         styles.swipeContainer,
         {
-          backgroundColor: theme.danger,
+          backgroundColor: canSwipeDelete ? theme.danger : rowTheme.card,
           opacity: entrance,
           transform: [{ translateY: entranceTranslateY }],
         },
@@ -186,11 +189,18 @@ export function FoodRow({
           style={styles.rowPressable}
           wrapperStyle={styles.rowPressableWrapper}
         >
-          <FoodIcon name={entry.name} source={entry.source} size={46} />
+          <View style={[styles.foodSlot, {
+            backgroundColor: isDark ? "#2D403C" : "#FFF6DC",
+            borderColor: isDark ? "#95774D" : "#F0D6A2",
+          }]}>
+            <FoodIcon name={entry.name} source={entry.source} size={39} />
+            <MaterialCommunityIcons name="star-four-points" size={15} color={isDark ? "#FFD973" : "#DE9225"}
+              style={{ position: "absolute", top: -5, left: -4 }} />
+          </View>
           <View style={styles.nameGroup}>
             <Text
               ellipsizeMode="tail"
-              numberOfLines={1}
+              numberOfLines={narrow ? 2 : 1}
               style={[styles.name, { color: rowTheme.text }]}
             >
               {entry.name}
@@ -231,16 +241,15 @@ export function FoodRow({
               />
             </View>
           </View>
-          <View style={styles.trailing}>
+          <View style={[styles.trailing, narrow && canShowActions && styles.trailingCompact]}>
             <View style={styles.calorieGroup}>
               <Text style={[styles.calories, { color: rowTheme.calories }]}>
                 {entry.calories}
               </Text>
-              <Text
-                style={[styles.calorieLabel, { color: rowTheme.muted }]}
-              >
-                cal
-              </Text>
+              <View style={styles.energyUnit}>
+                <MaterialCommunityIcons name="fire" size={14} color={theme.today.accentOrange} />
+                <Text style={[styles.calorieLabel, { color: rowTheme.muted }]}>cal</Text>
+              </View>
             </View>
             {canShowActions ? (
               <Pressable
@@ -297,8 +306,8 @@ function MacroChip({
 const styles = StyleSheet.create({
   swipeContainer: {
     overflow: "hidden",
-    borderRadius: 24,
-    marginBottom: 12,
+    borderRadius: 20,
+    marginBottom: 2,
   },
   swipeDelete: {
     position: "absolute",
@@ -318,10 +327,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "900",
   },
+  foodSlot: {
+    width: 47, height: 47, alignItems: "center", justifyContent: "center",
+    borderRadius: 15, borderWidth: 1, borderBottomWidth: 3,
+  },
   row: {
     minHeight: 84,
     borderWidth: 1,
     borderRadius: 0,
+    borderBottomWidth: 3,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0,
     shadowRadius: 18,
@@ -337,7 +351,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   rowPressable: {
-    minHeight: 92,
+    minHeight: 84,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -414,6 +428,8 @@ const styles = StyleSheet.create({
     gap: 6,
     marginLeft: 2,
   },
+  trailingCompact: { flexDirection: "column", alignItems: "flex-end", gap: 2 },
+  energyUnit: { flexDirection: "row", alignItems: "center", gap: 2 },
   calorieGroup: {
     minWidth: 50,
     alignItems: "flex-end",
@@ -437,7 +453,7 @@ const styles = StyleSheet.create({
   },
   calories: {
     color: "#2E7D57",
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: "800",
   },
   caloriesDark: {

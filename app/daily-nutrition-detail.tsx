@@ -331,7 +331,7 @@ function MacroProgressCard({
           <Text style={[styles.macroPercent, { color }]}>{Math.round(progress * 100)}%</Text>
         </View>
       </View>
-      <ProgressMeter id={label} value={value} goal={goal} colors={[color, color]}
+      <ProgressMeter id={label} value={value} goal={goal} colors={[color, color === theme.today.accentBlue ? "#50BAFF" : color === theme.today.accentOrange ? "#FFCB55" : "#5ADFB8"]}
         track={theme.isDark ? '#30423C' : '#E9EDF0'} />
     </View>
   );
