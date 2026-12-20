@@ -13,6 +13,8 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'scanProduct.fallbackName': 'Product #{digits}',
+  'scanProduct.nameSuggestion': 'Suggested name · Tap to edit',
   'settings.walletUnavailable': 'Token change could not be confirmed. Check your balance.',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
@@ -447,6 +449,8 @@ const en: TranslationMap = {
 
 const fr: TranslationMap = {
   ...en,
+  'scanProduct.fallbackName': 'Produit #{digits}',
+  'scanProduct.nameSuggestion': 'Nom suggéré · Touchez pour modifier',
   'settings.walletUnavailable': 'Modification non confirmée. Vérifiez votre solde.',
   'common.save': 'Enregistrer',
   'common.cancel': 'Annuler',
@@ -630,6 +634,8 @@ const fr: TranslationMap = {
 
 const es: TranslationMap = {
   ...en,
+  'scanProduct.fallbackName': 'Producto #{digits}',
+  'scanProduct.nameSuggestion': 'Nombre sugerido · Toca para editar',
   'settings.walletUnavailable': 'Cambio sin confirmar. Revisa tu saldo.',
   'common.save': 'Guardar',
   'common.cancel': 'Cancelar',
@@ -796,6 +802,8 @@ const es: TranslationMap = {
 
 const ar: TranslationMap = {
   ...en,
+  'scanProduct.fallbackName': 'منتج #{digits}',
+  'scanProduct.nameSuggestion': 'اسم مقترح · اضغط للتعديل',
   'settings.walletUnavailable': 'تعذر تأكيد العملية. تحقق من رصيدك.',
   'common.save': 'حفظ',
   'common.cancel': 'إلغاء',
@@ -962,6 +970,8 @@ const ar: TranslationMap = {
 
 const zh: TranslationMap = {
   ...en,
+  'scanProduct.fallbackName': '商品 #{digits}',
+  'scanProduct.nameSuggestion': '建议名称 · 点击修改',
   'settings.walletUnavailable': '未能确认代币变动，请检查余额。',
   'common.save': '保存',
   'common.cancel': '取消',
@@ -1128,6 +1138,8 @@ const zh: TranslationMap = {
 
 const pt: TranslationMap = {
   ...en,
+  'scanProduct.fallbackName': 'Produto #{digits}',
+  'scanProduct.nameSuggestion': 'Nome sugerido · Toque para editar',
   'settings.walletUnavailable': 'Alteração não confirmada. Confira seu saldo.',
   'common.save': 'Salvar',
   'common.cancel': 'Cancelar',
@@ -1294,6 +1306,8 @@ const pt: TranslationMap = {
 
 const de: TranslationMap = {
   ...en,
+  'scanProduct.fallbackName': 'Produkt #{digits}',
+  'scanProduct.nameSuggestion': 'Namensvorschlag · Zum Ändern tippen',
   'settings.walletUnavailable': 'Änderung nicht bestätigt. Bitte Guthaben prüfen.',
   'common.save': 'Speichern',
   'common.cancel': 'Abbrechen',
