@@ -1,7 +1,11 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { appIcons } from '@/src/icons/appIcons';
+import { StarCoin } from '@/src/components/StarCoin';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { ComponentProps, PropsWithChildren } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
+import { ComponentProps, PropsWithChildren, useEffect, useRef } from 'react';
 import {
+  Animated,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -16,7 +20,7 @@ import {
 import { useLanguage } from '@/src/context/LanguageContext';
 import { useTokens } from '@/src/context/TokenContext';
 import { useAppTheme } from '@/src/theme/appTheme';
-import { designTypography, interaction, softShadow, headerPillColors } from '@/src/theme/designSystem';
+import { designTypography, interaction, softShadow } from '@/src/theme/designSystem';
 
 type AppCardProps = PropsWithChildren<{
   muted?: boolean;
@@ -159,32 +163,46 @@ export function AppChip({ active = false, children, style, tone = 'neutral' }: A
 }
 
 export function TokenPill() {
-  const theme = useAppTheme();
-  const { t } = useLanguage();
   const { tokenBalance } = useTokens();
+  const { t } = useLanguage();
+  const theme = useAppTheme();
+  const reducedMotion = useReducedMotion();
+  const pulse = useRef(new Animated.Value(1)).current;
+  const previousBalance = useRef(tokenBalance);
+
+  useEffect(() => {
+    if (previousBalance.current === tokenBalance) {
+      return;
+    }
+
+    previousBalance.current = tokenBalance;
+    if (reducedMotion) return;
+    const animation = Animated.sequence([
+      Animated.timing(pulse, { toValue: 1.14, duration: 95, useNativeDriver: true }),
+      Animated.spring(pulse, { toValue: 1, friction: 5, useNativeDriver: true }),
+    ]);
+    animation.start();
+    return () => {
+      animation.stop();
+      pulse.setValue(1);
+    };
+  }, [pulse, reducedMotion, tokenBalance]);
 
   return (
     <Pressable
-      accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
-      accessibilityRole="button"
+      accessibilityLabel={t('today.tokens', { count: tokenBalance })}
+      accessibilityRole='button'
       onPress={() => router.push({ pathname: '/settings', params: { panel: 'tokens' } })}
-      style={({ pressed }) => [
-        styles.tokenPill,
-        {
-          backgroundColor: headerPillColors.tokenBg,
-          borderColor: headerPillColors.tokenBorder,
-
-        },
-        pressed && styles.pressed,
-      ]}>
-      <View style={[styles.tokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-        <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
-      </View>
-      <Text style={[styles.tokenPillText, { color: headerPillColors.tokenText }]}>
-        {t('today.tokens', { count: tokenBalance })}
-      </Text>
-      <View style={[styles.tokenPlusButton, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-        <Ionicons color="#FFFFFF" name="add" size={18} />
+      style={({ pressed }) => [styles.tokenTarget, pressed && styles.tokenPressed]}
+    >
+      <View style={[styles.tokenBar, { backgroundColor: theme.token.background, borderColor: theme.token.border }]}>
+        <Animated.View style={{ transform: [{ scale: pulse }] }}>
+          <StarCoin />
+        </Animated.View>
+        <Text style={[styles.tokenText, { color: theme.token.text }]}>{tokenBalance}</Text>
+        <View style={styles.tokenPlus}>
+          <Ionicons color='#073D2D' name={appIcons.add} size={15} />
+        </View>
       </View>
     </Pressable>
   );
@@ -202,7 +220,7 @@ export function AppHeader({ onBack, showTokenPill = false, subtitle, title }: Ap
             accessibilityRole="button"
             onPress={onBack}
             style={({ pressed }) => [styles.headerBack, pressed && styles.pressed]}>
-            <Ionicons color={theme.primary} name="chevron-back" size={17} />
+            <Ionicons color={theme.primary} name={appIcons.chevronBack} size={17} />
             <Text style={[styles.headerBackText, { color: theme.primary }]}>{t('common.back')}</Text>
           </Pressable>
         ) : (
@@ -474,36 +492,30 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
   },
-  tokenPill: {
-    minHeight: 38,
+  tokenTarget: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
+  tokenPressed: { transform: [{ scale: 0.95 }] },
+  tokenBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 5,
+    paddingEnd: 5,
+    borderRadius: 20,
     borderWidth: 1,
-    borderRadius: 999,
-    paddingLeft: 10,
-    paddingRight: 0,
-    ...softShadow,
   },
-  tokenPillText: {
-    fontSize: 13,
-    fontWeight: '700',
+  tokenText: {
+    fontSize: 14,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
-  tokenCoin: {
-    width: 22,
-    height: 22,
+  tokenPlus: {
+    width: 17,
+    height: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 11,
-  },
-  tokenPlusButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: -1,
-    borderRadius: 18,
-    ...softShadow,
+    borderRadius: 6,
+    backgroundColor: '#78E6AE',
+    borderBottomWidth: 2,
+    borderBottomColor: '#30A979',
   },
   disabled: {
     opacity: interaction.disabled,

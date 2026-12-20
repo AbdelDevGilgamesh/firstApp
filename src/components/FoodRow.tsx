@@ -1,7 +1,8 @@
+import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { ComponentProps, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   Animated,
   PanResponder,
@@ -30,57 +31,6 @@ function formatMacro(value?: number) {
   return Math.round(Number(value ?? 0) * 10) / 10;
 }
 
-type FoodIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
-
-function getFoodIcon(name: string): FoodIconName {
-  const normalizedName = name.toLowerCase();
-
-  if (
-    normalizedName.includes("water") ||
-    normalizedName.includes("milk") ||
-    normalizedName.includes("juice")
-  ) {
-    return "cup-water";
-  }
-
-  if (
-    normalizedName.includes("rice") ||
-    normalizedName.includes("pasta") ||
-    normalizedName.includes("oat")
-  ) {
-    return "rice";
-  }
-
-  if (
-    normalizedName.includes("chicken") ||
-    normalizedName.includes("beef") ||
-    normalizedName.includes("tuna")
-  ) {
-    return "food-drumstick-outline";
-  }
-
-  if (
-    normalizedName.includes("apple") ||
-    normalizedName.includes("banana") ||
-    normalizedName.includes("fruit")
-  ) {
-    return "food-apple-outline";
-  }
-
-  if (normalizedName.includes("egg")) {
-    return "egg-outline";
-  }
-
-  if (
-    normalizedName.includes("salad") ||
-    normalizedName.includes("vegetable")
-  ) {
-    return "leaf";
-  }
-
-  return "silverware-fork-knife";
-}
-
 export function FoodRow({
   deleteMode = "swipe",
   entry,
@@ -96,8 +46,6 @@ export function FoodRow({
   const { t } = useLanguage();
   const reducedMotion = useReducedMotion();
   const rowTheme = {
-        avatar: theme.today.cardGreenIconBg,
-        avatarIcon: theme.today.foodIconGreen,
         border: theme.today.foodCardBorder,
         carbs: theme.primary,
         carbsChip: theme.primarySoft,
@@ -238,13 +186,7 @@ export function FoodRow({
           style={styles.rowPressable}
           wrapperStyle={styles.rowPressableWrapper}
         >
-          <View style={[styles.avatar, { backgroundColor: rowTheme.avatar }]}>
-            <MaterialCommunityIcons
-              color={rowTheme.avatarIcon}
-              name={getFoodIcon(entry.name)}
-              size={26}
-            />
-          </View>
+          <FoodIcon name={entry.name} source={entry.source} size={46} />
           <View style={styles.nameGroup}>
             <Text
               ellipsizeMode="tail"

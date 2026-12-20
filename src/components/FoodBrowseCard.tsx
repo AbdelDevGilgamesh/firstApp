@@ -1,3 +1,4 @@
+import { appIcons } from '@/src/icons/appIcons';
 import { FoodThumbnail, MacroBadgeGroup } from '@/src/components/FoodVisuals';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
@@ -37,7 +38,7 @@ export function FoodBrowseCard({
           borderColor: theme.cardBorder,
         },
       ]}>
-      <FoodThumbnail category={food.category} size={48} />
+      <FoodThumbnail name={food.name} source={food.source} category={food.category} size={48} />
 
       <View style={styles.content}>
         <Text ellipsizeMode="tail" numberOfLines={2} style={[styles.name, { color: theme.text }]}>
@@ -75,7 +76,7 @@ export function FoodBrowseCard({
             ]}>
             <Ionicons
               color={isFavorite ? theme.warning : theme.mutedText}
-              name={isFavorite ? 'star' : 'star-outline'}
+              name={isFavorite ? appIcons.saved : appIcons.saveFavorite}
               size={20}
             />
           </PressableScale>
@@ -88,7 +89,7 @@ export function FoodBrowseCard({
                 shadowColor: theme.primary,
               },
             ]}>
-            <Ionicons color="#FFFFFF" name="add" size={19} />
+            <Ionicons color="#FFFFFF" name={appIcons.add} size={19} />
           </View>
         </View>
       </View>

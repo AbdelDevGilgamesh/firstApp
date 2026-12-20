@@ -1,8 +1,12 @@
+import { appIcons } from '@/src/icons/appIcons';
+import { StarCoin } from '@/src/components/StarCoin';
+import { TokenPill } from '@/src/components/AppPrimitives';
+import { CategoryIcon } from '@/src/icons/FoodIcon';
 import { FoodThumbnail } from '@/src/components/FoodVisuals';
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designColors, designTypography, softShadow } from '@/src/theme/designSystem';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import {
   AudioModule,
   RecordingOptions,
@@ -15,7 +19,7 @@ import * as Haptics from 'expo-haptics';
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { loadProfileId } from '@/src/services/sessionProfile';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -24,6 +28,7 @@ import {
   AppState,
   FlatList,
   Image,
+  useWindowDimensions,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -75,8 +80,7 @@ import {
   MealVoiceTranscriptionError,
   transcribeMealVoiceRecording,
 } from '@/src/services/mealVoiceTranscriptionService';
-import { useAppTheme } from '@/src/theme/appTheme';
-import { headerPillColors } from '@/src/theme/designSystem';
+import { type AppTheme, useAppTheme } from '@/src/theme/appTheme';
 import { normalizeText, searchFoods } from '@/src/utils/foodSearch';
 import { MealPhotoEstimate } from '@/src/utils/mealPhotoEstimate';
 import { parseServingSize, scaleNutrition } from '@/src/utils/nutritionScaling';
@@ -104,8 +108,8 @@ const PRIORITY_CATEGORIES = [
   'Drinks',
   'Prepared meals',
 ];
-const CATEGORY_ICON_FALLBACK: ComponentProps<typeof Ionicons>['name'] = 'sparkles-outline';
 const MEAL_PHOTO_TOKEN_COST = 5;
+const BARCODE_SCAN_COST = 2;
 const AI_AUTOFILL_TOKEN_COST = 1;
 const DEFAULT_MEAL_LABELS = [
   'Breakfast',
@@ -130,6 +134,37 @@ const MEAL_VOICE_RECORDING_OPTIONS: RecordingOptions = {
 };
 
 type AddMode = 'find' | 'meal' | 'scan' | 'mealPhoto' | 'mealAi' | 'mealAiReview' | 'customAi';
+
+// Pale surfaces and darker action fills keep the same hue at different contrasts.
+const actionPalettes = {
+  scan:     { fill: '#215AC7', light: '#204EA8', dark: '#9CC5FF', soft: '#E2EDFF', deep: '#213354', panel: '#19253A' },
+  mealPhoto:{ fill: '#176B45', light: '#166342', dark: '#91E4B3', soft: '#DCF2E6', deep: '#193C2C', panel: '#182B21' },
+  meal:     { fill: '#AD4C13', light: '#913E0B', dark: '#FFB680', soft: '#FFE9D8', deep: '#492D1D', panel: '#30241D' },
+  customAi: { fill: '#6940CC', light: '#5932B3', dark: '#CBB5FF', soft: '#EDE5FF', deep: '#372953', panel: '#262136' },
+};
+
+function addScreenTheme(base: AppTheme, mode: AddMode): AppTheme {
+  if (mode === 'find') return base;
+  const palette = actionPalettes[mode === 'mealAi' || mode === 'mealAiReview' ? 'meal' : mode];
+  const primary = base.isDark ? palette.dark : palette.light;
+  const soft = base.isDark ? palette.deep : palette.soft;
+  const card = base.isDark ? palette.panel : '#FFFFFF';
+  return {
+    ...base,
+    primary,
+    primarySoft: soft,
+    actionFill: palette.fill,
+    card,
+    cardAlt: card,
+    cardBorder: primary + '38',
+    chipBackground: soft,
+    inputBackground: card,
+    surfaceMuted: soft,
+    mutedText: base.isDark ? '#D1CED6' : '#54515B',
+    text: base.isDark ? '#FAF9FC' : '#1E1C25',
+  };
+}
+
 type NutritionFactsStep = 'idle' | 'loading' | 'manualPaste' | 'review' | 'error';
 type VoiceInputState = 'idle' | 'requestingPermission' | 'recording' | 'transcribing' | 'error';
 type ScanMode = 'barcode' | 'nutritionLabel';
@@ -289,39 +324,6 @@ function getFoodKey(food: FoodDefinition) {
   return `${food.source}:${food.id}`;
 }
 
-function getCategoryIconName(category: string): ComponentProps<typeof Ionicons>['name'] {
-  const normalized = normalizeText(category);
-
-  if (normalized === 'all') {
-    return 'grid-outline';
-  }
-
-  if (normalized.includes('meat') || normalized.includes('seafood')) {
-    return 'restaurant-outline';
-  }
-
-  if (normalized.includes('grain') || normalized.includes('bakery')) {
-    return 'leaf-outline';
-  }
-
-  if (normalized.includes('dairy') || normalized.includes('egg')) {
-    return 'cafe-outline';
-  }
-
-  if (normalized.includes('fruit') || normalized.includes('vegetable')) {
-    return 'nutrition-outline';
-  }
-
-  if (normalized.includes('drink')) {
-    return 'water-outline';
-  }
-
-  if (normalized.includes('meal') || normalized.includes('moroccan')) {
-    return 'fast-food-outline';
-  }
-
-  return CATEGORY_ICON_FALLBACK;
-}
 
 function mapOnlineLookupProduct(product: OnlineProductLookupProduct): FoodDefinition {
   const serving = parseServingSize(product.servingSize);
@@ -402,6 +404,13 @@ type ProductValidationResult = {
   missingFields: string[];
   reason: string;
 };
+
+function usableProductName(value?: string | null) {
+  const name = value?.trim().replace(/\s+/g, ' ');
+  return name && !/^(?:(?:scanned|unknown|unnamed) )?(?:product|food|item)$|^(?:unknown|n\/a|null|undefined|[0-9 ]+)$/i.test(name)
+    ? name
+    : undefined;
+}
 
 type IncompleteScannedProduct = {
   barcode: string;
@@ -574,7 +583,8 @@ function mapOpenFoodFactsProduct(
 }
 
 export default function AddFoodScreen() {
-  const theme = useAppTheme();
+  const [activeMode, setActiveMode] = useState<AddMode>('find');
+  const theme = addScreenTheme(useAppTheme(), activeMode);
   const { language, t } = useLanguage();
   const { showDialog } = useAppDialog();
   const { showToast } = useToast();
@@ -590,7 +600,7 @@ export default function AddFoodScreen() {
     togglePinnedFood,
     updateFood,
   } = useCalories();
-  const { canSpendTokens, spendTokens, tokenBalance } = useTokens();
+  const { canSpendTokens, spendTokens } = useTokens();
   const surfaceStyle = {
     backgroundColor: theme.card,
     borderColor: theme.cardBorder,
@@ -605,9 +615,6 @@ export default function AddFoodScreen() {
     backgroundColor: theme.inputBackground,
     borderColor: theme.cardBorder,
     color: theme.text,
-  };
-  const chipStyle = {
-    backgroundColor: theme.chipBackground,
   };
   const textStyle = { color: theme.text };
   const mutedTextStyle = { color: theme.mutedText };
@@ -626,31 +633,6 @@ export default function AddFoodScreen() {
     router.push({ pathname: '/settings', params: { panel: 'tokens' } });
   }
 
-  function renderHeaderTokenPill() {
-    return (
-      <Pressable
-        accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
-        accessibilityRole="button"
-        onPress={openTokensPanel}
-        style={({ pressed }) => [
-          styles.scanTokenPill,
-          {
-            backgroundColor: headerPillColors.tokenBg,
-            borderColor: headerPillColors.tokenBorder,
-            shadowColor: theme.shadow,
-          },
-          pressed && styles.scanTokenPillPressed,
-        ]}>
-        <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-          <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
-        </View>
-        <Text style={[styles.scanTokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
-        <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-          <Ionicons name="add" size={18} color="#FFFFFF" />
-        </View>
-      </Pressable>
-    );
-  }
   const allFoods = useMemo(
     () => [
       ...DEFAULT_FOODS,
@@ -671,8 +653,8 @@ export default function AddFoodScreen() {
   }, [allFoods]);
 
   const [search, setSearch] = useState('');
+  const [focusSearch, setFocusSearch] = useState(false);
   const [searchSheetVisible, setSearchSheetVisible] = useState(false);
-  const [activeMode, setActiveMode] = useState<AddMode>('find');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [manualMode, setManualMode] = useState(false);
@@ -700,10 +682,10 @@ export default function AddFoodScreen() {
   const [customMealLabel, setCustomMealLabel] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [mealName, setMealName] = useState('');
-  const [committedMealName, setCommittedMealName] = useState('');
+  const [mealNameTouched, setMealNameTouched] = useState(false);
   const [savedMealId, setSavedMealId] = useState<string | null>(null);
-  const [isMealNameEditing, setIsMealNameEditing] = useState(true);
   const [ingredientSearch, setIngredientSearch] = useState('');
+  const [manualIngredientOpen, setManualIngredientOpen] = useState(false);
   const [selectedIngredient, setSelectedIngredient] = useState<FoodDefinition | null>(null);
   const [ingredientQuantity, setIngredientQuantity] = useState('');
   const [ingredientUnit, setIngredientUnit] = useState('');
@@ -719,6 +701,7 @@ export default function AddFoodScreen() {
   const [manualBarcode, setManualBarcode] = useState<string | null>(null);
   const [manualAddReturnContext, setManualAddReturnContext] = useState<ManualAddReturnContext | null>(null);
   const [scanFallbackRestore, setScanFallbackRestore] = useState<ScanFallbackRestore | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
   const [mealPhotoUri, setMealPhotoUri] = useState<string | null>(null);
   const [mealPhotoEstimateVisible, setMealPhotoEstimateVisible] = useState(false);
   const [mealPhotoAiEstimate, setMealPhotoAiEstimate] = useState<MealPhotoEstimate | null>(null);
@@ -733,7 +716,16 @@ export default function AddFoodScreen() {
   const [isExtractingNutritionText, setIsExtractingNutritionText] = useState(false);
   const [isSavingNutritionProduct, setIsSavingNutritionProduct] = useState(false);
   const [parsedNutritionFacts, setParsedNutritionFacts] = useState<ParsedNutritionFacts | null>(null);
-  const [nutritionProductName, setNutritionProductName] = useState('Scanned product');
+  const [labelName, setLabelName] = useState<string>();
+  const [editedName, setEditedName] = useState<string>();
+  const matchedProduct = incompleteScannedProduct?.barcode === nutritionFactsBarcode
+    ? incompleteScannedProduct : null;
+  const barcodeName = usableProductName(matchedProduct?.name);
+  const brand = usableProductName(matchedProduct?.brand);
+  const digits = nutritionFactsBarcode?.slice(-6) ?? '';
+  const suggestedName = barcodeName ?? labelName ??
+    (brand ? `${brand} #${digits}` : t('scanProduct.fallbackName', { digits }));
+  const nutritionProductName = editedName ?? suggestedName;
   const [nutritionCalories, setNutritionCalories] = useState('');
   const [nutritionProtein, setNutritionProtein] = useState('');
   const [nutritionCarbs, setNutritionCarbs] = useState('');
@@ -751,7 +743,6 @@ export default function AddFoodScreen() {
   const [voiceInputState, setVoiceInputState] = useState<VoiceInputState>('idle');
   const mealVoiceRecorder = useAudioRecorder(MEAL_VOICE_RECORDING_OPTIONS);
   const mealVoiceRecorderState = useAudioRecorderState(mealVoiceRecorder, 250);
-  const mealNameInputRef = useRef<TextInput>(null);
   const aiDescriptionInputRef = useRef<TextInput>(null);
   const activeModeRef = useRef(activeMode);
   const detailsOpenRef = useRef(detailsOpen);
@@ -854,13 +845,18 @@ export default function AddFoodScreen() {
     [mealVoiceRecorder],
   );
 
+  const rankedFoods = useMemo(() => {
+    return [...allFoods].sort((a, b) =>
+      (foodUsageCounts[getFoodKey(b)] ?? 0) - (foodUsageCounts[getFoodKey(a)] ?? 0));
+  }, [allFoods, foodUsageCounts]);
+
+  const previewFoods = useMemo(() => {
+    const pinned = allFoods.filter((food) => pinnedFoodKeys.includes(getFoodKey(food)));
+    return pinned.length ? pinned : rankedFoods.slice(0, 2);
+  }, [allFoods, pinnedFoodKeys, rankedFoods]);
+
   const visibleFoods = useMemo(() => {
     const query = search.trim();
-    const categoryFoods =
-      selectedCategory === 'All'
-        ? allFoods
-        : allFoods.filter((food) => food.category === selectedCategory);
-
     if (query) {
       return searchFoods({
         foods: allFoods,
@@ -872,16 +868,10 @@ export default function AddFoodScreen() {
       });
     }
 
-    const pinnedFoods = categoryFoods.filter((food) => pinnedFoodKeys.includes(getFoodKey(food)));
-
-    if (pinnedFoods.length > 0) {
-      return pinnedFoods;
-    }
-
-    return [...categoryFoods]
-      .sort((a, b) => (foodUsageCounts[getFoodKey(b)] ?? 0) - (foodUsageCounts[getFoodKey(a)] ?? 0))
-      .slice(0, 2);
-  }, [allFoods, foodUsageCounts, pinnedFoodKeys, search, selectedCategory]);
+    return selectedCategory === 'All'
+      ? rankedFoods
+      : rankedFoods.filter((food) => food.category === selectedCategory);
+  }, [allFoods, foodUsageCounts, rankedFoods, search, selectedCategory]);
 
   const isSearching = search.trim().length > 0;
   const resultsTitle = isSearching
@@ -896,6 +886,14 @@ export default function AddFoodScreen() {
     [calories, carbs, fat, name, protein, quantity, unit],
   );
   const hasValidFood = !hasErrors(foodErrors);
+  type FoodField = keyof typeof foodErrors;
+  const [visitedFields, setVisitedFields] = useState<Partial<Record<FoodField, boolean>>>({});
+  function markVisited(field: FoodField) {
+    if (activeMode === 'customAi') setVisitedFields(current => ({ ...current, [field]: true }));
+  }
+  function visibleError(field: FoodField) {
+    return activeMode === 'customAi' && !visitedFields[field] ? null : foodErrors[field];
+  }
   const hasValidCustomFood = hasValidFood;
   const ingredientErrors = useMemo(
     () =>
@@ -982,6 +980,14 @@ export default function AddFoodScreen() {
         }))
       : values.map((value) => ({ label: String(value), quantity: value, unit: activeUnit }));
   }, [manualMode, quantity, selectedFood, unit]);
+  const quickIngredients = useMemo(() => {
+    const recent = rankedFoods.filter(food => food.source !== 'meal' && foodUsageCounts[getFoodKey(food)] > 0);
+    const basics = ['rice', 'chicken_breast', 'eggs', 'tomato', 'olive_oil', 'salmon']
+      .map(id => DEFAULT_FOODS.find(food => food.id === id))
+      .filter((food): food is FoodDefinition => Boolean(food));
+    return Array.from(new Map([...recent.slice(0, 4), ...basics].map(food => [getFoodKey(food), food])).values()).slice(0, 7);
+  }, [rankedFoods, foodUsageCounts]);
+
   const ingredientResults = useMemo(() => {
     if (!ingredientSearch.trim()) {
       return [];
@@ -1062,7 +1068,7 @@ export default function AddFoodScreen() {
     resetMealPhotoFlow();
   }
 
-  function openFoodDetails(food: FoodDefinition) {
+  function openFoodDetails(food: FoodDefinition, amount = food.baseQuantity) {
     Keyboard.dismiss();
     setSearchSheetVisible(false);
     setManualAddReturnContext(null);
@@ -1071,20 +1077,31 @@ export default function AddFoodScreen() {
     setDetailsOpen(true);
     setManualMode(false);
     setName(food.name);
-    setQuantity(String(food.baseQuantity));
     setUnit(food.unit);
-    setCalories(String(food.baseCalories));
-    setProtein(String(food.protein));
-    setCarbs(String(food.carbs));
-    setFat(String(food.fat));
-    setSugar(food.sugar === undefined ? '' : String(food.sugar));
-    setSalt(food.salt === undefined ? '' : String(food.salt));
-    setSaturatedFat(food.saturatedFat === undefined ? '' : String(food.saturatedFat));
+    setQuantity(String(amount));
+    if (amount !== food.baseQuantity && food.baseQuantity > 0) {
+      applyNutritionRatio(food, amount / food.baseQuantity);
+    } else {
+      setCalories(String(food.baseCalories));
+      setProtein(String(food.protein));
+      setCarbs(String(food.carbs));
+      setFat(String(food.fat));
+      setSugar(food.sugar === undefined ? '' : String(food.sugar));
+      setSalt(food.salt === undefined ? '' : String(food.salt));
+      setSaturatedFat(food.saturatedFat === undefined ? '' : String(food.saturatedFat));
+    }
     setManualReviewSource(null);
     setOriginalAiBase(null);
     const nextMealLabel = getMealLabelState();
     setMealLabel(nextMealLabel.selected);
     setCustomMealLabel(nextMealLabel.custom);
+  }
+
+  function openSearchSheet(category = 'All', focus = false) {
+    setSearch('');
+    setSelectedCategory(category);
+    setFocusSearch(focus);
+    setSearchSheetVisible(true);
   }
 
   function closeSearchSheet({ clearSearch = false }: { clearSearch?: boolean } = {}) {
@@ -1382,15 +1399,18 @@ export default function AddFoodScreen() {
   }
 
   function openMealBuilderManually() {
+    setMealNameTouched(false);
     resetAiAutofill();
     setActiveMode('meal');
   }
 
   function openCustomFoodManually() {
-    resetAiAutofill();
+    Keyboard.dismiss();
     setManualAddReturnContext(null);
     setScanFallbackRestore(null);
-    openManualDetails();
+    setVisitedFields({});
+    openManualDetails({ name: '' });
+    setQuantity('100');
   }
 
   function openManualDetails(prefill?: { barcode?: string; name?: string }) {
@@ -1454,8 +1474,6 @@ export default function AddFoodScreen() {
     }));
 
     setMealName(draft.title);
-    setCommittedMealName(draft.title);
-    setIsMealNameEditing(false);
     setMealIngredients(nextIngredients);
     resetIngredientForm();
     resetAiAutofill();
@@ -1925,24 +1943,11 @@ export default function AddFoodScreen() {
     return 'found' as const;
   }
 
-  async function handleAddReviewedProduct() {
-    if (!pendingScannedFood) {
-      return;
-    }
-
-    if (!canSpendTokens(2)) {
-      showNotEnoughTokensAlert();
-      return;
-    }
-
-    const product = pendingScannedFood;
-    if (!(await spendTokens(2, 'scan_food'))) {
-      showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-      return;
-    }
+  function handleAddReviewedProduct(amount: number) {
+    if (!pendingScannedFood) return;
     setPendingScannedFood(null);
     setActiveMode('find');
-    openFoodDetails(product);
+    openFoodDetails(pendingScannedFood, amount);
   }
 
   function handleDismissReviewedProduct() {
@@ -2129,11 +2134,6 @@ export default function AddFoodScreen() {
       setMealPhotoAiEstimate(toMealPhotoEstimate(visionEstimate));
       setMealPhotoEstimateVisible(true);
       setMealPhotoEstimateError(null);
-      showToast({
-        title: t('scanMeal.reviewEstimate'),
-        message: 'Review the estimate before saving.',
-        type: 'success',
-      });
     } catch (error) {
       const copy = getMealPhotoFailureCopy(error);
       setMealPhotoEstimateError(copy.message);
@@ -2157,7 +2157,8 @@ export default function AddFoodScreen() {
     setIsExtractingNutritionText(false);
     setIsSavingNutritionProduct(false);
     setParsedNutritionFacts(null);
-    setNutritionProductName('Scanned product');
+    setEditedName(undefined);
+    setLabelName(undefined);
     setNutritionCalories('');
     setNutritionProtein('');
     setNutritionCarbs('');
@@ -2187,7 +2188,10 @@ export default function AddFoodScreen() {
     setNutritionFactsOcrMessage(null);
     setNutritionFactsError(null);
     setParsedNutritionFacts(null);
-    setNutritionProductName('Scanned product');
+    if (barcode !== nutritionFactsBarcode) {
+      setEditedName(undefined);
+      setLabelName(undefined);
+    }
     setNutritionCalories('');
     setNutritionProtein('');
     setNutritionCarbs('');
@@ -2216,9 +2220,8 @@ export default function AddFoodScreen() {
     setNutritionFactsStep('review');
   }
 
-  async function handleNutritionLabelImageSelected(imageUri: string) {
+  async function handleNutritionLabelImageSelected(imageUri: string, barcode = nutritionFactsBarcode) {
     setNutritionFactsImageUri(imageUri);
-    setNutritionProductName('Scanned product');
     setNutritionFactsText('');
     setNutritionFactsOcrMessage(null);
     setNutritionFactsError(null);
@@ -2234,9 +2237,12 @@ export default function AddFoodScreen() {
     try {
       const visionResult = await parseNutritionLabelImage({
         imageUri,
-        productName: nutritionProductName,
-        barcode: nutritionFactsBarcode,
+        productName: incompleteScannedProduct?.barcode === barcode
+          ? usableProductName(incompleteScannedProduct.name) : undefined,
+        barcode,
       });
+      const detectedName = usableProductName(visionResult.productName);
+      if (detectedName && visionResult.confidence !== 'low') setLabelName(detectedName);
       const hasUsableRequiredValue =
         visionResult.parsed.calories !== undefined ||
         [visionResult.parsed.protein, visionResult.parsed.carbs, visionResult.parsed.fat].filter(
@@ -2253,10 +2259,6 @@ export default function AddFoodScreen() {
           type: 'warning',
         });
         return;
-      }
-
-      if (visionResult.productName) {
-        setNutritionProductName(visionResult.productName);
       }
 
       setNutritionFactsText(visionResult.notes.join('\n'));
@@ -2360,7 +2362,7 @@ export default function AddFoodScreen() {
       return;
     }
 
-    await handleNutritionLabelImageSelected(imageUri);
+    await handleNutritionLabelImageSelected(imageUri, barcode);
   }
 
   function handleParseNutritionFactsText() {
@@ -2390,11 +2392,6 @@ export default function AddFoodScreen() {
       !isReviewNumberInRange(nutritionFat, 0, 100)
     ) {
       Alert.alert('Nutrition incomplete', 'Complete the missing nutrition values to save this product.');
-      return;
-    }
-
-    if (!canSpendTokens(2)) {
-      showNotEnoughTokensAlert();
       return;
     }
 
@@ -2446,10 +2443,6 @@ export default function AddFoodScreen() {
       const cachedFood = templateToFoodDefinition(cachedTemplate);
 
       await saveScannedFoodToSupabase(nutritionFactsBarcode, cachedFood);
-      if (!(await spendTokens(2, 'scan_food'))) {
-        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-        return;
-      }
       resetNutritionFactsFlow();
       setPendingScannedFood(cachedFood);
       showToast({
@@ -2537,15 +2530,19 @@ export default function AddFoodScreen() {
     }
   }
 
-  function updateFromRatio(nextRatio: number) {
-    if (!selectedFood || !Number.isFinite(nextRatio)) {
-      return;
-    }
+  function applyNutritionRatio(food: FoodDefinition, ratio: number) {
+    setCalories(String(round(food.baseCalories * ratio, 0)));
+    setProtein(String(round(food.protein * ratio)));
+    setCarbs(String(round(food.carbs * ratio)));
+    setFat(String(round(food.fat * ratio)));
+    const optional = (value?: number) => value == null ? '' : String(round(value * ratio));
+    setSugar(optional(food.sugar));
+    setSalt(optional(food.salt));
+    setSaturatedFat(optional(food.saturatedFat));
+  }
 
-    setCalories(String(round(selectedFood.baseCalories * nextRatio, 0)));
-    setProtein(String(round(selectedFood.protein * nextRatio)));
-    setCarbs(String(round(selectedFood.carbs * nextRatio)));
-    setFat(String(round(selectedFood.fat * nextRatio)));
+  function updateFromRatio(nextRatio: number) {
+    if (selectedFood && Number.isFinite(nextRatio)) applyNutritionRatio(selectedFood, nextRatio);
   }
 
   function updateIngredientFromRatio(nextRatio: number) {
@@ -2694,6 +2691,7 @@ export default function AddFoodScreen() {
   }
 
   function resetIngredientForm() {
+    setManualIngredientOpen(false);
     setSelectedIngredient(null);
     setIngredientSearch('');
     setIngredientQuantity('');
@@ -2705,30 +2703,17 @@ export default function AddFoodScreen() {
     setEditingIngredientIndex(null);
   }
 
-  function startMealNameEdit() {
-    setIsMealNameEditing(true);
-    setTimeout(() => {
-      mealNameInputRef.current?.focus();
-    }, 50);
-  }
-
-  function finishMealNameEdit() {
-    const trimmedName = mealName.trim();
-
-    if (!trimmedName) {
-      setMealName(committedMealName);
-      setIsMealNameEditing(!committedMealName);
-      return;
-    }
-
-    if (mealNameError) {
-      setIsMealNameEditing(true);
-      return;
-    }
-
-    setMealName(trimmedName);
-    setCommittedMealName(trimmedName);
-    setIsMealNameEditing(false);
+  function clearLoggedMeal() {
+    const nextLabel = getMealLabelState();
+    setMealName('');
+    setMealNameTouched(false);
+    setSavedMealId(null);
+    setMealIngredients([]);
+    resetIngredientForm();
+    setMealLabel(nextLabel.selected);
+    setCustomMealLabel(nextLabel.custom);
+    resetAiAutofill();
+    setActiveMode('find');
   }
 
   function handleAddIngredient() {
@@ -2755,6 +2740,11 @@ export default function AddFoodScreen() {
       baseFat: activeIngredient.fat,
     };
 
+    commitIngredient(nextIngredient);
+  }
+
+  function commitIngredient(nextIngredient: MealIngredient) {
+    Keyboard.dismiss();
     setMealIngredients((current) => {
       if (editingIngredientIndex === null) {
         return [...current, nextIngredient];
@@ -2768,6 +2758,11 @@ export default function AddFoodScreen() {
   }
 
   function handleEditIngredient(ingredient: MealIngredient, index: number) {
+    if (ingredient.foodId.startsWith('custom:manual-')) {
+      setEditingIngredientIndex(index);
+      setManualIngredientOpen(true);
+      return;
+    }
     const ingredientFood: FoodDefinition = {
       id: ingredient.foodId,
       name: ingredient.name,
@@ -2829,9 +2824,7 @@ export default function AddFoodScreen() {
       fat: round(mealTotals.fat),
     });
     setSavedMealId(nextMeal.supabaseId ?? nextMeal.id);
-    setCommittedMealName(nextMeal.name);
     setMealName(nextMeal.name);
-    setIsMealNameEditing(false);
     if (!(await spendTokens(1, 'add_meal'))) {
       showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
       return;
@@ -2877,6 +2870,7 @@ export default function AddFoodScreen() {
               baseFat: round(totals.fat),
               mealLabel: effectiveMealLabel,
             });
+            clearLoggedMeal();
             showToast({
               title: 'Added to today',
               message: `${mealNameForLog} was added to your daily log.`,
@@ -2936,10 +2930,8 @@ export default function AddFoodScreen() {
         fat: round(nextTotals.fat),
       });
       setSavedMealId(nextMeal.supabaseId ?? nextMeal.id);
-      setCommittedMealName(nextMeal.name);
       setMealName(nextMeal.name);
       setMealIngredients(nextIngredients);
-      setIsMealNameEditing(false);
       if (!(await spendTokens(1, 'add_meal'))) {
         showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
         return;
@@ -2951,6 +2943,7 @@ export default function AddFoodScreen() {
   }
 
   async function handleAddMealToToday() {
+    if (isSaving) return;
     if (!hasValidMeal) {
       Alert.alert('Check meal', 'Enter a valid meal name and add at least one ingredient.');
       return;
@@ -2961,39 +2954,41 @@ export default function AddFoodScreen() {
       return;
     }
 
-    await addFood({
-      name: mealName.trim(),
-      foodKey: `meal:${mealName.trim().toLowerCase()}`,
-      source: 'meal',
-      calories: Math.round(mealTotals.calories),
-      quantity: '1 meal',
-      quantityValue: 1,
-      unit: 'meal',
-      protein: round(mealTotals.protein),
-      carbs: round(mealTotals.carbs),
-      fat: round(mealTotals.fat),
-      baseQuantity: 1,
-      baseCalories: Math.round(mealTotals.calories),
-      baseProtein: round(mealTotals.protein),
-      baseCarbs: round(mealTotals.carbs),
-      baseFat: round(mealTotals.fat),
-      mealLabel: effectiveMealLabel,
-    });
-    if (!(await spendTokens(1, 'add_meal'))) {
-      showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-      return;
+    setIsSaving(true);
+    try {
+      await addFood({
+        name: mealName.trim(),
+        foodKey: `meal:${mealName.trim().toLowerCase()}`,
+        source: 'meal',
+        calories: Math.round(mealTotals.calories),
+        quantity: '1 meal',
+        quantityValue: 1,
+        unit: 'meal',
+        protein: round(mealTotals.protein),
+        carbs: round(mealTotals.carbs),
+        fat: round(mealTotals.fat),
+        baseQuantity: 1,
+        baseCalories: Math.round(mealTotals.calories),
+        baseProtein: round(mealTotals.protein),
+        baseCarbs: round(mealTotals.carbs),
+        baseFat: round(mealTotals.fat),
+        mealLabel: effectiveMealLabel,
+      });
+      // The entry is already logged even if the wallet update needs attention.
+      clearLoggedMeal();
+      if (!(await spendTokens(1, 'add_meal'))) {
+        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
+        return;
+      }
+      router.push('/');
+    } finally {
+      setIsSaving(false);
     }
-    router.push('/');
   }
 
   async function handleSaveCustomFood() {
     if (!hasValidCustomFood) {
       Alert.alert('Check custom food', 'Fix the highlighted fields before saving.');
-      return;
-    }
-
-    if (manualBarcode && !canSpendTokens(2)) {
-      showNotEnoughTokensAlert();
       return;
     }
 
@@ -3017,10 +3012,6 @@ export default function AddFoodScreen() {
 
     if (manualBarcode) {
       await saveScannedFoodToSupabase(manualBarcode, nextFood);
-      if (!(await spendTokens(2, 'scan_food'))) {
-        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-        return;
-      }
     }
 
     setSelectedFood(nextFood);
@@ -3036,11 +3027,6 @@ export default function AddFoodScreen() {
       return;
     }
 
-    if (manualBarcode && !canSpendTokens(2)) {
-      showNotEnoughTokensAlert();
-      return;
-    }
-
     setIsSaving(true);
 
     try {
@@ -3052,10 +3038,12 @@ export default function AddFoodScreen() {
       const optionalSugar = toOptionalFormNumber(sugar);
       const optionalSalt = toOptionalFormNumber(salt);
       const optionalSaturatedFat = toOptionalFormNumber(saturatedFat);
+      // An edited scan is hydrated as a custom food. Keep its original origin and key.
+      const editedScan = editingEntry?.source === 'barcode' || editingEntry?.source === 'meal_photo';
       const input = {
         name,
-        foodKey: selectedFood ? getFoodKey(selectedFood) : manualBarcode ? `barcode:${manualBarcode}` : undefined,
-        source: selectedFood?.source ?? (manualBarcode ? 'barcode' : manualMode ? 'manual' : undefined),
+        foodKey: editedScan ? editingEntry.foodKey : selectedFood ? getFoodKey(selectedFood) : manualBarcode ? `barcode:${manualBarcode}` : undefined,
+        source: editedScan ? editingEntry.source : selectedFood?.source ?? (manualBarcode ? 'barcode' : manualMode ? 'manual' : undefined),
         calories: baseCalories,
         quantity: `${baseQuantity} ${unit.trim()}`,
         quantityValue: baseQuantity,
@@ -3100,10 +3088,6 @@ export default function AddFoodScreen() {
           };
 
           await saveScannedFoodToSupabase(manualBarcode, scannedFood);
-          if (!(await spendTokens(2, 'scan_food'))) {
-            showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-            return;
-          }
         }
         resetForm();
       }
@@ -3125,7 +3109,8 @@ export default function AddFoodScreen() {
           onPress={() => openFoodDetails(food)}
           style={({ pressed }) => [styles.foodResultMain, pressed && styles.foodResultPressed]}>
           <View style={styles.foodResultHeader}>
-            <Text style={[styles.foodResultName, textStyle]}>{food.name}</Text>
+            <FoodThumbnail name={food.name} source={food.source} category={food.category} size={32} />
+          <Text style={[styles.foodResultName, textStyle]}>{food.name}</Text>
             <Text style={[styles.foodResultCalories, { color: theme.success }]}>{food.baseCalories} cal</Text>
           </View>
           <Text style={[styles.foodResultMeta, mutedTextStyle]}>
@@ -3180,7 +3165,7 @@ export default function AddFoodScreen() {
           styles.dropdownResultRow,
           pressed && styles.foodResultPressed,
         ]}>
-        <FoodThumbnail category={food.category} size={40} />
+        <FoodThumbnail name={food.name} source={food.source} category={food.category} size={40} />
         <View style={styles.dropdownFoodMain}>
           <Text numberOfLines={1} style={[styles.dropdownFoodName, textStyle]}>
             {food.name}
@@ -3209,26 +3194,25 @@ export default function AddFoodScreen() {
             { backgroundColor: isPinned ? theme.actionFill : theme.chipBackground },
             pressed && styles.pinButtonPressed,
           ]}>
-          <Ionicons name={isPinned ? 'star' : 'star-outline'} color={isPinned ? '#FFFFFF' : theme.mutedText} size={20} />
+          <Ionicons name={isPinned ? appIcons.saved : appIcons.saveFavorite} color={isPinned ? '#FFFFFF' : theme.mutedText} size={20} />
         </Pressable>
       </Pressable>
     );
   }
 
-  function renderIngredientSearchResult({ item: food }: { item: FoodDefinition }) {
+  function renderIngredientSearchResult(food: FoodDefinition) {
     return (
       <Pressable
+        key={getFoodKey(food)}
         accessibilityRole="button"
         onPress={() => openIngredientDetails(food)}
-        style={({ pressed }) => [styles.ingredientResult, surfaceStyle, pressed && styles.foodResultPressed]}>
-        <View style={styles.foodResultHeader}>
-          <Text style={[styles.foodResultName, textStyle]}>{food.name}</Text>
-          <Text style={[styles.foodResultCalories, { color: theme.success }]}>{food.baseCalories} cal</Text>
+        style={({ pressed }) => [styles.recipeLine, { borderColor: theme.cardBorder }, pressed && styles.buttonPressed]}>
+        <FoodThumbnail name={food.name} source={food.source} category={food.category} size={36} />
+        <View style={styles.flexField}>
+          <Text style={[styles.recipeItemName, textStyle]}>{food.name}</Text>
+          <Text style={[styles.recipeMeta, mutedTextStyle]}>{food.baseQuantity} {food.unit} · {food.baseCalories} kcal</Text>
         </View>
-        <Text style={[styles.foodResultMeta, mutedTextStyle]}>
-          {food.category} · per {food.baseQuantity}
-          {food.unit}
-        </Text>
+        <Ionicons name={appIcons.chevronForward} color={theme.primary} size={18} />
       </Pressable>
     );
   }
@@ -3267,7 +3251,7 @@ export default function AddFoodScreen() {
         <KeyboardAvoidingView
           behavior={Platform.select({ ios: 'padding', android: undefined })}
           style={styles.keyboardView}>
-          <Screen scroll={false}>
+          <Screen scroll={false} tint={theme.warning}>
             <View style={styles.scanProductScreen}>
               <View style={styles.scanFixedHeader}>
                 <View style={styles.scanHeaderTopRow}>
@@ -3275,10 +3259,10 @@ export default function AddFoodScreen() {
                     accessibilityRole="button"
                     onPress={() => setActiveMode('find')}
                     style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                    <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                    <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                     <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                   </Pressable>
-                  {renderHeaderTokenPill()}
+                  <TokenPill />
                 </View>
                 <View style={styles.scanHeaderTextBlock}>
                   <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.buildMeal')}</Text>
@@ -3293,9 +3277,9 @@ export default function AddFoodScreen() {
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}>
-                <View style={[styles.buildMealCompactBadge, { backgroundColor: theme.successSoft }]}>
-                  <Ionicons name="sparkles-outline" size={14} color={theme.success} />
-                  <Text style={[styles.buildMealCompactBadgeText, { color: theme.successDark }]}>
+                <View style={[styles.buildMealCompactBadge, { backgroundColor: theme.primarySoft }]}>
+                  <Ionicons name={appIcons.ai} size={14} color={theme.primary} />
+                  <Text style={[styles.buildMealCompactBadgeText, { color: theme.primary }]}>
                     AI meal builder
                   </Text>
                 </View>
@@ -3312,8 +3296,8 @@ export default function AddFoodScreen() {
                   />
                   <View style={styles.mealComposerFooter}>
                     <View style={styles.mealComposerMeta}>
-                      <View style={[styles.mealComposerPill, { backgroundColor: theme.success + '10' }]}>
-                        <Ionicons name="sparkles-outline" size={15} color={theme.success} />
+                      <View style={[styles.mealComposerPill, { backgroundColor: theme.primary + '10' }]}>
+                        <Ionicons name={appIcons.ai} size={15} color={theme.primary} />
                         <Text style={[styles.mealComposerPillText, { color: theme.mutedText }]}>
                           Editable before saving
                         </Text>
@@ -3334,21 +3318,21 @@ export default function AddFoodScreen() {
                           backgroundColor:
                             voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission'
                               ? theme.chipBackground
-                              : theme.successSoft,
+                              : theme.primarySoft,
                         },
                         pressed && voiceInputState === 'idle' ? styles.buttonPressed : null,
                       ]}>
                       {voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission' ? (
-                        <ActivityIndicator color={theme.success} size="small" />
+                        <ActivityIndicator color={theme.primary} size="small" />
                       ) : (
-                        <Ionicons name="mic-outline" size={20} color={theme.success} />
+                        <Ionicons name={appIcons.voice} size={20} color={theme.primary} />
                       )}
                     </Pressable>
                   </View>
                   {voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission' ? (
                     <Text
                       accessibilityLiveRegion="polite"
-                      style={[styles.mealVoiceInlineStatus, { color: theme.successDark }]}>
+                      style={[styles.mealVoiceInlineStatus, { color: theme.primary }]}>
                       {voiceInputState === 'transcribing' ? t('mealVoice.transcribing') : 'Preparing microphone...'}
                     </Text>
                   ) : null}
@@ -3441,10 +3425,10 @@ export default function AddFoodScreen() {
                     onPress={handleGenerateAiMeal}
                     style={({ pressed }) => [
                       styles.buildMealGenerateButton,
-                      { backgroundColor: canGenerate ? theme.actionFill : theme.chipBackground, shadowColor: theme.success },
+                      { backgroundColor: canGenerate ? theme.actionFill : theme.chipBackground, shadowColor: theme.primary },
                       pressed && canGenerate ? styles.buttonPressed : null,
                     ]}>
-                    <Ionicons name="sparkles-outline" size={18} color={canGenerate ? '#FFFFFF' : theme.mutedText} />
+                    <Ionicons name={appIcons.ai} size={18} color={canGenerate ? '#FFFFFF' : theme.mutedText} />
                     <Text style={[styles.buildMealGenerateText, { color: canGenerate ? '#FFFFFF' : theme.mutedText }]}>
                       {isGeneratingAiAutofill
                         ? t('ai.creatingEstimate')
@@ -3466,8 +3450,8 @@ export default function AddFoodScreen() {
                       { backgroundColor: theme.card, borderColor: theme.cardBorder },
                       pressed && styles.buttonPressed,
                     ]}>
-                    <Ionicons name="create-outline" size={18} color={theme.text} />
-                    <Text style={[styles.buildMealManualText, { color: theme.text }]}>{t('ai.buildManually')}</Text>
+                    <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
+                    <Text style={[styles.buildMealManualText, { color: theme.primary }]}>{t('ai.buildManually')}</Text>
                   </Pressable>
                 </View>
 
@@ -3496,7 +3480,7 @@ export default function AddFoodScreen() {
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen scroll={false}>
+        <Screen scroll={false} tint={theme.purple}>
           <View style={styles.scanProductScreen}>
             <View style={styles.scanFixedHeader}>
               <View style={styles.scanHeaderTopRow}>
@@ -3504,10 +3488,10 @@ export default function AddFoodScreen() {
                   accessibilityRole="button"
                   onPress={() => setActiveMode('find')}
                   style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                  <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                  <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                   <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                 </Pressable>
-                {renderHeaderTokenPill()}
+                <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
                 <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.addCustom')}</Text>
@@ -3522,8 +3506,8 @@ export default function AddFoodScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}>
               <View style={styles.buildMealIntroRow}>
-                <View style={[styles.buildMealIntroIcon, { backgroundColor: theme.success + '18' }]}>
-                  <Ionicons name="sparkles-outline" size={16} color={theme.success} />
+                <View style={[styles.buildMealIntroIcon, { backgroundColor: theme.primary + '18' }]}>
+                  <Ionicons name={appIcons.ai} size={16} color={theme.primary} />
                 </View>
                 <View style={styles.buildMealIntroCopy}>
                   <Text style={[styles.buildMealIntroTitle, { color: theme.text }]}>AI food builder</Text>
@@ -3546,8 +3530,8 @@ export default function AddFoodScreen() {
                   value={aiDescription}
                 />
                 <View style={styles.mealComposerFooter}>
-                  <View style={[styles.mealComposerPill, { backgroundColor: theme.success + '10' }]}>
-                    <Ionicons name="checkmark-circle-outline" size={15} color={theme.success} />
+                  <View style={[styles.mealComposerPill, { backgroundColor: theme.primary + '10' }]}>
+                    <Ionicons name={appIcons.confirmed} size={15} color={theme.primary} />
                     <Text style={[styles.mealComposerPillText, { color: theme.mutedText }]}>
                       Editable before saving
                     </Text>
@@ -3583,11 +3567,11 @@ export default function AddFoodScreen() {
                     styles.buildMealGenerateButton,
                     {
                       backgroundColor: canGenerate ? theme.actionFill : theme.chipBackground,
-                      shadowColor: theme.success,
+                      shadowColor: theme.primary,
                     },
                     pressed && canGenerate ? styles.buttonPressed : null,
                   ]}>
-                  <Ionicons name="sparkles-outline" size={18} color={canGenerate ? '#FFFFFF' : theme.mutedText} />
+                  <Ionicons name={appIcons.ai} size={18} color={canGenerate ? '#FFFFFF' : theme.mutedText} />
                   <Text style={[styles.buildMealGenerateText, { color: canGenerate ? '#FFFFFF' : theme.mutedText }]}>
                     {isGeneratingAiAutofill
                       ? t('ai.creatingEstimate')
@@ -3611,8 +3595,8 @@ export default function AddFoodScreen() {
                     { backgroundColor: theme.card, borderColor: theme.cardBorder },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={18} color={theme.text} />
-                  <Text style={[styles.buildMealManualText, { color: theme.text }]}>{t('ai.addManually')}</Text>
+                  <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
+                  <Text style={[styles.buildMealManualText, { color: theme.primary }]}>{t('ai.addManually')}</Text>
                 </Pressable>
               </View>
 
@@ -3631,9 +3615,9 @@ export default function AddFoodScreen() {
               {aiFoodResult ? (
                 <View style={[styles.aiFoodResultPanel, { backgroundColor: theme.card, shadowColor: theme.shadow }]}>
                   <View style={styles.aiFoodResultBadgeRow}>
-                    <View style={[styles.aiFoodResultBadge, { backgroundColor: theme.success + '12' }]}>
-                      <Ionicons name="sparkles-outline" size={13} color={theme.success} />
-                      <Text style={[styles.aiFoodResultBadgeText, { color: theme.success }]}>AI estimate</Text>
+                    <View style={[styles.aiFoodResultBadge, { backgroundColor: theme.primary + '12' }]}>
+                      <Ionicons name={appIcons.ai} size={13} color={theme.primary} />
+                      <Text style={[styles.aiFoodResultBadgeText, { color: theme.primary }]}>AI estimate</Text>
                     </View>
                     {foodProviderName ? (
                       <View style={[styles.aiFoodProviderPill, { backgroundColor: theme.chipBackground }]}>
@@ -3661,9 +3645,9 @@ export default function AddFoodScreen() {
                       ) : null}
                       <Text style={[styles.aiFoodServingText, { color: theme.mutedText }]}>Per {aiFoodResult.servingSize}</Text>
                     </View>
-                    <View style={[styles.aiFoodCaloriesBadge, { backgroundColor: theme.success + '12' }]}>
-                      <Text style={[styles.aiFoodCaloriesValue, { color: theme.success }]}>{aiFoodResult.calories}</Text>
-                      <Text style={[styles.aiFoodCaloriesLabel, { color: theme.success }]}>cal</Text>
+                    <View style={[styles.aiFoodCaloriesBadge, { backgroundColor: theme.primary + '12' }]}>
+                      <Text style={[styles.aiFoodCaloriesValue, { color: theme.primary }]}>{aiFoodResult.calories}</Text>
+                      <Text style={[styles.aiFoodCaloriesLabel, { color: theme.primary }]}>cal</Text>
                     </View>
                   </View>
 
@@ -3680,8 +3664,8 @@ export default function AddFoodScreen() {
                     ))}
                   </View>
 
-                  <View style={[styles.aiFoodReviewNote, { backgroundColor: theme.success + '0D' }]}>
-                    <Ionicons name="create-outline" size={15} color={theme.success} />
+                  <View style={[styles.aiFoodReviewNote, { backgroundColor: theme.primary + '0D' }]}>
+                    <Ionicons name={appIcons.edit} size={15} color={theme.primary} />
                     <Text style={[styles.aiFoodReviewNoteText, { color: theme.mutedText }]}>
                       Review and adjust before saving.
                     </Text>
@@ -3696,7 +3680,7 @@ export default function AddFoodScreen() {
                         { backgroundColor: theme.actionFill, shadowColor: theme.actionFill },
                         pressed && styles.buttonPressed,
                       ]}>
-                      <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
+                      <Ionicons name={appIcons.confirmed} size={18} color="#FFFFFF" />
                       <Text style={styles.aiFoodUseButtonText}>Use this estimate</Text>
                     </Pressable>
                     <Pressable
@@ -3707,7 +3691,7 @@ export default function AddFoodScreen() {
                         { backgroundColor: theme.card, borderColor: theme.cardBorder },
                         pressed && styles.buttonPressed,
                       ]}>
-                      <Ionicons name="pencil-outline" size={17} color={theme.text} />
+                      <Ionicons name={appIcons.pencil} size={17} color={theme.text} />
                       <Text style={[styles.aiFoodEditButtonText, { color: theme.text }]}>{t('meal.editDescription')}</Text>
                     </Pressable>
                   </View>
@@ -3732,6 +3716,7 @@ export default function AddFoodScreen() {
                   <Text style={[styles.foodResultName, textStyle]}>{aiMealResult.mealName}</Text>
                   {aiMealResult.ingredients.map((ingredient) => (
                     <View key={`${ingredient.name}-${ingredient.quantityValue}`} style={[styles.ingredientRow, softSurfaceStyle]}>
+                      <FoodThumbnail name={ingredient.name} size={30} />
                       <View style={styles.flexField}>
                         <Text style={[styles.foodResultName, textStyle]}>
                           {ingredient.name} · {ingredient.quantityValue}
@@ -4095,7 +4080,7 @@ export default function AddFoodScreen() {
                     { backgroundColor: theme.chipBackground },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="close" size={20} color={theme.text} />
+                  <Ionicons name={appIcons.close} size={20} color={theme.text} />
                 </Pressable>
               </View>
 
@@ -4194,7 +4179,7 @@ export default function AddFoodScreen() {
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen scroll={false}>
+        <Screen scroll={false} tint={theme.warning}>
           <View style={styles.scanProductScreen}>
             <View style={styles.scanFixedHeader}>
               <View style={styles.scanHeaderTopRow}>
@@ -4202,10 +4187,10 @@ export default function AddFoodScreen() {
                   accessibilityRole="button"
                   onPress={handleEditAiMealDescription}
                   style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                  <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                  <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                   <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                 </Pressable>
-                {renderHeaderTokenPill()}
+                <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
                 <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('meal.review')}</Text>
@@ -4222,8 +4207,8 @@ export default function AddFoodScreen() {
               showsVerticalScrollIndicator={false}>
               <View style={[styles.mealReviewSummaryCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
                 <View style={styles.mealReviewBadgeRow}>
-                  <View style={[styles.mealReviewBadge, { backgroundColor: theme.successSoft }]}>
-                    <Text style={[styles.mealReviewBadgeText, { color: theme.successDark }]}>AI estimate</Text>
+                  <View style={[styles.mealReviewBadge, { backgroundColor: theme.primarySoft }]}>
+                    <Text style={[styles.mealReviewBadgeText, { color: theme.primary }]}>AI estimate</Text>
                   </View>
                   {providerLabel ? (
                     <View style={[styles.mealReviewBadge, { backgroundColor: theme.primarySoft }]}>
@@ -4241,7 +4226,7 @@ export default function AddFoodScreen() {
                 </Text>
 
                 <View style={styles.mealReviewTotalsRow}>
-                  <View style={[styles.mealReviewTotalPill, { backgroundColor: theme.successSoft }]}>
+                  <View style={[styles.mealReviewTotalPill, { backgroundColor: theme.primarySoft }]}>
                     <Text style={[styles.mealReviewTotalValue, { color: theme.text }]}>{editableMealTotals.calories}</Text>
                     <Text style={[styles.mealReviewTotalLabel, { color: theme.mutedText }]}>cal</Text>
                   </View>
@@ -4278,6 +4263,7 @@ export default function AddFoodScreen() {
                           },
                         ]}>
                         <View style={styles.mealReviewIngredientRow}>
+                          <FoodThumbnail name={ingredient.name} size={30} />
                           <View style={styles.mealReviewIngredientMain}>
                             <Text style={[styles.mealReviewIngredientName, { color: theme.text }]}>
                               {ingredient.name}
@@ -4300,7 +4286,7 @@ export default function AddFoodScreen() {
                                 { backgroundColor: theme.primarySoft },
                                 pressed && styles.buttonPressed,
                               ]}>
-                              <Ionicons name="create-outline" size={18} color={theme.primary} />
+                              <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
                             </Pressable>
                             <Pressable
                               accessibilityLabel={`Delete ${ingredient.name}`}
@@ -4311,7 +4297,7 @@ export default function AddFoodScreen() {
                                 { backgroundColor: theme.dangerSoft },
                                 pressed && styles.buttonPressed,
                               ]}>
-                              <Ionicons name="trash-outline" size={18} color={theme.danger} />
+                              <Ionicons name={appIcons.deleteItem} size={18} color={theme.danger} />
                             </Pressable>
                           </View>
                         </View>
@@ -4340,7 +4326,7 @@ export default function AddFoodScreen() {
                     (!hasIngredients || isSaving) && styles.buttonDisabled,
                     pressed && hasIngredients && !isSaving ? styles.buttonPressed : null,
                   ]}>
-                  <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name={appIcons.confirmed} size={18} color="#FFFFFF" />
                   <Text style={[styles.buildMealGenerateText, { color: '#FFFFFF' }]}>
                     {isSaving ? t('common.saving') : t('meal.save')}
                   </Text>
@@ -4353,8 +4339,8 @@ export default function AddFoodScreen() {
                     { backgroundColor: theme.card, borderColor: theme.cardBorder },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={18} color={theme.text} />
-                  <Text style={[styles.buildMealManualText, { color: theme.text }]}>{t('meal.editDescription')}</Text>
+                  <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
+                  <Text style={[styles.buildMealManualText, { color: theme.primary }]}>{t('meal.editDescription')}</Text>
                 </Pressable>
               </View>
             </ScrollView>
@@ -4373,16 +4359,22 @@ export default function AddFoodScreen() {
     return renderMealAiReviewScreen();
   }
 
-  if (activeMode === 'customAi') {
+  if (activeMode === 'customAi' && !detailsOpen) {
     return renderAiAutofillScreen('food');
   }
 
   if (activeMode === 'mealPhoto') {
+    const previewing = !!mealPhotoUri && !mealPhotoEstimateVisible;
+    const canEstimate = canSpendTokens(MEAL_PHOTO_TOKEN_COST);
+    const photoActions = [
+      { source: 'camera', icon: appIcons.camera, label: t('scanMeal.retakePhoto') },
+      { source: 'library', icon: appIcons.photo, label: t('scanMeal.pickAnother') },
+    ] as const;
     return (
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen scroll={false}>
+        <Screen scroll={false} tint={theme.success}>
           <View style={styles.scanProductScreen}>
             <View style={styles.scanFixedHeader}>
               <View style={styles.scanHeaderTopRow}>
@@ -4390,20 +4382,23 @@ export default function AddFoodScreen() {
                   accessibilityRole="button"
                   onPress={() => setActiveMode('find')}
                   style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                  <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                  <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                   <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                 </Pressable>
-                {renderHeaderTokenPill()}
+                <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
-                <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.scanMeal')}</Text>
-                <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
-                  {t('scanMeal.headerSubtitle')}
-                </Text>
+                <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{mealPhotoEstimateVisible ? t('meal.review') : t('add.scanMeal')}</Text>
+                {!mealPhotoUri && (
+                  <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
+                    {t('scanMeal.headerSubtitle')}
+                  </Text>
+                )}
               </View>
             </View>
 
             <ScrollView
+              key={previewing ? 'preview' : mealPhotoUri ? 'estimate' : 'picker'}
               contentContainerStyle={styles.scanMealScrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}>
@@ -4420,7 +4415,7 @@ export default function AddFoodScreen() {
                     ]}>
                     <AppIllustration name="leaves" size={112} style={{ position: 'absolute', right: -4, top: -8, opacity: 0.28 }} />
                     <View style={[styles.scanMealHeroIcon, { backgroundColor: theme.successSoft }]}>
-                      <Ionicons name="camera-outline" size={27} color={theme.successDark} />
+                      <Ionicons name={appIcons.camera} size={27} color={theme.successDark} />
                     </View>
                     <View style={styles.scanMealHeroText}>
                       <Text style={[styles.scanMealHeroTitle, { color: theme.text }]}>
@@ -4452,7 +4447,7 @@ export default function AddFoodScreen() {
                         { backgroundColor: theme.actionFill, shadowColor: theme.actionFill },
                         pressed && styles.buttonPressed,
                       ]}>
-                      <Ionicons name="camera-outline" size={20} color="#FFFFFF" />
+                      <Ionicons name={appIcons.camera} size={20} color="#FFFFFF" />
                       <Text style={styles.scanMealPrimaryText}>{t('scanMeal.takePhoto')}</Text>
                     </Pressable>
                     <Pressable
@@ -4463,7 +4458,7 @@ export default function AddFoodScreen() {
                         { backgroundColor: theme.card, borderColor: theme.cardBorder },
                         pressed && styles.buttonPressed,
                       ]}>
-                      <Ionicons name="image-outline" size={20} color={theme.primary} />
+                      <Ionicons name={appIcons.photo} size={20} color={theme.primary} />
                       <Text style={[styles.scanMealSecondaryText, { color: theme.text }]}>{t('scanMeal.pickImage')}</Text>
                     </Pressable>
                   </View>
@@ -4495,92 +4490,107 @@ export default function AddFoodScreen() {
                 </>
               ) : null}
 
-              {mealPhotoUri && !mealPhotoEstimateVisible ? (
-                <View style={[styles.mealPhotoPreviewCard, surfaceStyle]}>
-                  <Image source={{ uri: mealPhotoUri }} style={styles.mealPhotoPreviewImage} />
-                  <View style={styles.mealPhotoPreviewText}>
-                    <Text style={[styles.resultsTitle, textStyle]}>{t('scanMeal.reviewEstimate')}</Text>
-                    <Text style={[styles.scanMealHeroDescription, mutedTextStyle]}>
-                      {t('scanMeal.aiEstimateNote')}
-                    </Text>
+              {mealPhotoUri && previewing ? (
+                <View style={styles.photoReview}>
+                  <View style={[styles.photoFrame, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                    <View>
+                      <Image
+                        source={{ uri: mealPhotoUri }}
+                        resizeMode="contain"
+                        style={[styles.mealPhotoPreviewImage, { maxHeight: Math.max(175, windowHeight * 0.39) }]}
+                      />
+                      <Pressable
+                        accessibilityLabel={t('common.cancel')}
+                        accessibilityRole="button"
+                        disabled={isEstimatingMealPhoto}
+                        onPress={resetMealPhotoFlow}
+                        style={({ pressed }) => [styles.photoClear, pressed && styles.buttonPressed]}>
+                        <Ionicons name={appIcons.close} size={20} color="#FFFFFF" />
+                      </Pressable>
+                    </View>
+                    <View style={styles.photoTools}>
+                      {photoActions.map(({ source, icon, label }) => (
+                        <Pressable
+                          key={source}
+                          accessibilityRole="button"
+                          disabled={isEstimatingMealPhoto}
+                          onPress={() => selectMealPhoto(source)}
+                          style={({ pressed }) => [
+                            styles.photoTool,
+                            source === 'library' && { borderStartWidth: 1, borderStartColor: theme.cardBorder },
+                            (pressed || isEstimatingMealPhoto) && styles.disabledAction,
+                          ]}>
+                          <Ionicons name={icon} size={19} color={theme.primary} />
+                          <Text style={[styles.photoToolLabel, { color: theme.primary }]}>{label}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
                   </View>
-                  {isEstimatingMealPhoto ? (
-                    <View style={[styles.mealPhotoLoadingPanel, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
-                      <ActivityIndicator color={theme.primary} />
+
+                  {mealPhotoEstimateError && (
+                    <View accessibilityRole="alert" style={[styles.mealPhotoLoadingPanel, { backgroundColor: theme.warningSoft, borderColor: theme.cardBorder }]}>
+                      <Ionicons name={appIcons.error} size={22} color={theme.warning} />
                       <View style={styles.mealPhotoPreviewText}>
-                        <Text style={[styles.noticeTitle, { color: theme.text }]}>{t('scanMeal.estimatingMeal')}</Text>
-                        <Text style={[styles.noticeText, { color: theme.mutedText }]}>{t('scanMeal.thisCanTakeSeconds')}</Text>
+                        <Text style={[styles.noticeTitle, textStyle]}>{t('scanMeal.estimateFailedTitle')}</Text>
+                        <Text style={[styles.noticeText, mutedTextStyle]}>{mealPhotoEstimateError}</Text>
                       </View>
                     </View>
-                  ) : null}
-                  {mealPhotoEstimateError ? (
-                    <View style={[styles.mealPhotoLoadingPanel, { backgroundColor: theme.warningSoft, borderColor: theme.cardBorder }]}>
-                      <Ionicons name="alert-circle-outline" size={22} color={theme.warning} />
-                      <View style={styles.mealPhotoPreviewText}>
-                        <Text style={[styles.noticeTitle, { color: theme.text }]}>{t('scanMeal.estimateFailedTitle')}</Text>
-                        <Text style={[styles.noticeText, { color: theme.mutedText }]}>{mealPhotoEstimateError}</Text>
-                      </View>
+                  )}
+
+                  <View style={styles.photoDecision}>
+                    <View style={styles.photoNote}>
+                      <Ionicons name={appIcons.information} size={18} color={theme.primary} />
+                      <Text style={[styles.photoNoteText, mutedTextStyle]}>
+                        {isEstimatingMealPhoto ? t('scanMeal.thisCanTakeSeconds') : t('scanMeal.aiEstimateNote')}
+                      </Text>
                     </View>
-                  ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isEstimatingMealPhoto || !canSpendTokens(MEAL_PHOTO_TOKEN_COST)}
-                    onPress={handleEstimateMealPhoto}
-                    style={({ pressed }) => [
-                      styles.scanMealPrimaryButton,
-                      { backgroundColor: theme.actionFill, shadowColor: theme.actionFill },
-                      (!canSpendTokens(MEAL_PHOTO_TOKEN_COST) || isEstimatingMealPhoto) && styles.disabledAction,
-                      pressed && !isEstimatingMealPhoto ? styles.buttonPressed : null,
-                    ]}>
-                    {isEstimatingMealPhoto ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="sparkles-outline" size={20} color="#FFFFFF" />}
-                    <Text style={styles.scanMealPrimaryText}>
-                      {isEstimatingMealPhoto ? t('scanMeal.estimatingMeal') : t('scanMeal.estimateWithAi')}
-                    </Text>
-                  </Pressable>
-                  {!canSpendTokens(MEAL_PHOTO_TOKEN_COST) ? (
-                    <Pressable accessibilityRole="button" onPress={openTokensPanel}>
-                      <Text style={[styles.closeButtonText, { color: theme.primary }]}>{t('scanMeal.notEnoughTokens')}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ busy: isEstimatingMealPhoto }}
+                      accessibilityLabel={isEstimatingMealPhoto ? t('scanMeal.estimatingMeal') : t('scanMeal.estimateWithAi')}
+                      disabled={isEstimatingMealPhoto || !canEstimate}
+                      onPress={handleEstimateMealPhoto}
+                      style={({ pressed }) => [
+                        styles.photoEstimateButton,
+                        { backgroundColor: theme.actionFill },
+                        !canEstimate && !isEstimatingMealPhoto && styles.disabledAction,
+                        pressed && styles.buttonPressed,
+                      ]}>
+                      {isEstimatingMealPhoto ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name={appIcons.ai} size={21} color="#FFFFFF" />}
+                      <Text style={[styles.scanMealPrimaryText, styles.photoFlexibleText]}>
+                        {isEstimatingMealPhoto ? t('scanMeal.estimatingMeal') : t('scanMeal.estimateWithAi').split('·')[0].trim()}
+                      </Text>
+                      {!isEstimatingMealPhoto && (
+                        <View style={styles.photoCost}>
+                          <StarCoin size={20} />
+                          <Text style={styles.photoPrice}>{t('today.tokens', { count: MEAL_PHOTO_TOKEN_COST })}</Text>
+                        </View>
+                      )}
                     </Pressable>
-                  ) : null}
-                  <View style={styles.secondaryRow}>
+                    {!canEstimate && !isEstimatingMealPhoto && (
+                      <Pressable accessibilityRole="button" onPress={openTokensPanel} style={styles.recipeSave}>
+                        <Text style={[styles.photoToolLabel, { color: theme.primary }]}>{t('scanMeal.notEnoughTokens')}</Text>
+                        <Ionicons name={appIcons.chevronForward} size={16} color={theme.primary} />
+                      </Pressable>
+                    )}
                     <Pressable
                       accessibilityRole="button"
                       disabled={isEstimatingMealPhoto}
-                      onPress={resetMealPhotoFlow}
-                      style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.chipBackground }, pressed && styles.buttonPressed]}>
-                      <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('scanMeal.retakePhoto')}</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={isEstimatingMealPhoto}
-                      onPress={() => selectMealPhoto('library')}
-                      style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.chipBackground }, pressed && styles.buttonPressed]}>
-                      <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('scanMeal.pickAnother')}</Text>
+                      onPress={openMealBuilderManually}
+                      style={({ pressed }) => [
+                        styles.scanMealSecondaryButton,
+                        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                        (pressed || isEstimatingMealPhoto) && styles.disabledAction,
+                      ]}>
+                      <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
+                      <Text style={[styles.photoToolLabel, { color: theme.primary }]}>{t('ai.buildManually')}</Text>
                     </Pressable>
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isEstimatingMealPhoto}
-                    onPress={() => setActiveMode('meal')}
-                    style={({ pressed }) => [
-                      styles.scanMealSecondaryButton,
-                      { backgroundColor: theme.card, borderColor: theme.cardBorder },
-                      pressed && styles.buttonPressed,
-                    ]}>
-                    <Ionicons name="create-outline" size={18} color={theme.primary} />
-                    <Text style={[styles.scanMealSecondaryText, { color: theme.text }]}>{t('ai.buildManually')}</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" disabled={isEstimatingMealPhoto} onPress={resetMealPhotoFlow}>
-                    <Text style={[styles.closeButtonText, { color: theme.mutedText }]}>{t('common.cancel')}</Text>
-                  </Pressable>
                 </View>
               ) : null}
 
               {mealPhotoUri && mealPhotoEstimateVisible && mealPhotoAiEstimate ? (
                 <View style={styles.estimateStack}>
-                  <View style={[styles.ingredientEditor, softSurfaceStyle]}>
-                    {renderMealLabelSelector()}
-                  </View>
                   <MealPhotoEstimateCard
                     canSave={(mealPhotoAiEstimate.items?.length ?? 0) > 0}
                     estimate={mealPhotoAiEstimate}
@@ -4588,8 +4598,8 @@ export default function AddFoodScreen() {
                     onCancel={resetMealPhotoFlow}
                     onEdit={() => setMealPhotoEstimateVisible(false)}
                     onEstimateChange={setMealPhotoAiEstimate}
-                    onGetTokens={() => router.push({ pathname: '/settings', params: { panel: 'tokens' } })}
-                    onRetake={resetMealPhotoFlow}
+                    mealSelector={renderMealLabelSelector()}
+                    onRetake={() => selectMealPhoto('camera')}
                     onSave={handleSaveMealPhotoEstimate}
                   />
                 </View>
@@ -4636,7 +4646,6 @@ export default function AddFoodScreen() {
         nutritionSaturatedFat={nutritionSaturatedFat}
         onLookupBarcode={handleBarcodeScanned}
         onInternetLookup={handleInternetProductLookup}
-        onOpenTokens={openTokensPanel}
         restoredFallback={scanFallbackRestore}
         onFallbackRestored={() => setScanFallbackRestore(null)}
         pendingFood={pendingScannedFood}
@@ -4652,131 +4661,158 @@ export default function AddFoodScreen() {
         setNutritionCarbs={setNutritionCarbs}
         setNutritionFactsText={setNutritionFactsText}
         setNutritionFat={setNutritionFat}
-        setNutritionProductName={setNutritionProductName}
+        setNutritionProductName={setEditedName}
+        isSuggestedName={editedName === undefined}
         setNutritionProtein={setNutritionProtein}
         setNutritionServingBasis={setNutritionServingBasis}
         setNutritionSalt={setNutritionSalt}
         setNutritionSaturatedFat={setNutritionSaturatedFat}
         setNutritionSugar={setNutritionSugar}
-        tokenBalance={tokenBalance}
+        onInsufficientTokens={showNotEnoughTokensAlert}
       />
     );
   }
 
   if (activeMode === 'meal') {
+    const nameWarning = mealNameTouched || mealIngredients.length ? mealNameError : null;
+    const panel = { backgroundColor: theme.card, borderColor: theme.cardBorder };
+    const macros = [
+      { label: t('nutrition.protein'), grams: mealTotals.protein, color: theme.today.accentBlue },
+      { label: t('nutrition.carbs'), grams: mealTotals.carbs, color: theme.success },
+      { label: t('nutrition.fat'), grams: mealTotals.fat, color: theme.warning },
+    ];
     return (
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen>
-          <AddModeHeader onBack={() => setActiveMode('find')} title={t('today.prepareMeal')} />
-
-          <View style={[styles.card, surfaceStyle]}>
-            <Pressable
-              accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
-              accessibilityRole="button"
-              onPress={openTokensPanel}
-              style={({ pressed }) => [
-                styles.tokenInlineButton,
-                {
-                  backgroundColor: headerPillColors.tokenBg,
-                  borderColor: headerPillColors.tokenBorder,
-                  shadowColor: theme.shadow,
-                },
-                pressed && styles.scanTokenPillPressed,
-              ]}>
-              <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-                <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
-              </View>
-              <Text style={[styles.tokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
-              <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-                <Ionicons name="add" size={18} color="#FFFFFF" />
-              </View>
-            </Pressable>
-            {isMealNameEditing || !mealName.trim() ? (
-              <View style={styles.field}>
-                <Text style={[styles.label, textStyle]}>{t('scanMeal.name')}</Text>
-                <View style={styles.nameEditRow}>
-                  <TextInput
-                    ref={mealNameInputRef}
-                    autoCapitalize="words"
-                    onBlur={finishMealNameEdit}
-                    onChangeText={setMealName}
-                    placeholder="Chicken rice bowl"
-                    placeholderTextColor="#9A9FA6"
-                    selectTextOnFocus
-                    style={[
-                      styles.input,
-                      styles.nameEditInput,
-                      inputStyle,
-                      mealNameError && styles.inputError,
-                    ]}
-                    value={mealName}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={Boolean(mealNameError)}
-                    onPress={finishMealNameEdit}
-                    style={({ pressed }) => [
-                      styles.doneButton,
-                      mealNameError && styles.buttonDisabled,
-                      pressed && !mealNameError ? styles.buttonPressed : null,
-                    ]}>
-                    <Text style={styles.doneButtonText}>{t('common.done')}</Text>
-                  </Pressable>
-                </View>
-                <FieldError message={mealNameError} />
-              </View>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={startMealNameEdit}
-                style={({ pressed }) => [
-                  styles.mealNameCard,
-                  softSurfaceStyle,
-                  pressed && styles.foodResultPressed,
-                ]}>
-                <Text style={[styles.mealNameTitle, textStyle]}>{mealName.trim()}</Text>
-                <Text style={[styles.mealNameHint, mutedTextStyle]}>Tap to rename</Text>
+        <Screen tint={theme.warning}>
+          <View style={styles.recipeTop}>
+            <View style={styles.scanHeaderTopRow}>
+              <Pressable accessibilityRole="button" onPress={() => setActiveMode('find')} style={styles.scanBackButton}>
+                <Ionicons name={appIcons.chevronBack} size={17} color={theme.primary} />
+                <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
               </Pressable>
-            )}
+              <TokenPill />
+            </View>
+            <Text style={[styles.scanHeaderTitle, textStyle]}>{t('today.prepareMeal')}</Text>
+          </View>
 
-            <View style={[styles.totalCard, softSurfaceStyle]}>
-              <Text style={[styles.totalTitle, textStyle]}>{Math.round(mealTotals.calories)} cal</Text>
-              <Text style={styles.macroSummary}>
-                P {round(mealTotals.protein)}g / C {round(mealTotals.carbs)}g / F{' '}
-                {round(mealTotals.fat)}g
-              </Text>
+          <View style={[styles.recipePanel, panel]}>
+            <Text style={[styles.label, mutedTextStyle]}>{t('scanMeal.name')}</Text>
+            <View style={[styles.recipeName, { borderBottomColor: nameWarning ? theme.danger : theme.cardBorder }]}>
+              <TextInput
+                accessibilityLabel={t('scanMeal.name')}
+                autoCapitalize="words"
+                onBlur={() => setMealNameTouched(true)}
+                onChangeText={setMealName}
+                placeholder="Chicken rice bowl"
+                placeholderTextColor={theme.mutedText}
+                returnKeyType="done"
+                selectionColor={theme.primary}
+                style={[styles.recipeNameInput, textStyle]}
+                value={mealName}
+              />
+              <Ionicons name={appIcons.pencil} size={17} color={theme.primary} />
+            </View>
+            <FieldError message={nameWarning} />
+            <View style={styles.recipeStats} accessibilityLiveRegion="polite">
+              <View style={styles.recipeMetric}>
+                <Text style={[styles.recipeEnergy, { color: theme.primary }]}>{Math.round(mealTotals.calories)}</Text>
+                <Text style={[styles.recipeMeta, mutedTextStyle]}>kcal</Text>
+              </View>
+              {macros.map(({ label, grams, color }) => (
+                <View key={label} style={styles.recipeMetric}>
+                  <Text style={[styles.recipeNumber, textStyle]}>{round(grams)} g</Text>
+                  <View style={styles.recipeCaption}>
+                    <View style={[styles.recipeDot, { backgroundColor: color }]} />
+                    <Text style={[styles.recipeMeta, mutedTextStyle]}>{label}</Text>
+                  </View>
+                </View>
+              ))}
             </View>
           </View>
 
-          <View style={[styles.card, surfaceStyle]}>
-            <Text style={[styles.resultsTitle, textStyle]}>{t('meal.add')}</Text>
-            <View style={styles.field}>
-              <Text style={[styles.label, textStyle]}>{t('meal.search')}</Text>
-              <TextInput
-                autoCapitalize="words"
-                onChangeText={setIngredientSearch}
-                placeholder="Rice, chicken, olive oil"
-                placeholderTextColor="#9A9FA6"
-                style={[styles.input, inputStyle]}
-                value={ingredientSearch}
-              />
+          <View style={styles.recipeSection}>
+            <View style={styles.recipeHeading}>
+              <Text style={[styles.recipeTitle, textStyle]}>{t('meal.ingredients')}</Text>
+              {mealIngredients.length > 0 && <Text style={[styles.recipeCount, { backgroundColor: theme.primarySoft, color: theme.primary }]}>{mealIngredients.length}</Text>}
+              {!selectedIngredient && !manualIngredientOpen && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setManualIngredientOpen(true);
+                  }}
+                  style={({ pressed }) => [
+                    styles.manualIngredientButton,
+                    { backgroundColor: theme.primarySoft },
+                    pressed && styles.buttonPressed,
+                  ]}>
+                  <Ionicons name={appIcons.add} size={17} color={theme.primary} />
+                  <Text style={[styles.manualIngredientText, { color: theme.primary }]}>{t('ai.addManually')}</Text>
+                </Pressable>
+              )}
             </View>
-
-            {ingredientResults.length > 0 ? (
-              <FlatList
-                data={ingredientResults}
-                keyExtractor={getFoodKey}
-                keyboardShouldPersistTaps="handled"
-                renderItem={renderIngredientSearchResult}
-                scrollEnabled={false}
+            {manualIngredientOpen && (
+              <ManualIngredientEditor
+                initialName={ingredientSearch.trim()}
+                ingredient={editingIngredientIndex === null ? undefined : mealIngredients[editingIngredientIndex]}
+                onSave={commitIngredient}
+                onCancel={() => {
+                  Keyboard.dismiss();
+                  setManualIngredientOpen(false);
+                  setEditingIngredientIndex(null);
+                }}
               />
-            ) : null}
+            )}
+            {!selectedIngredient && !manualIngredientOpen && (
+              <>
+                <View style={[styles.recipeSearch, panel]}>
+                  <Ionicons name={appIcons.searchOutline} size={20} color={theme.primary} />
+                  <TextInput
+                    accessibilityLabel={t('meal.search')}
+                    onChangeText={setIngredientSearch}
+                    placeholder={t('meal.search')}
+                    placeholderTextColor={theme.mutedText}
+                    style={[styles.recipeSearchInput, textStyle]}
+                    value={ingredientSearch}
+                  />
+                  {ingredientSearch.length > 0 && (
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('food.clearSearch')} onPress={() => setIngredientSearch('')} style={styles.recipeIcon}>
+                      <Ionicons name={appIcons.closeCircle} size={20} color={theme.mutedText} />
+                    </Pressable>
+                  )}
+                </View>
+                {ingredientSearch.trim() ? (
+                  <View style={[styles.recipeList, panel]}>
+                    {ingredientResults.length ? ingredientResults.map(renderIngredientSearchResult)
+                      : <Text style={[styles.recipeEmpty, mutedTextStyle]}>{t('add.noFoodFound')}</Text>}
+                  </View>
+                ) : (
+                  <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.recipeShortcuts}>
+                    {quickIngredients.map(food => (
+                      <Pressable accessibilityRole="button" key={getFoodKey(food)}
+                        onPress={() => openIngredientDetails(food)}
+                        style={({ pressed }) => [styles.recipeShortcut, panel, pressed && styles.buttonPressed]}>
+                        <FoodThumbnail name={food.name} category={food.category} source={food.source} size={30} />
+                        <Text numberOfLines={1} style={[styles.recipeShortcutLabel, textStyle]}>{food.name}</Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
+              </>
+            )}
 
             {selectedIngredient ? (
-              <View style={[styles.ingredientEditor, softSurfaceStyle]}>
-                <Text style={[styles.resultsTitle, textStyle]}>{selectedIngredient.name}</Text>
+              <View style={[styles.recipeEditor, panel]}>
+                <View style={styles.foodResultHeader}>
+                  <FoodThumbnail name={selectedIngredient.name} source={selectedIngredient.source} size={36} />
+                  <Text style={[styles.recipeItemName, textStyle, { flex: 1 }]}>{selectedIngredient.name}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('common.cancel')} onPress={resetIngredientForm} style={styles.recipeIcon}>
+                    <Ionicons name={appIcons.close} size={20} color={theme.mutedText} />
+                  </Pressable>
+                </View>
                 {ingredientServingPresets.length > 0 ? (
                   <View style={styles.presets}>
                     {ingredientServingPresets.map((preset) => {
@@ -4791,13 +4827,13 @@ export default function AddFoodScreen() {
                           onPress={() => handleIngredientPreset(preset)}
                           style={({ pressed }) => [
                             styles.presetButton,
-                            isSelected && styles.presetButtonSelected,
+                            { backgroundColor: isSelected ? theme.actionFill : theme.primarySoft },
                             pressed && styles.buttonPressed,
                           ]}>
                           <Text
                             style={[
                               styles.presetButtonText,
-                              isSelected && styles.presetButtonTextSelected,
+                              { color: isSelected ? '#FFFFFF' : theme.primary },
                             ]}>
                             {preset.label}
                           </Text>
@@ -4849,7 +4885,7 @@ export default function AddFoodScreen() {
                   <FieldError message={ingredientErrors.calories} />
                 </View>
 
-                <Text style={styles.macroSummary}>
+                <Text style={[styles.macroSummary, { color: theme.primary }]}>
                   P {round(toNumber(ingredientProtein))}g / C {round(toNumber(ingredientCarbs))}g / F{' '}
                   {round(toNumber(ingredientFat))}g
                 </Text>
@@ -4864,78 +4900,196 @@ export default function AddFoodScreen() {
                   disabled={!hasValidIngredient}
                   onPress={handleAddIngredient}
                   style={({ pressed }) => [
-                    styles.secondaryButton, { backgroundColor: theme.primarySoft },
+                    styles.button, { backgroundColor: theme.actionFill },
                     !hasValidIngredient && styles.buttonDisabled,
                     pressed && hasValidIngredient ? styles.buttonPressed : null,
                   ]}>
-                  <Text style={[styles.secondaryButtonText, { color: theme.primary }]}>
-                    {editingIngredientIndex === null ? 'Add ingredient' : 'Update ingredient'}
+                  <Text style={styles.buttonText}>
+                    {editingIngredientIndex === null ? t('meal.add') : t('common.save')}
                   </Text>
                 </Pressable>
               </View>
             ) : null}
           </View>
 
-          <View style={[styles.card, surfaceStyle]}>
-            <Text style={[styles.resultsTitle, textStyle]}>{t('meal.ingredients')}</Text>
-            {mealIngredients.length === 0 ? (
-              <Text style={[styles.foodResultMeta, mutedTextStyle]}>No ingredients yet.</Text>
-            ) : (
-              mealIngredients.map((ingredient, index) => (
-                <View key={`${ingredient.foodId}-${index}`} style={[styles.ingredientRow, softSurfaceStyle]}>
-                  <View style={styles.flexField}>
-                    <Text style={[styles.foodResultName, textStyle]}>
-                      {ingredient.name} — {ingredient.quantity}
-                      {ingredient.unit} — {ingredient.calories} cal
-                    </Text>
-                    <Text style={[styles.foodResultMeta, mutedTextStyle]}>
-                      P {ingredient.protein}g / C {ingredient.carbs}g / F {ingredient.fat}g
-                    </Text>
-                  </View>
-                  <View style={styles.ingredientActions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => handleEditIngredient(ingredient, index)}
-                      style={[styles.smallAction, chipStyle]}>
-                      <Text style={styles.smallActionText}>Edit</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => handleRemoveIngredient(index)}
-                      style={[styles.smallAction, chipStyle]}>
-                      <Text style={styles.removeText}>Remove</Text>
-                    </Pressable>
-                  </View>
+          {!selectedIngredient && !manualIngredientOpen && !ingredientSearch.trim() && (
+            <>
+              {mealIngredients.length > 0 && (
+                <View style={[styles.recipeList, panel]}>
+                  {mealIngredients.map((ingredient, index) => (
+                    <View key={index} style={[styles.recipeLine, { borderColor: theme.cardBorder }]}>
+                      <FoodThumbnail name={ingredient.name} size={36} />
+                      <View style={styles.flexField}>
+                        <Text style={[styles.recipeItemName, textStyle]}>{ingredient.name}</Text>
+                        <Text style={[styles.recipeMeta, mutedTextStyle]}>{ingredient.quantity} {ingredient.unit} · {ingredient.calories} kcal</Text>
+                      </View>
+                      <Pressable accessibilityRole="button" accessibilityLabel={t('common.edit') + ' ' + ingredient.name}
+                        onPress={() => handleEditIngredient(ingredient, index)} style={styles.recipeIcon}>
+                        <Ionicons name={appIcons.pencil} color={theme.primary} size={18} />
+                      </Pressable>
+                      <Pressable accessibilityRole="button" accessibilityLabel={t('common.remove') + ' ' + ingredient.name}
+                        onPress={() => handleRemoveIngredient(index)} style={styles.recipeIcon}>
+                        <Ionicons name={appIcons.deleteItem} color={theme.danger} size={18} />
+                      </Pressable>
+                    </View>
+                  ))}
                 </View>
-              ))
+              )}
+              {renderMealLabelSelector()}
+              <View style={styles.recipeSection}>
+                <Pressable accessibilityRole="button" disabled={!hasValidMeal || isSaving} onPress={handleAddMealToToday}
+                  style={({ pressed }) => [styles.button, { backgroundColor: hasValidMeal ? theme.actionFill : theme.chipBackground }, pressed && styles.buttonPressed]}>
+                  <Text style={[styles.buttonText, { color: hasValidMeal ? '#FFFFFF' : theme.mutedText }]}>{t('scanMeal.saveToToday')}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={!hasValidMeal || isSaving} onPress={handleSaveMealTemplate}
+                  style={({ pressed }) => [styles.recipeSave, pressed && styles.buttonPressed]}>
+                  <Ionicons name={appIcons.saveFavorite} size={17} color={hasValidMeal ? theme.primary : theme.mutedText} />
+                  <Text style={[styles.secondaryButtonText, { color: hasValidMeal ? theme.primary : theme.mutedText }]}>{t('meal.save')}</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+        </Screen>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  if (detailsOpen && activeMode === 'customAi' && manualMode) {
+    const panel = { backgroundColor: theme.card, borderColor: theme.cardBorder };
+    const nutrients = [
+      ['calories', t('nutrition.calories'), calories, handleCaloriesChange, 'kcal'],
+      ['protein', t('nutrition.protein'), protein, setProtein, 'g'],
+      ['carbs', t('nutrition.carbs'), carbs, setCarbs, 'g'],
+      ['fat', t('nutrition.fat'), fat, setFat, 'g'],
+    ] as const;
+    const canSave = hasValidCustomFood && !isSaving;
+
+    return (
+      <KeyboardAvoidingView behavior={Platform.select({ ios: 'padding', android: undefined })} style={styles.keyboardView}>
+        <Screen tint={theme.purple}>
+          <View style={styles.recipeTop}>
+            <View style={styles.scanHeaderTopRow}>
+              <Pressable accessibilityRole="button" onPress={closeDetails} style={styles.scanBackButton}>
+                <Ionicons name={appIcons.chevronBack} size={17} color={theme.primary} />
+                <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
+              </Pressable>
+              <TokenPill />
+            </View>
+            <Text style={[styles.scanHeaderTitle, textStyle]}>{t('add.addCustom')}</Text>
+          </View>
+
+          <View style={styles.recipeSection}>
+            <View style={[styles.customIdentity, panel, visibleError('name') && { borderColor: theme.danger }]}>
+              {name.trim() ? (
+                <FoodThumbnail name={name.trim()} size={44} />
+              ) : (
+                <View style={[styles.customGlyph, { backgroundColor: theme.primarySoft }]}>
+                  <Ionicons name={appIcons.edit} size={23} color={theme.primary} />
+                </View>
+              )}
+              <TextInput
+                accessibilityLabel={t('add.foodName')}
+                autoCapitalize="words"
+                onBlur={() => markVisited('name')}
+                onChangeText={setName}
+                placeholder={t('add.foodName')}
+                placeholderTextColor={theme.mutedText}
+                selectionColor={theme.primary}
+                style={[styles.recipeNameInput, textStyle]}
+                value={name}
+              />
+            </View>
+            <FieldError message={visibleError('name')} />
+          </View>
+
+          <View style={styles.recipeSection}>
+            <Text style={[styles.nutritionSectionTitle, textStyle]}>{t('food.serving')}</Text>
+            <View style={[styles.customServing, panel]}>
+              <TextInput
+                accessibilityLabel={t('add.quantity')}
+                inputMode="decimal"
+                keyboardType="decimal-pad"
+                selectTextOnFocus
+                onBlur={() => markVisited('quantity')}
+                onChangeText={value => handleQuantityChange(value.replace(',', '.'))}
+                placeholder="100"
+                placeholderTextColor={theme.mutedText}
+                style={[styles.customAmount, textStyle]}
+                value={quantity}
+              />
+              <TextInput
+                accessibilityLabel={t('add.unit')}
+                autoCapitalize="none"
+                selectTextOnFocus
+                onBlur={() => markVisited('unit')}
+                onChangeText={setUnit}
+                placeholder={t('add.unit')}
+                placeholderTextColor={theme.mutedText}
+                style={[styles.customUnit, { color: theme.primary, borderStartColor: theme.cardBorder }]}
+                value={unit}
+              />
+            </View>
+            <FieldError message={visibleError('quantity') ?? visibleError('unit')} />
+            {!!unit.trim() && (
+              <View style={styles.customPresets}>
+                {servingPresets.filter(preset =>
+                  (unit.trim().toLowerCase() === 'g' ? [50, 100, 150, 200, 250] : [1, 2, 3]).includes(preset.quantity)
+                ).map(preset => {
+                  const active = toNumber(quantity) === preset.quantity;
+                  return (
+                    <Pressable
+                      key={preset.label}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={preset.quantity + ' ' + preset.unit}
+                      onPress={() => {
+                        if (active) return;
+                        // Do not populate blank nutrients with fictitious zeros.
+                        if (!foodErrors.quantity && nutrients.every(([field]) => !foodErrors[field])) handleServingPreset(preset);
+                        else setQuantity(String(preset.quantity));
+                      }}
+                      style={({ pressed }) => [
+                        styles.customPreset,
+                        { backgroundColor: active ? theme.actionFill : theme.card, borderColor: active ? theme.actionFill : theme.cardBorder },
+                        pressed && styles.buttonPressed,
+                      ]}>
+                      <Text style={[styles.customPresetText, { color: active ? '#FFFFFF' : theme.primary }]}>{preset.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             )}
-            {mealIngredients.length === 0 ? (
-              <FieldError message="Add at least one ingredient before saving." />
-            ) : null}
+          </View>
 
-            {renderMealLabelSelector()}
+          <View style={styles.recipeSection}>
+            <View style={styles.nutritionHeadingRow}>
+              <Text style={[styles.nutritionSectionTitle, textStyle]}>{t('scanProduct.nutritionFacts')}</Text>
+              {!!quantity.trim() && !!unit.trim() && (
+                <Text style={[styles.customBasis, { color: theme.primary }]}>{quantity} {unit.trim()}</Text>
+              )}
+            </View>
+            <View style={styles.nutritionGrid}>
+              {nutrients.map(([field, label, value, update, suffix]) => (
+                <NutritionFactsField key={field} mode="customAi" label={label} unit={suffix}
+                  value={value} error={visibleError(field)} onBlur={() => markVisited(field)}
+                  onChangeText={text => update(text.replace(',', '.'))} />
+              ))}
+            </View>
+          </View>
 
-            <Pressable
-              accessibilityRole="button"
-              disabled={!hasValidMeal}
-              onPress={handleSaveMealTemplate}
-              style={({ pressed }) => [
-                styles.secondaryButton, { backgroundColor: theme.primarySoft },
-                !hasValidMeal && styles.buttonDisabled,
-                pressed && hasValidMeal ? styles.buttonPressed : null,
-              ]}>
-              <Text style={[styles.secondaryButtonText, { color: theme.primary }]}>{t('meal.save')}</Text>
+          {renderMealLabelSelector()}
+
+          <View style={styles.recipeSection}>
+            <Pressable accessibilityRole="button" disabled={!canSave} onPress={handleSave}
+              style={({ pressed }) => [styles.button, { backgroundColor: canSave ? theme.actionFill : theme.chipBackground }, pressed && styles.buttonPressed]}>
+              <Text style={[styles.buttonText, { color: canSave ? '#FFFFFF' : theme.mutedText }]}>
+                {isSaving ? t('common.saving') : t('scanMeal.saveToToday')}
+              </Text>
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={!hasValidMeal}
-              onPress={handleAddMealToToday}
-              style={({ pressed }) => [
-                styles.button,
-                !hasValidMeal && styles.buttonDisabled,
-                pressed && hasValidMeal ? styles.buttonPressed : null,
-              ]}>
-              <Text style={styles.buttonText}>{t('scanMeal.saveToToday')}</Text>
+            <Pressable accessibilityRole="button" disabled={!canSave} onPress={handleSaveCustomFood}
+              style={({ pressed }) => [styles.recipeSave, pressed && styles.buttonPressed]}>
+              <Ionicons name={appIcons.saveFavorite} size={17} color={canSave ? theme.primary : theme.mutedText} />
+              <Text style={[styles.secondaryButtonText, { color: canSave ? theme.primary : theme.mutedText }]}>{t('add.saveToMyFoods')}</Text>
             </Pressable>
           </View>
         </Screen>
@@ -4948,7 +5102,7 @@ export default function AddFoodScreen() {
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen>
+        <Screen tint={activeMode === 'customAi' ? theme.purple : undefined}>
           <View style={styles.detailsHeader}>
             <Pressable
               accessibilityRole="button"
@@ -4963,9 +5117,17 @@ export default function AddFoodScreen() {
           </View>
 
           <View style={[styles.card, surfaceStyle]}>
-            <Text style={[styles.title, textStyle]}>
-              {manualReviewSource === 'aiFoodEstimate' ? t('food.reviewName') : manualMode ? t('add.addCustom') : name}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <FoodThumbnail
+                name={name}
+                category={selectedFood?.category}
+                source={editingEntry?.source ?? (manualBarcode ? 'barcode' : selectedFood?.source)}
+                size={44}
+              />
+              <Text style={[styles.title, textStyle, { flexShrink: 1 }]}>
+                {manualReviewSource === 'aiFoodEstimate' ? t('food.reviewName') : manualMode ? t('add.addCustom') : name}
+              </Text>
+            </View>
             {!manualMode && selectedFood ? (
               <Text style={[styles.subtitle, mutedTextStyle]}>
                 {selectedFood.baseCalories} cal · base serving {selectedFood.baseQuantity}
@@ -4983,13 +5145,14 @@ export default function AddFoodScreen() {
               <Text style={[styles.label, textStyle]}>{t('add.foodName')}</Text>
               <TextInput
                 autoCapitalize="words"
+                onBlur={() => markVisited('name')}
                 onChangeText={setName}
                 placeholder="Food name"
                 placeholderTextColor="#9A9FA6"
-                style={[styles.input, inputStyle, foodErrors.name && styles.inputError]}
+                style={[styles.input, inputStyle, visibleError('name') && styles.inputError]}
                 value={name}
               />
-              <FieldError message={foodErrors.name} />
+              <FieldError message={visibleError('name')} />
             </View>
 
             {servingPresets.length > 0 ? (
@@ -5006,13 +5169,17 @@ export default function AddFoodScreen() {
                         onPress={() => handleServingPreset(preset)}
                         style={({ pressed }) => [
                           styles.presetButton,
-                          isSelected && styles.presetButtonSelected,
+                          activeMode === 'customAi'
+                            ? { backgroundColor: isSelected ? theme.actionFill : theme.primarySoft }
+                            : isSelected && styles.presetButtonSelected,
                           pressed && styles.buttonPressed,
                         ]}>
                         <Text
                           style={[
                             styles.presetButtonText,
-                            isSelected && styles.presetButtonTextSelected,
+                            activeMode === 'customAi'
+                              ? { color: isSelected ? '#FFFFFF' : theme.primary }
+                              : isSelected && styles.presetButtonTextSelected,
                           ]}>
                           {preset.label}
                         </Text>
@@ -5029,33 +5196,35 @@ export default function AddFoodScreen() {
                 <TextInput
                   inputMode="decimal"
                   keyboardType="decimal-pad"
+                  onBlur={() => markVisited('quantity')}
                   onChangeText={handleQuantityChange}
                   placeholder="100"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.quantity && styles.inputError,
+                    visibleError('quantity') && styles.inputError,
                   ]}
                   value={quantity}
                 />
-                <FieldError message={foodErrors.quantity} />
+                <FieldError message={visibleError('quantity')} />
               </View>
               <View style={[styles.field, styles.unitField]}>
                 <Text style={[styles.label, textStyle]}>{t('add.unit')}</Text>
                 <TextInput
                   autoCapitalize="none"
+                  onBlur={() => markVisited('unit')}
                   onChangeText={setUnit}
                   placeholder="g"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.unit && styles.inputError,
+                    visibleError('unit') && styles.inputError,
                   ]}
                   value={unit}
                 />
-                <FieldError message={foodErrors.unit} />
+                <FieldError message={visibleError('unit')} />
               </View>
             </View>
 
@@ -5064,17 +5233,18 @@ export default function AddFoodScreen() {
               <TextInput
                 inputMode="numeric"
                 keyboardType="number-pad"
+                onBlur={() => markVisited('calories')}
                 onChangeText={handleCaloriesChange}
                 placeholder="250"
                 placeholderTextColor="#9A9FA6"
                 style={[
                   styles.input,
                   inputStyle,
-                  foodErrors.calories && styles.inputError,
+                  visibleError('calories') && styles.inputError,
                 ]}
                 value={calories}
               />
-              <FieldError message={foodErrors.calories} />
+              <FieldError message={visibleError('calories')} />
             </View>
 
             <View style={styles.macroGrid}>
@@ -5083,51 +5253,54 @@ export default function AddFoodScreen() {
                 <TextInput
                   inputMode="decimal"
                   keyboardType="decimal-pad"
+                  onBlur={() => markVisited('protein')}
                   onChangeText={setProtein}
                   placeholder="0"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.protein && styles.inputError,
+                    visibleError('protein') && styles.inputError,
                   ]}
                   value={protein}
                 />
-                <FieldError message={foodErrors.protein} />
+                <FieldError message={visibleError('protein')} />
               </View>
               <View style={styles.macroField}>
                 <Text style={[styles.label, textStyle]}>{t('nutrition.carbs')}</Text>
                 <TextInput
                   inputMode="decimal"
                   keyboardType="decimal-pad"
+                  onBlur={() => markVisited('carbs')}
                   onChangeText={setCarbs}
                   placeholder="0"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.carbs && styles.inputError,
+                    visibleError('carbs') && styles.inputError,
                   ]}
                   value={carbs}
                 />
-                <FieldError message={foodErrors.carbs} />
+                <FieldError message={visibleError('carbs')} />
               </View>
               <View style={styles.macroField}>
                 <Text style={[styles.label, textStyle]}>{t('nutrition.fat')}</Text>
                 <TextInput
                   inputMode="decimal"
                   keyboardType="decimal-pad"
+                  onBlur={() => markVisited('fat')}
                   onChangeText={setFat}
                   placeholder="0"
                   placeholderTextColor="#9A9FA6"
                   style={[
                     styles.input,
                     inputStyle,
-                    foodErrors.fat && styles.inputError,
+                    visibleError('fat') && styles.inputError,
                   ]}
                   value={fat}
                 />
-                <FieldError message={foodErrors.fat} />
+                <FieldError message={visibleError('fat')} />
               </View>
             </View>
 
@@ -5205,6 +5378,7 @@ export default function AddFoodScreen() {
               onPress={handleSave}
               style={({ pressed }) => [
                 styles.button,
+                activeMode === 'customAi' && { backgroundColor: theme.actionFill },
                 (!hasValidFood || isSaving) && styles.buttonDisabled,
                 pressed && hasValidFood ? styles.buttonPressed : null,
               ]}>
@@ -5225,7 +5399,7 @@ export default function AddFoodScreen() {
       <Screen scroll={false}>
         <FlatList
           contentContainerStyle={styles.listContent}
-          data={visibleFoods}
+          data={previewFoods}
           keyExtractor={getFoodKey}
           keyboardDismissMode="none"
           keyboardShouldPersistTaps="always"
@@ -5249,7 +5423,7 @@ export default function AddFoodScreen() {
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setSearchSheetVisible(true)}
+                  onPress={() => openSearchSheet('All', true)}
                   style={({ pressed }) => [
                     styles.searchLauncher,
                     {
@@ -5259,7 +5433,7 @@ export default function AddFoodScreen() {
                     },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons color={theme.mutedText} name="search" size={19} />
+                  <Ionicons color={theme.mutedText} name={appIcons.search} size={19} />
                   <Text style={[styles.searchLauncherText, { color: theme.mutedText }]}>
                     {t('add.searchPlaceholder')}
                   </Text>
@@ -5279,7 +5453,7 @@ export default function AddFoodScreen() {
                         accessibilityRole="button"
                         accessibilityState={{ selected: isSelected }}
                         key={category}
-                        onPress={() => setSelectedCategory(category)}
+                        onPress={() => openSearchSheet(category)}
                         style={({ pressed }) => [
                           styles.categoryButton,
                           {
@@ -5290,11 +5464,7 @@ export default function AddFoodScreen() {
                           isSelected && { backgroundColor: theme.actionFill, borderColor: theme.actionFill },
                           pressed && styles.buttonPressed,
                         ]}>
-                        <Ionicons
-                          color={isSelected ? '#FFFFFF' : theme.success}
-                          name={getCategoryIconName(category)}
-                          size={17}
-                        />
+                        <CategoryIcon category={category} color={isSelected ? '#FFFFFF' : theme.success} />
                         <Text
                           numberOfLines={1}
                           style={[
@@ -5323,21 +5493,23 @@ export default function AddFoodScreen() {
                 <Text style={[styles.resultsTitle, textStyle]}>{t('add.scanOptions')}</Text>
                 <View style={styles.primaryScanGrid}>
                   <AddQuickActionCard
+                    artwork="basket-outline"
                     accentColor={theme.today.accentBlue}
                     delay={0}
-                    icon="barcode-outline"
+                    icon={appIcons.barcode}
                     onPress={() => {
                       Keyboard.dismiss();
                       setActiveMode('scan');
                     }}
                     style={styles.quickActionGridCard}
-                    subtitle={t('add.barcodeNutrition')}
+                    subtitle={t('today.tokens', { count: BARCODE_SCAN_COST })}
                     title={t('add.scanProduct')}
                   />
                   <AddQuickActionCard
+                    artwork="food-outline"
                     accentColor={theme.success}
                     delay={70}
-                    icon="camera-outline"
+                    icon={appIcons.camera}
                     onPress={() => {
                       Keyboard.dismiss();
                       setActiveMode('mealPhoto');
@@ -5347,9 +5519,10 @@ export default function AddFoodScreen() {
                     title={t('add.scanMeal')}
                   />
                   <AddQuickActionCard
+                    artwork="pot-steam-outline"
                     accentColor={theme.warning}
                     delay={140}
-                    icon="restaurant-outline"
+                    icon={appIcons.meal}
                     onPress={() => {
                       Keyboard.dismiss();
                       openMealAiFlow();
@@ -5359,9 +5532,10 @@ export default function AddFoodScreen() {
                     title={t('add.buildMeal')}
                   />
                   <AddQuickActionCard
+                    artwork="notebook-plus-outline"
                     accentColor={theme.purple}
                     delay={210}
-                    icon="create-outline"
+                    icon={appIcons.edit}
                     onPress={() => {
                       Keyboard.dismiss();
                       openCustomAiFlow();
@@ -5378,10 +5552,10 @@ export default function AddFoodScreen() {
                   <Text style={[styles.resultsTitle, textStyle]}>{t('add.recentlyLogged')}</Text>
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => setSearchSheetVisible(true)}
+                    onPress={() => openSearchSheet()}
                     style={({ pressed }) => [styles.viewAllButton, pressed && styles.buttonPressed]}>
                     <Text style={[styles.viewAllText, { color: theme.success }]}>{t('add.viewAll')}</Text>
-                    <Ionicons color={theme.success} name="chevron-forward" size={16} />
+                    <Ionicons color={theme.success} name={appIcons.chevronForward} size={16} />
                   </Pressable>
                 </View>
               </View>
@@ -5389,6 +5563,7 @@ export default function AddFoodScreen() {
           }
         />
         <SearchFoodBottomSheet
+          focusSearch={focusSearch}
           categories={categories}
           getFoodKey={getFoodKey}
           isFavorite={(food) => pinnedFoodKeys.includes(getFoodKey(food))}
@@ -5400,7 +5575,7 @@ export default function AddFoodScreen() {
           selectedCategory={selectedCategory}
           setSearchQuery={setSearch}
           setSelectedCategory={setSelectedCategory}
-          title={t('add.searchFood')}
+          title={selectedCategory === 'All' ? t('add.searchFood') : selectedCategory}
           visible={searchSheetVisible}
         />
       </Screen>
@@ -5453,31 +5628,112 @@ function MealPhotoChoiceGroup({
   );
 }
 
-function AddModeHeader({ onBack, title }: { onBack: () => void; title: string }) {
+function ManualIngredientEditor({ initialName, ingredient, onSave, onCancel }: {
+  initialName: string;
+  ingredient?: MealIngredient;
+  onSave: (ingredient: MealIngredient) => void;
+  onCancel: () => void;
+}) {
+  const theme = addScreenTheme(useAppTheme(), 'meal');
   const { t } = useLanguage();
-  const theme = useAppTheme();
+  const [values, setValues] = useState(() => ({
+    name: ingredient?.name ?? initialName,
+    quantity: String(ingredient?.quantity ?? 100),
+    unit: ingredient?.unit ?? 'g',
+    calories: String(ingredient?.calories ?? ''),
+    protein: String(ingredient?.protein ?? ''),
+    carbs: String(ingredient?.carbs ?? ''),
+    fat: String(ingredient?.fat ?? ''),
+  }));
+  type Field = keyof typeof values;
+  const [visited, setVisited] = useState<Partial<Record<Field, boolean>>>({});
+  const errors = getFoodFormErrors(values);
+  const valid = !hasErrors(errors) && round(toNumber(values.quantity)) > 0;
+  const update = (field: Field, value: string) =>
+    setValues(current => ({ ...current, [field]: value }));
+  const visit = (field: Field) => setVisited(current => ({ ...current, [field]: true }));
+  const nutrients = [
+    ['calories', t('nutrition.calories'), 'kcal'],
+    ['protein', t('nutrition.protein'), 'g'],
+    ['carbs', t('nutrition.carbs'), 'g'],
+    ['fat', t('nutrition.fat'), 'g'],
+  ] as const;
+
+  function save() {
+    if (!valid) return;
+    const quantity = round(toNumber(values.quantity));
+    const calories = Math.round(toNumber(values.calories));
+    const protein = round(toNumber(values.protein));
+    const carbs = round(toNumber(values.carbs));
+    const fat = round(toNumber(values.fat));
+    onSave({
+      foodId: ingredient?.foodId ?? `custom:manual-${Date.now()}`,
+      name: values.name.trim(), unit: values.unit.trim(), quantity, calories, protein, carbs, fat,
+      baseQuantity: quantity, baseCalories: calories, baseProtein: protein, baseCarbs: carbs, baseFat: fat,
+    });
+  }
 
   return (
-    <View style={[styles.modeHeader, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-      <View style={styles.modeHeaderText}>
-        <Text style={[styles.modeHeaderTitle, { color: theme.text }]}>{title}</Text>
-        <Text style={[styles.modeHeaderSubtitle, { color: theme.mutedText }]}>{t('ai.reviewBeforeSaving')}</Text>
+    <View style={[styles.recipeEditor, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+      <View style={styles.foodResultHeader}>
+        <FoodThumbnail name={values.name} size={34} />
+        <TextInput
+          accessibilityLabel={t('meal.ingredient')}
+          placeholder={t('add.foodName')}
+          placeholderTextColor={theme.mutedText}
+          autoCapitalize="words"
+          value={values.name}
+          onChangeText={value => update('name', value)}
+          onBlur={() => visit('name')}
+          style={[styles.recipeNameInput, { color: theme.text }]}
+        />
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.cancel')} onPress={onCancel} style={styles.recipeIcon}>
+          <Ionicons name={appIcons.close} size={20} color={theme.mutedText} />
+        </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onBack}
-        style={({ pressed }) => [
-          styles.backToAddButton,
-          { backgroundColor: theme.chipBackground },
-          pressed && styles.buttonPressed,
-        ]}>
-        <Text style={[styles.backToAddText, { color: theme.text }]}>{t('common.back')}</Text>
+      <FieldError message={visited.name ? errors.name : null} />
+      <View style={styles.rowFields}>
+        {(['quantity', 'unit'] as const).map(field => (
+          <View key={field} style={[styles.field, field === 'unit' ? styles.unitField : styles.flexField]}>
+            <Text style={[styles.label, { color: theme.text }]}>{t('add.' + field)}</Text>
+            <TextInput
+              accessibilityLabel={t('add.' + field)}
+              inputMode={field === 'quantity' ? 'decimal' : 'text'}
+              autoCapitalize="none"
+              selectTextOnFocus
+              value={values[field]}
+              onChangeText={value => update(field, field === 'quantity' ? value.replace(',', '.') : value)}
+              onBlur={() => visit(field)}
+              style={[styles.input, { color: theme.text, backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+            />
+            <FieldError message={visited[field] ? errors[field] : null} />
+          </View>
+        ))}
+      </View>
+      <View style={styles.nutritionHeadingRow}>
+        <Text style={[styles.label, { color: theme.text }]}>{t('scanProduct.nutritionFacts')}</Text>
+        <Text style={[styles.customBasis, { color: theme.primary }]}>{values.quantity} {values.unit}</Text>
+      </View>
+      <View style={styles.nutritionGrid}>
+        {nutrients.map(([field, label, unit]) => (
+          <NutritionFactsField key={field} mode="meal" label={label} unit={unit}
+            value={values[field]} error={visited[field] ? errors[field] : null}
+            onChangeText={value => update(field, value.replace(',', '.'))} onBlur={() => visit(field)} />
+        ))}
+      </View>
+      <Pressable accessibilityRole="button" disabled={!valid} onPress={save}
+        style={({ pressed }) => [styles.button, { backgroundColor: valid ? theme.actionFill : theme.chipBackground }, pressed && styles.buttonPressed]}>
+        <Text style={[styles.buttonText, { color: valid ? '#FFFFFF' : theme.mutedText }]}>
+          {ingredient ? t('common.save') : t('meal.add')}
+        </Text>
       </Pressable>
     </View>
   );
 }
 
 function NutritionFactsField({
+  mode = 'scan',
+  onBlur,
   error,
   label,
   onChangeText,
@@ -5486,6 +5742,8 @@ function NutritionFactsField({
   value,
   variant = 'half',
 }: {
+  mode?: 'scan' | 'customAi' | 'meal';
+  onBlur?: () => void;
   error?: string | null;
   label: string;
   onChangeText: (value: string) => void;
@@ -5494,33 +5752,40 @@ function NutritionFactsField({
   value: string;
   variant?: 'full' | 'half';
 }) {
-  const theme = useAppTheme();
+  const theme = addScreenTheme(useAppTheme(), mode);
   const { t } = useLanguage();
+  const [focused, setFocused] = useState(false);
   return (
-    <View style={[styles.nutritionFieldCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }, variant === 'full' ? styles.nutritionFieldFull : styles.nutritionFieldHalf, error && { backgroundColor: theme.warningSoft, borderColor: theme.warning }]}>
-      <View style={styles.nutritionFieldHeader}>
-        <Text style={[styles.nutritionInputLabel, { color: theme.text }]}>{label}</Text>
-        {required ? <Text style={[styles.nutritionRequiredBadge, { backgroundColor: theme.warningSoft, color: theme.warning }]}>{t("food.required")}</Text> : null}
-      </View>
-      <View style={[styles.nutritionInputRow, { backgroundColor: theme.surfaceMuted }]}>
+    <View style={[styles.nutritionField, variant === 'full' ? styles.nutritionFieldFull : styles.nutritionFieldHalf]}>
+      <Text style={[styles.nutritionInputLabel, { color: theme.text }]}>
+        {label}{required && <Text style={{ color: theme.primary }}> *</Text>}
+      </Text>
+      <View style={[styles.nutritionInputRow, {
+        backgroundColor: error ? theme.warningSoft : theme.card,
+        borderColor: error ? theme.warning : focused ? theme.primary : theme.cardBorder,
+      }]}>
         <TextInput
+          onFocus={() => setFocused(true)}
+          onBlur={() => { setFocused(false); onBlur?.(); }}
+          selectionColor={theme.primary}
           inputMode="decimal"
           keyboardType="decimal-pad"
           onChangeText={onChangeText}
-          placeholder="0"
-          accessibilityLabel={label}
+          placeholder={mode === 'customAi' && unit === 'kcal' ? '250' : '0'}
+          accessibilityLabel={required ? [label, t('food.required'), unit].join(' ') : [label, unit].join(' ')}
           placeholderTextColor={theme.mutedText}
           style={[styles.nutritionReviewInput, { color: theme.text }]}
           value={value}
         />
         {unit ? <Text style={[styles.nutritionUnitText, { color: theme.mutedText }]}>{unit}</Text> : null}
       </View>
+      {mode !== 'scan' && <FieldError message={error} />}
     </View>
   );
 }
 
 type ScanProductScreenProps = {
-  onAddReviewedProduct: () => void;
+  onAddReviewedProduct: (amount: number) => void;
   onAddScannedProductManually: (barcode: string) => void;
   onBack: () => void;
   onCompleteScannedProduct: (product: IncompleteScannedProduct) => void;
@@ -5528,7 +5793,6 @@ type ScanProductScreenProps = {
   onInternetLookup: (barcode: string) => Promise<'found' | 'not_found' | 'error'>;
   onParseNutritionFactsText: () => void;
   onLookupBarcode: (barcode: string) => Promise<BarcodeLookupStatus>;
-  onOpenTokens: () => void;
   restoredFallback: ScanFallbackRestore | null;
   onFallbackRestored: () => void;
   incompleteProduct: IncompleteScannedProduct | null;
@@ -5563,13 +5827,14 @@ type ScanProductScreenProps = {
   setNutritionCarbs: (value: string) => void;
   setNutritionFactsText: (value: string) => void;
   setNutritionFat: (value: string) => void;
+  isSuggestedName: boolean;
   setNutritionProductName: (value: string) => void;
   setNutritionProtein: (value: string) => void;
   setNutritionServingBasis: (value: NutritionServingBasis) => void;
   setNutritionSalt: (value: string) => void;
   setNutritionSaturatedFat: (value: string) => void;
   setNutritionSugar: (value: string) => void;
-  tokenBalance: number;
+  onInsufficientTokens: () => void;
 };
 
 function ScanProductScreen({
@@ -5581,7 +5846,6 @@ function ScanProductScreen({
   onInternetLookup,
   onParseNutritionFactsText,
   onLookupBarcode,
-  onOpenTokens,
   restoredFallback,
   onFallbackRestored,
   incompleteProduct,
@@ -5616,17 +5880,29 @@ function ScanProductScreen({
   setNutritionCarbs,
   setNutritionFactsText,
   setNutritionFat,
+  isSuggestedName,
   setNutritionProductName,
   setNutritionProtein,
   setNutritionServingBasis,
   setNutritionSalt,
   setNutritionSaturatedFat,
   setNutritionSugar,
-  tokenBalance,
+  onInsufficientTokens,
 }: ScanProductScreenProps) {
-  const theme = useAppTheme();
+  const theme = addScreenTheme(useAppTheme(), 'scan');
   const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
+  const { canSpendTokens, spendTokens, walletReady } = useTokens();
+  const isFocused = useIsFocused();
+  const scanLocked = useRef(false);
+  const [portion, setPortion] = useState<string | null>(null);
+  const basis = pendingFood?.baseQuantity ?? (nutritionServingBasis === 'serving' ? 1 : 100);
+  const portionUnit = pendingFood?.unit ?? (nutritionServingBasis === '100ml' ? 'ml' : nutritionServingBasis === 'serving' ? 'serving' : 'g');
+  const portionText = portion ?? String(basis);
+  const amount = parseReviewNumber(portionText);
+  const validPortion = amount !== null && amount > 0 && /^\d{1,6}(?:[.,]\d)?$/.test(portionText.trim());
+  const baseCalories = pendingFood?.baseCalories ?? parseReviewNumber(nutritionCalories);
+  const nameInput = useRef<TextInput>(null);
   const cameraRef = useRef<CameraView>(null);
   const [currentStep, setCurrentStep] = useState<ScanProductStep>('barcodeScanner');
   const [previousStep, setPreviousStep] = useState<ScanProductStep | null>(null);
@@ -5651,7 +5927,7 @@ function ScanProductScreen({
   const isNutritionReviewSaveEnabled =
     nutritionFactsStep === 'review' &&
     nutritionReviewMissingFields.length === 0 &&
-    tokenBalance >= 2 &&
+    validPortion &&
     !isSavingNutritionProduct;
   const hasEnoughNutritionTextToParse = nutritionFactsText.trim().length >= 5;
   const hasCapturedNutritionImage = Boolean(nutritionFactsImageUri);
@@ -5701,11 +5977,33 @@ function ScanProductScreen({
   const shouldShowCamera = isBarcodeScannerStep || isNutritionFactsScannerStep;
   const shouldShowBarcodeCamera = isBarcodeScannerStep;
   const shouldShowNutritionFactsCamera = isNutritionFactsScannerStep;
+  const servingInput = (
+    <TextInput
+      accessibilityLabel={t(pendingFood ? 'scanProduct.portion' : 'nutrition.servingBasis') + ' (' + portionUnit + ')'}
+      keyboardType="decimal-pad"
+      inputMode="decimal"
+      selectTextOnFocus
+      value={portionText}
+      onChangeText={setPortion}
+      style={[styles.portionValue, { color: theme.primary, backgroundColor: theme.primarySoft }]}
+    />
+  );
+  const servingCalories = validPortion && baseCalories !== null && basis > 0 ? (
+    <Text style={[styles.portionLabel, { color: theme.primary }]}>
+      {Math.round(baseCalories * amount / basis)} kcal
+    </Text>
+  ) : null;
+  const servingError = !validPortion && (
+    <Text style={{ color: theme.danger }}>{t('scanProduct.invalidPortion')}</Text>
+  );
+  const factsBasis = nutritionServingBasis === '100g' ? t('nutrition.per100g')
+    : nutritionServingBasis === '100ml' ? t('nutrition.per100ml') : t('nutrition.perServing');
+
   const scanProductHeader = (() => {
     if (isBarcodeScannerStep) {
       return {
         title: t('scanProduct.title'),
-        subtitle: t('scanProduct.scanDescription'),
+        subtitle: t('scanProduct.scanCost', { count: BARCODE_SCAN_COST }),
       };
     }
 
@@ -5730,7 +6028,7 @@ function ScanProductScreen({
       };
     }
 
-    if (isNutritionReviewStep && nutritionFactsStep !== 'review') {
+    if (shouldShowNutritionFallbackSection) {
       return {
         title: 'Read nutrition label',
         subtitle: 'Try again or add the values manually.',
@@ -5740,13 +6038,13 @@ function ScanProductScreen({
     if (isNutritionReviewStep) {
       return {
         title: t('scanProduct.reviewNutrition'),
-        subtitle: 'Check the values before saving this product.',
+        subtitle: pendingFood ? t('meal.scale') : t('scanProduct.checkValuesBeforeSaving'),
       };
     }
 
     return {
       title: t('scanProduct.title'),
-      subtitle: t('scanProduct.scanDescription'),
+      subtitle: t('scanProduct.scanCost', { count: BARCODE_SCAN_COST }),
     };
   })();
 
@@ -5836,16 +6134,28 @@ function ScanProductScreen({
   ]);
 
   async function handleBarcodeScanned(result: BarcodeScanningResult) {
-    if (scannedValue || isLookingUp) {
+    const barcode = result.data.trim();
+    if (!barcode || !isFocused || !walletReady || scanLocked.current || scannedValue || isLookingUp) return;
+
+    // Lock synchronously before awaiting the wallet. Camera callbacks can arrive in bursts.
+    scanLocked.current = true;
+    if (!canSpendTokens(BARCODE_SCAN_COST)) {
+      onBack();
+      onInsufficientTokens();
       return;
     }
-
-    const barcode = result.data;
+    setIsLookingUp(true);
+    const paid = await spendTokens(BARCODE_SCAN_COST, 'scan_food');
+    if (!paid) {
+      setIsLookingUp(false);
+      onBack();
+      Alert.alert(t('settings.walletUnavailable'));
+      return;
+    }
 
     setScannedValue(barcode);
     setNotFoundValue(null);
     setOnlineLookupMessage(null);
-    setIsLookingUp(true);
 
     try {
       const status = await onLookupBarcode(barcode);
@@ -5871,6 +6181,8 @@ function ScanProductScreen({
   }
 
   function resetBarcodeScanState() {
+    scanLocked.current = false;
+    setPortion(null);
     setCurrentStep('barcodeScanner');
     setPreviousStep(null);
     setFallbackContext(null);
@@ -5970,14 +6282,16 @@ function ScanProductScreen({
       return;
     }
 
-    resetBarcodeScanState();
+    onCancelNutritionFacts();
+    onBack();
   }
 
   function handleNotNow() {
-    handleScanAgain();
+    onBack();
   }
 
   function handleScanProductBack() {
+    if (isLookingUp) return;
     if (currentStep === 'nutritionFactsScanner' && previousStep === 'barcodeFallback' && fallbackContext) {
       setCurrentStep('barcodeFallback');
       setPreviousStep(null);
@@ -5986,11 +6300,7 @@ function ScanProductScreen({
       return;
     }
 
-    if (currentStep !== 'barcodeScanner') {
-      resetBarcodeScanState();
-      return;
-    }
-
+    onCancelNutritionFacts();
     onBack();
   }
 
@@ -6059,7 +6369,7 @@ function ScanProductScreen({
     <KeyboardAvoidingView
       behavior={Platform.select({ ios: 'padding', android: undefined })}
       style={styles.keyboardView}>
-      <Screen scroll={false}>
+      <Screen scroll={false} tint={theme.today.accentBlue}>
         <View style={styles.scanProductScreen}>
           <View style={styles.scanFixedHeader}>
             <View style={styles.scanHeaderTopRow}>
@@ -6067,30 +6377,10 @@ function ScanProductScreen({
                 accessibilityRole="button"
                 onPress={handleScanProductBack}
                 style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                <Ionicons name="chevron-back" size={16} color={theme.primary} />
+                <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                 <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
               </Pressable>
-              <Pressable
-                accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
-                accessibilityRole="button"
-                onPress={onOpenTokens}
-                style={({ pressed }) => [
-                  styles.scanTokenPill,
-                  {
-                    backgroundColor: headerPillColors.tokenBg,
-                    borderColor: headerPillColors.tokenBorder,
-                    shadowColor: theme.shadow,
-                  },
-                  pressed && styles.scanTokenPillPressed,
-                ]}>
-                <View style={[styles.scanTokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-                  <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
-                </View>
-                <Text style={[styles.scanTokenText, { color: headerPillColors.tokenText }]}>{t('today.tokens', { count: tokenBalance })}</Text>
-                <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-                  <Ionicons name="add" size={18} color="#FFFFFF" />
-                </View>
-              </Pressable>
+              <TokenPill />
             </View>
             <View style={styles.scanHeaderTextBlock}>
               <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{scanProductHeader.title}</Text>
@@ -6106,7 +6396,7 @@ function ScanProductScreen({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
-          {!permission ? (
+          {!shouldShowCamera ? null : !permission ? (
             <Text style={[styles.foodResultMeta, { color: theme.mutedText }]}>{t('scanProduct.checkingPermission')}</Text>
           ) : !permission.granted ? (
             <View style={[styles.manualPrompt, { backgroundColor: theme.cardAlt }]}>
@@ -6114,11 +6404,11 @@ function ScanProductScreen({
               <Pressable
                 accessibilityRole="button"
                 onPress={requestPermission}
-                style={({ pressed }) => [styles.manualButton, pressed && styles.buttonPressed]}>
+                style={({ pressed }) => [styles.manualButton, { backgroundColor: theme.actionFill }, pressed && styles.buttonPressed]}>
                 <Text style={styles.manualButtonText}>{t('scanProduct.allowCamera')}</Text>
               </Pressable>
             </View>
-          ) : !shouldShowCamera ? null : (
+          ) : (
             <>
               <View
                 onLayout={(event) => setCameraPreviewLayout(event.nativeEvent.layout)}
@@ -6129,7 +6419,7 @@ function ScanProductScreen({
                     barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'],
                   }}
                   onBarcodeScanned={
-                    shouldShowBarcodeCamera && !scannedValue ? handleBarcodeScanned : undefined
+                    isFocused && walletReady && shouldShowBarcodeCamera && !scannedValue ? handleBarcodeScanned : undefined
                   }
                   style={styles.camera}
                 />
@@ -6142,7 +6432,7 @@ function ScanProductScreen({
                       <View style={[styles.barcodeFrameCorner, styles.barcodeCornerBottomLeft]} />
                       <View style={[styles.barcodeFrameCorner, styles.barcodeCornerBottomRight]} />
                       <View style={styles.barcodePill}>
-                        <Ionicons name="barcode-outline" size={15} color="#FFFFFF" />
+                        <Ionicons name={appIcons.barcode} size={15} color="#FFFFFF" />
                         <Text style={styles.barcodePillText}>Barcode</Text>
                       </View>
                     </View>
@@ -6159,7 +6449,7 @@ function ScanProductScreen({
                       <View style={[styles.frameCorner, styles.frameCornerBottomLeft]} />
                       <View style={[styles.frameCorner, styles.frameCornerBottomRight]} />
                       <View style={styles.nutritionFramePill}>
-                        <Ionicons name="document-text-outline" size={14} color="#FFFFFF" />
+                        <Ionicons name={appIcons.document} size={14} color="#FFFFFF" />
                         <Text style={styles.nutritionFrameText}>{t('scanProduct.nutritionFacts')}</Text>
                       </View>
                     </View>
@@ -6170,8 +6460,8 @@ function ScanProductScreen({
               {shouldShowNutritionFactsCamera ? (
                 <View style={styles.captureLabelSection}>
                   <View style={styles.captureInstructionRow}>
-                    <View style={[styles.captureInstructionIcon, { backgroundColor: theme.success + '18' }]}>
-                      <Ionicons name="sparkles-outline" size={15} color={theme.success} />
+                    <View style={[styles.captureInstructionIcon, { backgroundColor: theme.primary + '18' }]}>
+                      <Ionicons name={appIcons.ai} size={15} color={theme.primary} />
                     </View>
                     <Text style={[styles.captureInstructionText, { color: theme.mutedText }]}>
                       {t('scanProduct.labelFrameTip')}
@@ -6187,7 +6477,7 @@ function ScanProductScreen({
                       (isCapturingNutritionLabel || isExtractingNutritionText) && styles.buttonDisabled,
                       pressed && styles.buttonPressed,
                     ]}>
-                    <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
+                    <Ionicons name={appIcons.camera} size={18} color="#FFFFFF" />
                     <Text style={styles.capturePrimaryButtonText}>
                       {isCapturingNutritionLabel || isExtractingNutritionText
                         ? t('scanProduct.readingNutritionLabel')
@@ -6226,14 +6516,14 @@ function ScanProductScreen({
                       </Text>
                     </Pressable>
                   </View>
-                  <View style={[styles.captureTipsRow, { backgroundColor: theme.success + '0F' }]}>
+                  <View style={[styles.captureTipsRow, { backgroundColor: theme.primary + '0F' }]}>
                     {[
                       ['sunny-outline', 'Good lighting'],
                       ['resize-outline', 'Keep text flat'],
                       ['eye-off-outline', 'Avoid glare'],
                     ].map(([icon, label]) => (
                       <View key={label} style={styles.captureTipChip}>
-                        <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={13} color={theme.success} />
+                        <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={13} color={theme.primary} />
                         <Text style={[styles.captureTipText, { color: theme.text }]}>{label}</Text>
                       </View>
                     ))}
@@ -6251,21 +6541,35 @@ function ScanProductScreen({
           ) : null}
 
           {isNutritionReviewStep && pendingFood && !isLookingUp ? (
-            <ProductRatingCard
-              food={pendingFood}
-              onAddToToday={onAddReviewedProduct}
-              onDismiss={handleNotNow}
-            />
+            <>
+              <View style={[styles.portionControl, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                <Text style={[styles.portionLabel, { color: theme.text }]}>{t('scanProduct.portion')}</Text>
+                <View style={[styles.portionInput, { backgroundColor: theme.primarySoft }]}>
+                  {servingInput}
+                  <Text style={{ color: theme.primary }}>{portionUnit}</Text>
+                </View>
+                {servingCalories}
+                {servingError}
+              </View>
+              <ProductRatingCard
+                food={pendingFood}
+                onAddToToday={() => {
+                  if (validPortion) onAddReviewedProduct(amount);
+                  else Alert.alert(t('scanProduct.invalidPortion'));
+                }}
+                onDismiss={handleNotNow}
+              />
+            </>
           ) : null}
 
           {shouldShowIncompleteFallback && incompleteFallbackProduct ? (
-            <View style={[styles.scanFallbackPanel, { backgroundColor: theme.isDark ? '#15231C' : '#F3FAF3' }]}>
+            <View style={[styles.scanFallbackPanel, { backgroundColor: theme.primarySoft }]}>
               <View style={styles.scanFallbackHeaderRow}>
-                <View style={[styles.scanFallbackIcon, { backgroundColor: theme.success + '1F' }]}>
-                  <Ionicons name="checkmark-circle-outline" size={22} color={theme.success} />
+                <View style={[styles.scanFallbackIcon, { backgroundColor: theme.primary + '1F' }]}>
+                  <Ionicons name={appIcons.confirmed} size={22} color={theme.primary} />
                 </View>
                 <View style={styles.scanFallbackTextBlock}>
-                  <Text style={[styles.scanFallbackBadge, { color: theme.success }]}>PRODUCT FOUND</Text>
+                  <Text style={[styles.scanFallbackBadge, { color: theme.primary }]}>PRODUCT FOUND</Text>
                 </View>
               </View>
               <Text style={[styles.scanFallbackProductName, { color: theme.text }]}>
@@ -6273,7 +6577,7 @@ function ScanProductScreen({
                 {incompleteFallbackProduct.brand ? ` - ${incompleteFallbackProduct.brand}` : ''}
               </Text>
               <View style={[styles.scanBarcodePill, { backgroundColor: theme.cardAlt }]}>
-                <Ionicons name="barcode-outline" size={14} color={theme.mutedText} />
+                <Ionicons name={appIcons.barcode} size={14} color={theme.mutedText} />
                 <Text style={[styles.scanBarcodePillText, { color: theme.mutedText }]}>
                   {t('scanProduct.barcode', { barcode: incompleteFallbackProduct.barcode })}
                 </Text>
@@ -6300,7 +6604,7 @@ function ScanProductScreen({
                     (nutritionFactsStep === 'loading' || isExtractingNutritionText) && styles.buttonDisabled,
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name={appIcons.document} size={18} color="#FFFFFF" />
                   <Text style={styles.scanPrimaryActionText}>{t('scanProduct.scanNutritionFacts')}</Text>
                 </Pressable>
                 <Pressable
@@ -6311,7 +6615,7 @@ function ScanProductScreen({
                     { backgroundColor: theme.cardAlt },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={17} color={theme.text} />
+                  <Ionicons name={appIcons.edit} size={17} color={theme.text} />
                   <Text style={[styles.scanSecondaryActionText, { color: theme.text }]}>
                     {t('scanProduct.addManually')}
                   </Text>
@@ -6320,7 +6624,7 @@ function ScanProductScreen({
                   accessibilityRole="button"
                   onPress={handleScanAgain}
                   style={({ pressed }) => [styles.scanTertiaryAction, pressed && styles.buttonPressed]}>
-                  <Ionicons name="refresh-outline" size={17} color={theme.primary} />
+                  <Ionicons name={appIcons.retry} size={17} color={theme.primary} />
                   <Text style={[styles.scanTertiaryActionText, { color: theme.primary }]}>
                     {t('scanProduct.scanAgain')}
                   </Text>
@@ -6333,7 +6637,7 @@ function ScanProductScreen({
             <View style={[styles.scanFallbackPanel, { backgroundColor: theme.isDark ? '#261E16' : '#FFF8EA' }]}>
               <View style={styles.scanFallbackHeaderRow}>
                 <View style={[styles.scanFallbackIcon, { backgroundColor: theme.warning + '22' }]}>
-                  <Ionicons name="alert-circle-outline" size={22} color={theme.warning} />
+                  <Ionicons name={appIcons.error} size={22} color={theme.warning} />
                 </View>
                 <View style={styles.scanFallbackTextBlock}>
                   <Text style={[styles.scanFallbackBadge, { color: theme.warning }]}>LOOKUP ISSUE</Text>
@@ -6343,7 +6647,7 @@ function ScanProductScreen({
                 We could not match this barcode in the local food database.
               </Text>
               <View style={[styles.scanBarcodePill, { backgroundColor: theme.cardAlt }]}>
-                <Ionicons name="barcode-outline" size={14} color={theme.mutedText} />
+                <Ionicons name={appIcons.barcode} size={14} color={theme.mutedText} />
                 <Text style={[styles.scanBarcodePillText, { color: theme.mutedText }]}>
                   {t('scanProduct.barcode', { barcode: networkErrorBarcode })}
                 </Text>
@@ -6362,7 +6666,7 @@ function ScanProductScreen({
                     (nutritionFactsStep === 'loading' || isExtractingNutritionText) && styles.buttonDisabled,
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name={appIcons.document} size={18} color="#FFFFFF" />
                   <Text style={styles.scanPrimaryActionText}>{t('scanProduct.scanNutritionFacts')}</Text>
                 </Pressable>
                 <Pressable
@@ -6373,7 +6677,7 @@ function ScanProductScreen({
                     { backgroundColor: theme.cardAlt },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={17} color={theme.text} />
+                  <Ionicons name={appIcons.edit} size={17} color={theme.text} />
                   <Text style={[styles.scanSecondaryActionText, { color: theme.text }]}>
                     {t('scanProduct.addManually')}
                   </Text>
@@ -6382,7 +6686,7 @@ function ScanProductScreen({
                   accessibilityRole="button"
                   onPress={handleScanAgain}
                   style={({ pressed }) => [styles.scanTertiaryAction, pressed && styles.buttonPressed]}>
-                  <Ionicons name="refresh-outline" size={17} color={theme.primary} />
+                  <Ionicons name={appIcons.retry} size={17} color={theme.primary} />
                   <Text style={[styles.scanTertiaryActionText, { color: theme.primary }]}>
                     {t('scanProduct.scanAgain')}
                   </Text>
@@ -6395,7 +6699,7 @@ function ScanProductScreen({
             <View style={[styles.scanFallbackPanel, { backgroundColor: theme.isDark ? '#261E16' : '#FFF8EA' }]}>
               <View style={styles.scanFallbackHeaderRow}>
                 <View style={[styles.scanFallbackIcon, { backgroundColor: theme.warning + '22' }]}>
-                  <Ionicons name="search-outline" size={22} color={theme.warning} />
+                  <Ionicons name={appIcons.searchOutline} size={22} color={theme.warning} />
                 </View>
                 <View style={styles.scanFallbackTextBlock}>
                   <Text style={[styles.scanFallbackBadge, { color: theme.warning }]}>NOT IN DATABASE</Text>
@@ -6405,7 +6709,7 @@ function ScanProductScreen({
                 We could not match this barcode in the local food database.
               </Text>
               <View style={[styles.scanBarcodePill, { backgroundColor: theme.cardAlt }]}>
-                <Ionicons name="barcode-outline" size={14} color={theme.mutedText} />
+                <Ionicons name={appIcons.barcode} size={14} color={theme.mutedText} />
                 <Text style={[styles.scanBarcodePillText, { color: theme.mutedText }]}>
                   {t('scanProduct.barcode', { barcode: barcodeFallbackValue })}
                 </Text>
@@ -6424,7 +6728,7 @@ function ScanProductScreen({
                     (nutritionFactsStep === 'loading' || isExtractingNutritionText) && styles.buttonDisabled,
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name={appIcons.document} size={18} color="#FFFFFF" />
                   <Text style={styles.scanPrimaryActionText}>
                     {nutritionFactsStep === 'loading' || isExtractingNutritionText
                       ? 'Reading nutrition label...'
@@ -6439,7 +6743,7 @@ function ScanProductScreen({
                     { backgroundColor: theme.cardAlt },
                     pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name="create-outline" size={17} color={theme.text} />
+                  <Ionicons name={appIcons.edit} size={17} color={theme.text} />
                   <Text style={[styles.scanSecondaryActionText, { color: theme.text }]}>
                     {t('scanProduct.addManually')}
                   </Text>
@@ -6448,7 +6752,7 @@ function ScanProductScreen({
                   accessibilityRole="button"
                   onPress={handleScanAgain}
                   style={({ pressed }) => [styles.scanTertiaryAction, pressed && styles.buttonPressed]}>
-                  <Ionicons name="refresh-outline" size={17} color={theme.primary} />
+                  <Ionicons name={appIcons.retry} size={17} color={theme.primary} />
                   <Text style={[styles.scanTertiaryActionText, { color: theme.primary }]}>
                     {t('scanProduct.scanAgain')}
                   </Text>
@@ -6461,23 +6765,33 @@ function ScanProductScreen({
             <View style={nutritionFactsStep === 'review' ? styles.nutritionFlow : styles.nutritionReadFlow}>
               {nutritionFactsStep === 'review' ? (
                 <>
-                  <View style={[styles.nutritionSourcePill, { backgroundColor: theme.primarySoft }]}>
-                    <Ionicons name="document-text-outline" size={13} color="#2E7D57" />
-                    <Text style={[styles.nutritionSourcePillText, { color: theme.primary }]}>{t('scanProduct.nutritionFacts')}</Text>
-                  </View>
-
                   <View style={[styles.nutritionSummaryCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
                     {nutritionFactsImageUri ? (
                       <Image source={{ uri: nutritionFactsImageUri }} style={styles.nutritionThumbnail} />
                     ) : (
-                      <View style={styles.nutritionThumbnailPlaceholder} />
+                      <Ionicons name={appIcons.barcode} size={32} color={theme.primary} />
                     )}
                     <View style={styles.nutritionSummaryText}>
+                      {isSuggestedName && (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => nameInput.current?.focus()}
+                          style={styles.nameSuggestion}>
+                          <Ionicons name={appIcons.edit} size={14} color={theme.primary} />
+                          <Text accessibilityLiveRegion="polite" style={[styles.nameSuggestionText, { color: theme.primary }]}>
+                            {t('scanProduct.nameSuggestion')}
+                          </Text>
+                        </Pressable>
+                      )}
                       <TextInput
+                        ref={nameInput}
+                        selectTextOnFocus={isSuggestedName}
                         onChangeText={setNutritionProductName}
-                        placeholder={t('scanProduct.scannedProduct')}
-                        placeholderTextColor="#9A9FA6"
-                        style={[styles.nutritionNameInput, { color: theme.text }]}
+                        placeholder={t('add.foodName')}
+                        accessibilityLabel={t('add.foodName')}
+                        accessibilityHint={isSuggestedName ? t('scanProduct.nameSuggestion') : undefined}
+                        placeholderTextColor={theme.mutedText}
+                        style={[styles.nutritionNameInput, { color: theme.text, borderColor: theme.cardBorder }]}
                         value={nutritionProductName}
                       />
                       <Text style={[styles.nutritionBarcodeText, { color: theme.mutedText }]}>{t('scanProduct.barcode', { barcode: nutritionFactsBarcode })}</Text>
@@ -6490,10 +6804,41 @@ function ScanProductScreen({
                     </Text>
                   ) : null}
 
+                  <View style={styles.nutritionSectionCard}>
+                    <View style={styles.nutritionHeadingRow}>
+                      <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('nutrition.servingBasis')}</Text>
+                      {servingCalories}
+                    </View>
+                    <View style={[styles.nutritionSegment, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                      {servingInput}
+                      {(['100g', '100ml', 'serving'] as NutritionServingBasis[]).map((basis) => {
+                        const active = nutritionServingBasis === basis;
+                        const label = basis === '100g' ? 'g' : basis === '100ml' ? 'ml' : t('food.serving');
+
+                        return (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
+                            key={basis}
+                            onPress={() => {
+                              if (!active && (basis === 'serving' || nutritionServingBasis === 'serving')) setPortion(null);
+                              setNutritionServingBasis(basis);
+                            }}
+                            style={[styles.nutritionSegmentButton, basis === 'serving' && { flex: 1.7 }, active && { backgroundColor: theme.actionFill }]}>
+                            <Text style={[styles.nutritionSegmentText, { color: active ? '#FFFFFF' : theme.mutedText }]}>
+                              {label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    {servingError}
+                  </View>
+
                   <View style={styles.nutritionValuesSection}>
-                    <View style={styles.nutritionSectionHeader}>
-                      <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('scanProduct.nutritionFacts')}</Text>
-                      <Text style={[styles.nutritionSectionHint, { color: theme.mutedText }]}>{t('ai.reviewBeforeSaving')}</Text>
+                    <View style={styles.nutritionHeadingRow}>
+                      <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('scanProduct.nutritionFacts')} <Text style={[styles.nutritionSectionHint, { color: theme.mutedText }]}>{factsBasis}</Text></Text>
+                      <Text style={[styles.nutritionSectionHint, { color: theme.primary }]}>* {t('food.required')}</Text>
                     </View>
                     <View style={styles.nutritionGrid}>
                       <NutritionFactsField
@@ -6540,44 +6885,11 @@ function ScanProductScreen({
                     </View>
                   </View>
 
-                  <View style={[styles.nutritionSectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-                    <View style={styles.nutritionSectionHeader}>
-                      <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('nutrition.servingBasis')}</Text>
-                      <Text style={[styles.nutritionSectionHint, { color: theme.mutedText }]}>{t('scanProduct.checkValuesBeforeSaving')}</Text>
-                    </View>
-                    <View style={[styles.nutritionSegment, { backgroundColor: theme.surfaceMuted }]}>
-                      {(['100g', '100ml', 'serving'] as NutritionServingBasis[]).map((basis) => {
-                        const active = nutritionServingBasis === basis;
-                        const label = basis === '100g'
-                          ? t('nutrition.per100g')
-                          : basis === '100ml'
-                            ? t('nutrition.per100ml')
-                            : t('nutrition.perServing');
-
-                        return (
-                          <Pressable
-                            accessibilityRole="button"
-                            key={basis}
-                            onPress={() => setNutritionServingBasis(basis)}
-                            style={[styles.nutritionSegmentButton, active && { backgroundColor: theme.primary }]}>
-                            <Text style={[styles.nutritionSegmentText, { color: active ? theme.onPrimary : theme.mutedText }]}>
-                              {label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-
                   {nutritionReviewMissingFields.length > 0 ? (
                     <Text style={[styles.nutritionInlineWarning, { color: theme.warning, backgroundColor: theme.warningSoft }]}>
                       Complete required values: {nutritionReviewMissingFields.join(', ')}.
                     </Text>
                   ) : null}
-                  {tokenBalance < 2 ? (
-                    <Text style={[styles.nutritionInlineWarning, { color: theme.warning, backgroundColor: theme.warningSoft }]}>{t('ai.notEnoughTokens')}</Text>
-                  ) : null}
-
                   <View style={styles.nutritionActionBar}>
                     <Pressable
                       accessibilityRole="button"
@@ -6591,7 +6903,7 @@ function ScanProductScreen({
                       <Text style={styles.nutritionPrimaryText}>
                         {isSavingNutritionProduct
                           ? t('common.saving')
-                          : t('scanProduct.saveProductTokens', { count: 2 })}
+                          : t('scanProduct.saveProduct')}
                       </Text>
                     </Pressable>
                     <View style={styles.nutritionSecondaryActions}>
@@ -6603,7 +6915,7 @@ function ScanProductScreen({
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
-                        onPress={onCancelNutritionFacts}
+                        onPress={handleScanProductBack}
                         style={({ pressed }) => [styles.nutritionGhostButton, { backgroundColor: theme.primarySoft }, styles.flexField, pressed && styles.buttonPressed]}>
                         <Text style={[styles.nutritionGhostText, { color: theme.primary }]}>{t('common.cancel')}</Text>
                       </Pressable>
@@ -6618,7 +6930,7 @@ function ScanProductScreen({
                     ) : null}
                     {nutritionFactsStep === 'loading' || isExtractingNutritionText ? (
                       <View style={styles.nutritionReadingPill}>
-                        <Ionicons name="sparkles-outline" size={14} color="#FFFFFF" />
+                        <Ionicons name={appIcons.ai} size={14} color="#FFFFFF" />
                         <Text style={styles.nutritionReadingText}>{t('scanProduct.readingNutritionLabel')}</Text>
                       </View>
                     ) : null}
@@ -6632,7 +6944,7 @@ function ScanProductScreen({
 
                   <View style={[styles.nutritionInfoNotice, { backgroundColor: theme.primarySoft }]}>
                     <View style={styles.nutritionInfoIcon}>
-                      <Ionicons name="information-circle-outline" size={18} color="#2E7D57" />
+                      <Ionicons name={appIcons.info} size={18} color={theme.primary} />
                     </View>
                     <View style={styles.nutritionInfoTextBlock}>
                       <Text style={[styles.nutritionInfoTitle, { color: theme.text }]}>{t('scanProduct.completeManually')}</Text>
@@ -6685,6 +6997,48 @@ function ScanProductScreen({
 }
 
 const styles = StyleSheet.create({
+  customIdentity: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderRadius: 18 },
+  customGlyph: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  customServing: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingVertical: 2 },
+  customAmount: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 15, fontSize: 17, fontWeight: '600' },
+  customUnit: { width: 88, flexShrink: 0, minHeight: 44, borderStartWidth: 1, paddingHorizontal: 8, fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  customPresets: { flexDirection: 'row', gap: 6 },
+  customPreset: { flex: 1, minHeight: 44, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  customPresetText: { fontSize: 13, fontWeight: '600' },
+  customBasis: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  recipeTop: { gap: 4 },
+  recipePanel: { borderRadius: 20, borderWidth: 1, padding: 16 },
+  recipeName: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, gap: 10, paddingBottom: 6 },
+  recipeNameInput: { flex: 1, minWidth: 0, padding: 0, minHeight: 44, fontSize: 19, fontWeight: '600' },
+  recipeStats: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 14 },
+  recipeMetric: { flex: 1, gap: 3 },
+  recipeEnergy: { fontSize: 23, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  recipeNumber: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  recipeCaption: { flexDirection: 'row', gap: 4, alignItems: 'center' },
+  recipeDot: { width: 6, height: 6, borderRadius: 3 },
+  recipeMeta: { fontSize: 12, lineHeight: 17, flexShrink: 1 },
+  recipeSection: { gap: 10 },
+  recipeHeading: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  manualIngredientButton: {
+    marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4,
+    minHeight: 44, paddingHorizontal: 12, borderRadius: 14,
+  },
+  manualIngredientText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  recipeTitle: { fontSize: 19, fontWeight: '700' },
+  recipeCount: { fontSize: 13, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden' },
+  recipeSearch: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingStart: 14, paddingEnd: 4, borderRadius: 15, borderWidth: 1 },
+  recipeSearchInput: { minHeight: 50, padding: 0, fontSize: 16, flex: 1, minWidth: 0 },
+  recipeIcon: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  recipeShortcuts: { gap: 8 },
+  recipeShortcut: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 15, borderWidth: 1, paddingStart: 7, paddingEnd: 12, minHeight: 46, maxWidth: 180 },
+  recipeShortcutLabel: { flexShrink: 1, fontSize: 14, fontWeight: '600', textTransform: 'capitalize' },
+  recipeLine: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth },
+  recipeList: { borderRadius: 16, borderWidth: 1, paddingHorizontal: 12, overflow: 'hidden' },
+  recipeItemName: { fontSize: 15, fontWeight: '600', textTransform: 'capitalize' },
+  recipeEditor: { gap: 12, borderRadius: 16, borderWidth: 1, padding: 14 },
+  recipeEmpty: { paddingVertical: 16, fontSize: 14 },
+  recipeSave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44 },
+
   keyboardView: {
     flex: 1,
   },
@@ -7701,51 +8055,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '900',
   },
-  scanTokenPill: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingLeft: 10,
-    paddingRight: 0,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  scanTokenPillPressed: {
-    opacity: 0.85,
-  },
-  scanTokenText: {
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  scanTokenCoin: {
-    width: 22,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 11,
-  },
-  scanTokenCoinText: {
-    fontSize: 12,
-    fontWeight: '900',
-    lineHeight: 14,
-  },
-  scanTokenPlus: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: -1,
-    borderRadius: 18,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 7,
-    elevation: 3,
-  },
   scanHeaderTextBlock: {
     gap: 5,
   },
@@ -7837,22 +8146,32 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
   },
-  mealPhotoPreviewCard: {
-    gap: 16,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 16,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.06,
-    shadowRadius: 20,
-    elevation: 2,
+  photoReview: { gap: 16 },
+  photoFrame: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
+  mealPhotoPreviewImage: { width: '100%', aspectRatio: 4 / 3, backgroundColor: '#12241D' },
+  photoClear: {
+    position: 'absolute', top: 10, end: 10, width: 44, height: 44, borderRadius: 22,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8, 23, 17, 0.72)',
   },
-  mealPhotoPreviewImage: {
-    width: '100%',
-    height: 240,
-    borderRadius: 20,
-    backgroundColor: '#111827',
+  photoTools: { flexDirection: 'row', paddingVertical: 5 },
+  photoTool: {
+    flex: 1, minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center',
+    justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 6,
   },
+  photoToolLabel: { fontSize: 14, fontWeight: '600', flexShrink: 1, textAlign: 'center' },
+  photoDecision: { gap: 10 },
+  photoNote: { flexDirection: 'row', gap: 8, paddingHorizontal: 4, paddingBottom: 4 },
+  photoNoteText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  photoEstimateButton: {
+    minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+  },
+  photoFlexibleText: { flexShrink: 1, textAlign: 'center' },
+  photoCost: {
+    flexDirection: 'row', alignItems: 'center', borderRadius: 16, gap: 4, padding: 4,
+    paddingEnd: 9, backgroundColor: '#FFF3D6',
+  },
+  photoPrice: { fontWeight: '700', color: '#5E390D', fontSize: 12 },
   mealPhotoPreviewText: {
     flex: 1,
     gap: 5,
@@ -7948,26 +8267,6 @@ const styles = StyleSheet.create({
   card: { ...softShadow, gap: 16, borderRadius: 24, padding: 16 },
   title: designTypography.sectionTitle,
   subtitle: designTypography.label,
-  tokenText: {
-    color: '#2E7D57',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  tokenInlineButton: {
-    alignSelf: 'flex-start',
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingLeft: 10,
-    paddingRight: 0,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-  },
   mealNameCard: { gap: 4, padding: 12, borderRadius: 16 },
   mealNameTitle: {
     color: '#1E1F24',
@@ -8015,20 +8314,14 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: '#F3F4F6',
   },
-  nutritionFlow: {
-    gap: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 24,
-    backgroundColor: '#FAFBFC',
-    padding: 18,
-    paddingBottom: 28,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 22,
-    elevation: 2,
+  portionControl: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    flexWrap: 'wrap', padding: 10, gap: 8, borderWidth: 1, borderRadius: 14,
   },
+  portionLabel: { fontSize: 14, fontWeight: '700' },
+  portionInput: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 10 },
+  portionValue: { minHeight: 44, width: 78, borderRadius: 10, fontSize: 16, fontWeight: '700', textAlign: 'center', padding: 0 },
+  nutritionFlow: { gap: 14, paddingBottom: 16 },
   nutritionReadFlow: {
     gap: 18,
     paddingBottom: 28,
@@ -8090,21 +8383,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
   },
-  nutritionSectionCard: {
-    gap: 12,
-    borderWidth: 1,
-    borderColor: '#E8ECE8',
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    padding: 16,
+  nutritionSectionCard: { gap: 6 },
+  nutritionValuesSection: { gap: 8 },
+  nutritionHeadingRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6,
   },
-  nutritionValuesSection: {
-    gap: 12,
-  },
-  nutritionSectionHeader: {
-    gap: 3,
-  },
-  nutritionSectionTitle: designTypography.sectionTitle,
+  nutritionSectionTitle: { fontSize: 16, lineHeight: 21, fontWeight: '700' },
   nutritionSectionHint: designTypography.caption,
   nutritionHelpText: {
     color: '#6B7280',
@@ -8183,96 +8467,30 @@ const styles = StyleSheet.create({
   },
   nutritionInfoBody: designTypography.caption,
   nutritionSummaryCard: {
-    flexDirection: 'row',
-    gap: 14,
-    alignItems: 'center',
-    borderWidth: 0,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.04,
-    shadowRadius: 16,
-    elevation: 1,
+    flexDirection: 'row', gap: 12, alignItems: 'center',
+    borderWidth: 1, borderRadius: 16, padding: 10,
   },
-  nutritionThumbnail: {
-    width: 76,
-    height: 76,
-    borderRadius: 18,
-    backgroundColor: '#F3F4F6',
-  },
-  nutritionThumbnailPlaceholder: {
-    width: 76,
-    height: 76,
-    borderRadius: 18,
-    backgroundColor: '#F3F4F6',
-  },
-  nutritionSummaryText: {
-    flex: 1,
-    gap: 6,
-    minWidth: 0,
-  },
+  nutritionThumbnail: { width: 60, height: 60, borderRadius: 10 },
+  nutritionSummaryText: { flex: 1, gap: 3, minWidth: 0 },
+  nameSuggestion: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 24 },
+  nameSuggestionText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600' },
   nutritionNameInput: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: '#E8ECE8',
-    borderRadius: 16,
-    backgroundColor: '#FAFBF8',
-    color: '#111827',
-    paddingHorizontal: 12,
-    fontSize: 17,
-    fontWeight: '900',
+    minHeight: 44, borderBottomWidth: 1, padding: 0, fontSize: 16, fontWeight: '700',
   },
-  nutritionBarcodeText: {
-    color: '#6B7280',
-    fontSize: 12,
-    fontWeight: '800',
+  nutritionBarcodeText: { fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
+  nutritionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  nutritionField: { gap: 4, justifyContent: 'flex-end' },
+  nutritionFieldFull: { width: '100%' },
+  nutritionFieldHalf: { flexBasis: '46%', flexGrow: 1, minWidth: 112 },
+  nutritionReviewInput: {
+    fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'],
+    minHeight: 44, minWidth: 0, flex: 1, padding: 0,
   },
-  nutritionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  nutritionFieldCard: { gap: 8, padding: 12, borderWidth: 1, borderRadius: 16 },
-  nutritionFieldCardError: {
-    borderColor: '#F4C983',
-    backgroundColor: '#FFF9EC',
-  },
-  nutritionFieldFull: {
-    width: '100%',
-  },
-  nutritionFieldHalf: {
-    width: '47.8%',
-    minWidth: 132,
-    flexGrow: 1,
-  },
-  nutritionFieldHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
-  nutritionReviewInput: { ...designTypography.bodyStrong, minHeight: 48, flex: 1, padding: 0 },
   nutritionInputRow: {
-    minHeight: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 16,
-    backgroundColor: '#F8FAF8',
-    paddingHorizontal: 13,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    borderWidth: 1, borderRadius: 12, paddingHorizontal: 12,
   },
-  nutritionRequiredBadge: {
-    overflow: 'hidden',
-    borderRadius: 999,
-    backgroundColor: '#FFF2D9',
-    color: '#A16207',
-    fontSize: 10,
-    fontWeight: '900',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  nutritionUnitText: {
-    color: '#6B7280',
-    fontSize: 12,
-    fontWeight: '900',
-  },
+  nutritionUnitText: { fontSize: 13, fontWeight: '500' },
   nutritionInlineWarning: {
     borderRadius: 14,
     backgroundColor: '#FFF8EA',
@@ -8284,43 +8502,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   nutritionSegment: {
-    flexDirection: 'row',
-    gap: 6,
-    borderRadius: 18,
-    backgroundColor: '#F3F6F3',
-    padding: 5,
+    flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: 14, padding: 3,
   },
-  nutritionSegmentButton: { minHeight: 48, flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 12, padding: 4 },
-  nutritionSegmentButtonActive: {
-    borderColor: 'transparent',
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
+  nutritionSegmentButton: {
+    minHeight: 44, flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 11, padding: 3,
   },
-  nutritionSegmentText: {
-    color: '#6B7280',
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  nutritionSegmentTextActive: {
-    color: '#2563EB',
-  },
-  nutritionActionBar: {
-    gap: 12,
-    borderWidth: 0,
-    borderColor: 'transparent',
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    padding: 10,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 18,
-    elevation: 2,
-  },
+  nutritionSegmentText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  nutritionActionBar: { gap: 8 },
   nutritionSecondaryActions: {
     flexDirection: 'row',
     gap: 10,
@@ -8832,21 +9020,6 @@ const styles = StyleSheet.create({
   nutritionReviewTitleBlock: {
     flex: 1,
     gap: 4,
-  },
-  nutritionSourcePill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 999,
-    backgroundColor: '#EAF7EF',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  nutritionSourcePillText: {
-    color: '#2E7D57',
-    fontSize: 11,
-    fontWeight: '900',
   },
   scanBarcodePill: {
     alignSelf: 'flex-start',

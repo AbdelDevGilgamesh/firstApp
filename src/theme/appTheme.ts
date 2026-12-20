@@ -37,6 +37,7 @@ export type AppTheme = {
   purpleSoft: string;
   inputBackground: string;
   chipBackground: string;
+  token: { background: string; border: string; text: string };
   tabBarBackground: string;
   tabBarBorder: string;
   shadow: string;
@@ -87,6 +88,7 @@ export const classicTheme: AppTheme = {
   purpleSoft: designColors.purpleSoft,
   inputBackground: designColors.surface,
   chipBackground: designColors.surfaceMuted,
+  token: { background: '#FFF3D6', border: '#EDCE87', text: '#5E390D' },
   tabBarBackground: designColors.surface,
   tabBarBorder: designColors.border,
   shadow: designColors.textPrimary,
@@ -121,6 +123,7 @@ export const premiumDarkTheme: AppTheme = {
   purpleSoft: '#2E2355',
   inputBackground: '#202E27',
   chipBackground: '#324239',
+  token: { background: '#392E21', border: '#886638', text: '#FFE7AC' },
   tabBarBackground: '#18231E',
   tabBarBorder: '#324239',
   shadow: '#020617',

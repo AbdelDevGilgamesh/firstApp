@@ -1,3 +1,5 @@
+import { appIcons } from '@/src/icons/appIcons';
+import { TokenPill } from "@/src/components/AppPrimitives";
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -28,7 +30,6 @@ import { FoodActionSheet } from "@/src/components/FoodActionSheet";
 import { FoodRow } from "@/src/components/FoodRow";
 import { useCalories } from "@/src/context/CalorieContext";
 import { useLanguage } from "@/src/context/LanguageContext";
-import { useTokens } from "@/src/context/TokenContext";
 import { getDateKey } from "@/src/date";
 import { LoggingStreak } from "@/src/services/streakService";
 import { loadWaterLog, saveWaterLog } from "@/src/storage";
@@ -101,7 +102,6 @@ export default function HomeScreen() {
     waterGoalGlasses,
     waterIntakeUnlocked,
   } = useCalories();
-  const { tokenBalance } = useTokens();
   const today = getDateKey();
   const entries = getEntriesForDate(today);
   const totalCalories = getTotalForDate(today);
@@ -269,15 +269,17 @@ export default function HomeScreen() {
     await persistWaterEntries(waterEntries.slice(1));
   }
 
-  function openWaterPage() {
-    pagerRef.current?.scrollTo({ animated: true, x: width, y: 0 });
-    setPageIndex(1);
+  const reducePageMotion = useReducedMotion();
+
+  function showPage(index: 0 | 1) {
+    pagerRef.current?.scrollTo({ animated: !reducePageMotion, x: index * width, y: 0 });
+    setPageIndex(index);
   }
 
-  function handlePagerScrollEnd(
+  function handlePagerScroll(
     event: NativeSyntheticEvent<NativeScrollEvent>,
   ) {
-    setPageIndex(Math.round(event.nativeEvent.contentOffset.x / width));
+    setPageIndex(event.nativeEvent.contentOffset.x >= width / 2 ? 1 : 0);
   }
 
   return (
@@ -299,7 +301,23 @@ export default function HomeScreen() {
               streak={loggingStreak}
             />
           ) : null}
-          <TokenPill isDark={theme.isDark} tokenBalance={tokenBalance} />
+          <TokenPill />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(pageIndex === 0 ? "today.waterIntake" : "common.back")}
+            onPress={() => showPage(pageIndex === 0 ? 1 : 0)}
+            style={({ pressed }) => [
+              darkStyles.waterShortcut,
+              { backgroundColor: theme.today.blueTrack },
+              pressed && darkStyles.quickPressed,
+            ]}
+          >
+            <Ionicons
+              name={pageIndex === 0 ? appIcons.hydration : appIcons.arrowBack}
+              color={theme.today.accentBlue}
+              size={22}
+            />
+          </Pressable>
         </View>
       </View>
       {isLoading ? (
@@ -326,7 +344,9 @@ export default function HomeScreen() {
           pagingEnabled
           ref={pagerRef}
           showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={handlePagerScrollEnd}
+          onScroll={handlePagerScroll}
+          scrollEventThrottle={64}
+          onMomentumScrollEnd={handlePagerScroll}
           style={darkStyles.pager}
         >
           <ScrollView
@@ -374,7 +394,7 @@ export default function HomeScreen() {
                     >
                       <Ionicons
                         color={remainingCalories < 0 ? theme.today.trendOrange : theme.today.accentGreen}
-                        name={remainingCalories < 0 ? "alert-circle-outline" : "leaf-outline"}
+                        name={remainingCalories < 0 ? appIcons.error : appIcons.leaf}
                         size={15}
                       />
                     </View>
@@ -400,7 +420,7 @@ export default function HomeScreen() {
                     nativeShadowColor(theme.shadow),
                   ]}
                 >
-                  <Ionicons color={theme.today.accentGreen} name="trending-up-outline" size={23} />
+                  <Ionicons color={theme.today.accentGreen} name={appIcons.trend} size={23} />
                 </View>
               </View>
 
@@ -417,7 +437,7 @@ export default function HomeScreen() {
                     color={theme.today.accentBlue}
                     gradientColors={["#2F6BFF", "#6FA8FF"]}
                     goal={macroGoals.protein}
-                    icon="barbell-outline"
+                    icon={appIcons.protein}
                     label={t("today.protein")}
                     trackColor={theme.today.blueTrack}
                     value={macros.protein}
@@ -426,7 +446,7 @@ export default function HomeScreen() {
                     color={theme.today.accentGreen}
                     gradientColors={["#1FBF75", "#7DDFC0"]}
                     goal={macroGoals.carbs}
-                    icon="leaf-outline"
+                    icon={appIcons.leaf}
                     label={t("today.carbs")}
                     trackColor={theme.today.greenDecoration}
                     value={macros.carbs}
@@ -435,7 +455,7 @@ export default function HomeScreen() {
                     color={theme.today.accentOrange}
                     gradientColors={["#F2A531", "#F7D58B"]}
                     goal={macroGoals.fat}
-                    icon="water-outline"
+                    icon={appIcons.water}
                     label={t("today.fat")}
                     trackColor={theme.today.macroFatBg}
                     value={macros.fat}
@@ -446,7 +466,7 @@ export default function HomeScreen() {
               <View style={[darkStyles.dashboardStatsDivider, { backgroundColor: theme.today.foodCardBorder }]} />
               <View style={darkStyles.dashboardStatsRow}>
                 <DashboardStatItem
-                  icon="restaurant-outline"
+                  icon={appIcons.meal}
                   label={t("today.eaten")}
                   tone="primary"
                   unit="cal"
@@ -454,7 +474,7 @@ export default function HomeScreen() {
                 />
                 <View style={[darkStyles.dashboardStatSeparator, { backgroundColor: theme.today.foodCardBorder }]} />
                 <DashboardStatItem
-                  icon={remainingCalories >= 0 ? "leaf-outline" : "alert-circle-outline"}
+                  icon={remainingCalories >= 0 ? appIcons.leaf : appIcons.error}
                   label={remainingCalories >= 0 ? t("today.remaining") : t("today.overGoal")}
                   tone={remainingCalories >= 0 ? "good" : "warning"}
                   unit="cal"
@@ -462,7 +482,7 @@ export default function HomeScreen() {
                 />
                 <View style={[darkStyles.dashboardStatSeparator, { backgroundColor: theme.today.foodCardBorder }]} />
                 <DashboardStatItem
-                  icon="analytics-outline"
+                  icon={appIcons.analytics}
                   label={t("today.netCalories")}
                   tone="neutral"
                   unit="cal"
@@ -474,7 +494,7 @@ export default function HomeScreen() {
 
           <WaterPreview
             isUnlocked={waterIntakeUnlocked}
-            onOpen={openWaterPage}
+            onOpen={() => showPage(1)}
             stats={waterStats}
           />
 
@@ -484,7 +504,7 @@ export default function HomeScreen() {
             </Text>
             <View style={darkStyles.quickGrid}>
               <QuickAction
-                icon="scan-outline"
+                icon={appIcons.scan}
                 label={t("today.scanFood")}
                 subtitle={t("today.fastBarcode")}
                 tone="blue"
@@ -493,7 +513,7 @@ export default function HomeScreen() {
                 }
               />
               <QuickAction
-                icon="time-outline"
+                icon={appIcons.recent}
                 label={t("today.recent")}
                 subtitle={t("today.logAgain")}
                 tone="green"
@@ -502,7 +522,7 @@ export default function HomeScreen() {
                 }
               />
               <QuickAction
-                icon="heart"
+                icon={appIcons.favorites}
                 label={t("today.favorites")}
                 subtitle={t("today.savedMeals")}
                 tone="rose"
@@ -511,7 +531,7 @@ export default function HomeScreen() {
                 }
               />
               <QuickAction
-                icon="restaurant-outline"
+                icon={appIcons.meal}
                 label={t("today.prepareMeal")}
                 subtitle={t("today.planAhead")}
                 tone="orange"
@@ -768,7 +788,7 @@ function LoggingStreakBanner({
           { backgroundColor: theme.isDark ? "#2D1B12" : "#FFF0DA" },
         ]}
       >
-        <Ionicons name="flame" color={headerPillColors.streakIcon} size={22} />
+        <Ionicons name={appIcons.streakActive} color={headerPillColors.streakIcon} size={22} />
       </View>
       <View style={darkStyles.streakContent}>
         <Text style={[darkStyles.streakTitle, { color: theme.text }]}>
@@ -900,72 +920,6 @@ function CompactStreakPill({
   );
 }
 
-function TokenPill({
-  isDark = false,
-  tokenBalance,
-}: {
-  isDark?: boolean;
-  tokenBalance: number;
-}) {
-  const { t } = useLanguage();
-  const theme = useAppTheme();
-  const pulse = useRef(new Animated.Value(1)).current;
-  const previousBalance = useRef(tokenBalance);
-
-  useEffect(() => {
-    if (previousBalance.current === tokenBalance) {
-      return;
-    }
-
-    previousBalance.current = tokenBalance;
-    Animated.sequence([
-      Animated.spring(pulse, {
-        friction: 5,
-        tension: 180,
-        toValue: 1.08,
-        useNativeDriver: true,
-      }),
-      Animated.spring(pulse, {
-        friction: 6,
-        tension: 160,
-        toValue: 1,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [pulse, tokenBalance]);
-
-  return (
-    <Pressable
-      accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
-      accessibilityRole="button"
-      onPress={() => router.push({ pathname: "/settings", params: { panel: "tokens" } })}
-      style={({ pressed }) => [pressed && styles.tokenPillPressed]}
-    >
-      <Animated.View
-        style={[
-          styles.tokenBar,
-          {
-            backgroundColor: headerPillColors.tokenBg,
-            borderColor: headerPillColors.tokenBorder,
-          },
-          nativeShadowColor(theme.shadow),
-          { transform: [{ scale: pulse }] },
-        ]}
-      >
-        <View style={[styles.tokenCoin, { backgroundColor: headerPillColors.tokenCoinBg }]}>
-          <MaterialCommunityIcons color={headerPillColors.tokenCoinIcon} name="circle-multiple" size={15} />
-        </View>
-        <Text style={[styles.tokenText, { color: headerPillColors.tokenText }]}>
-          {t("today.tokens", { count: tokenBalance })}
-        </Text>
-        <View style={[styles.tokenButton, { backgroundColor: headerPillColors.addTokenBg }, nativeShadowColor(headerPillColors.addTokenBg)]}>
-          <Ionicons color="#FFFFFF" name="add" size={20} />
-        </View>
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 function CalorieRing({
   dailyGoal,
   isDark,
@@ -1058,7 +1012,7 @@ function CalorieRing({
       <View style={styles.ringCenter}>
         <Ionicons
           color={progressStroke}
-          name="flame-outline"
+          name={appIcons.streak}
           size={size >= 130 ? 20 : 18}
         />
         <Text
@@ -1504,142 +1458,49 @@ function WaterPreview({
   const theme = useAppTheme();
   const { t } = useLanguage();
   const palette = getTodayAccentPalette(theme, "blue");
-  const { width, fontScale } = useWindowDimensions();
-  const compact = width < 400 || fontScale > 1.1;
   const glassGoal = Math.max(1, Math.round(stats.goalMl / 250));
-  const visibleGlassCount = Math.min(8, glassGoal);
-  const filledGlassCount = Math.min(visibleGlassCount, Math.round(stats.glasses));
-
-  if (!isUnlocked) {
-    return (
-      <View
-        style={[
-          darkStyles.waterPreviewCard,
-          darkStyles.waterPreviewLockedCard,
-          compact && { flexWrap: "wrap" },
-          { backgroundColor: palette.card, borderColor: theme.today.waterBorder },
-          nativeShadowColor(palette.shadow),
-        ]}
-      >
-        <View style={darkStyles.waterSplashLayer}>
-          <AppIllustration name="splash" size={180}
-            style={[
-              darkStyles.waterSplashImage,
-              { opacity: theme.isDark ? 0.26 : 0.44 },
-            ]}
-          />
-        </View>
-        <View style={[darkStyles.waterPreviewIconBubble, { backgroundColor: palette.iconBg }]}>
-          <AppIllustration name="water" size={36}
-            style={darkStyles.waterDropImage}
-          />
-        </View>
-        <View style={darkStyles.waterPreviewTextGroup}>
-          <Text style={[darkStyles.cardTitle, { color: theme.today.textPrimary }]}>
-            {t("today.waterIntake")}
-          </Text>
-          <Text style={[darkStyles.waterText, { color: theme.today.textSecondary }]}>
-            {t("today.unlockHydration")}
-          </Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: "/settings", params: { panel: "goals" } })
-          }
-          style={({ pressed }) => [
-            darkStyles.previewActionButton,
-            { backgroundColor: theme.actionFill },
-            pressed && darkStyles.quickPressed,
-          ]}
-        >
-          <Text style={darkStyles.previewActionText}>{t("today.unlock")}</Text>
-        </Pressable>
-      </View>
-    );
-  }
+  const count = t("water.count", { count: round(stats.glasses), goal: glassGoal });
+  const amount = `${Math.round(stats.totalMl)} / ${stats.goalMl} ml`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={onOpen}
+      accessibilityLabel={isUnlocked
+        ? `${t("today.waterIntake")}, ${amount}, ${count}`
+        : `${t("today.waterIntake")}, ${t("today.unlock")}`}
+      onPress={isUnlocked ? onOpen : () => router.push({ pathname: "/settings", params: { panel: "goals" } })}
       style={({ pressed }) => [
         darkStyles.waterPreviewCard,
         { backgroundColor: palette.card, borderColor: theme.today.waterBorder },
-        nativeShadowColor(palette.shadow),
         pressed && darkStyles.quickPressed,
       ]}
     >
-      <View style={darkStyles.waterSplashLayer}>
-        <AppIllustration name="splash" size={180}
-          style={[
-            darkStyles.waterSplashImage,
-            { opacity: theme.isDark ? 0.3 : 0.5 },
-          ]}
-        />
-      </View>
+      <AppIllustration
+        name="splash"
+        size={128}
+        style={{ position: "absolute", end: -9, bottom: -19, opacity: theme.isDark ? 0.33 : 0.62 }}
+      />
       <View style={darkStyles.waterPreviewMainRow}>
-        <View style={[darkStyles.waterPreviewIconBubble, { backgroundColor: palette.iconBg }]}>
-          <AppIllustration name="water" size={36}
-            style={darkStyles.waterDropImage}
-          />
-        </View>
-        <View style={darkStyles.waterPreviewTextGroup}>
-          <Text style={[darkStyles.cardTitle, { color: theme.today.textPrimary }]}>
-            {t("today.waterIntake")}
-          </Text>
-          <Text
-            adjustsFontSizeToFit
-            minimumFontScale={0.82}
-            numberOfLines={compact ? 2 : 1}
-            style={[darkStyles.waterPreviewAmount, { color: theme.today.textPrimary }]}
-          >
-            <Text style={{ color: palette.icon }}>{Math.round(stats.totalMl)}</Text>
-            {` / ${stats.goalMl} ml`}
-          </Text>
-          <Text style={[darkStyles.waterText, { color: theme.today.textSecondary }]}>
-            {t("water.count", { count: round(stats.glasses), goal: glassGoal })}
-          </Text>
-        </View>
-        <View style={[darkStyles.previewChevronGroup, compact && { width: 24 }]}>
-          {!compact && (
-            <Text style={[darkStyles.swipeHint, { color: theme.today.textSecondary }]}>
-              {t("today.swipeLeftToView")}
+        <AppIllustration name="water" size={32} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <View style={darkStyles.waterPreviewLabels}>
+            <Text style={[darkStyles.waterPreviewTitle, { color: theme.text }]}>
+              {t("today.waterIntake")}
             </Text>
-          )}
-          <Ionicons color={palette.icon} name="chevron-forward" size={24} />
+            <Text style={[darkStyles.waterPreviewAmount, { color: palette.icon }]}>
+              {isUnlocked ? amount : t("today.unlock")}
+            </Text>
+          </View>
+          <Text style={[darkStyles.waterPreviewCaption, { color: theme.mutedText }]}>
+            {isUnlocked ? count : t("today.unlockHydration")}
+          </Text>
         </View>
+        <Ionicons color={palette.icon} name={appIcons.chevronForward} size={18} />
       </View>
-      <View style={darkStyles.waterPreviewProgressArea}>
+      {isUnlocked && (
         <View style={[darkStyles.waterPreviewProgressTrack, { backgroundColor: palette.soft }]}>
-          <View
-            style={[
-              darkStyles.waterPreviewProgressFill,
-              { backgroundColor: palette.icon, width: `${Math.min(100, Math.max(0, stats.progressPercent))}%` },
-            ]}
-          />
+          <View style={{ height: "100%", borderRadius: 3, backgroundColor: palette.icon, width: `${stats.progressPercent}%` }} />
         </View>
-        <View style={darkStyles.waterPreviewDots}>
-          {Array.from({ length: visibleGlassCount }).map((_, index) => (
-            <View
-              key={`water-preview-dot-${index}`}
-              style={[
-                darkStyles.waterPreviewDot,
-                {
-                  backgroundColor:
-                    index < filledGlassCount ? palette.icon : palette.soft,
-                  borderColor:
-                    index < filledGlassCount ? palette.icon : palette.border,
-                },
-              ]}
-            />
-          ))}
-        </View>
-      </View>
-      {compact && (
-        <Text style={[darkStyles.swipeHint, { color: theme.today.textSecondary }]}>
-          {t("today.swipeLeftToView")}
-        </Text>
       )}
     </Pressable>
   );
@@ -1925,7 +1786,7 @@ function QuickAction({
           {subtitle}
         </Text>
       </View>
-      <Ionicons color={palette.icon} name="chevron-forward" size={18} />
+      <Ionicons color={palette.icon} name={appIcons.chevronForward} size={18} />
     </Pressable>
   );
 }
@@ -2032,6 +1893,13 @@ const darkStyles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 6,
   },
+  waterShortcut: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
@@ -2044,10 +1912,7 @@ const darkStyles = StyleSheet.create({
     paddingBottom: 8,
   },
   pageDots: {
-    position: "absolute",
-    right: 0,
-    bottom: 8,
-    left: 0,
+    paddingVertical: 6,
     flexDirection: "row",
     justifyContent: "center",
     gap: 7,
@@ -2095,13 +1960,6 @@ const darkStyles = StyleSheet.create({
     fontWeight: "900",
   },
   headerLabel: { ...designTypography.screenTitle, flexShrink: 1 },
-  tokenBar: {
-    borderColor: "#26344A",
-    backgroundColor: "#111A29",
-  },
-  tokenText: {
-    color: "#E5E7EB",
-  },
   mainCard: {
     ...cardShadow,
     borderWidth: 1,
@@ -2460,134 +2318,29 @@ const darkStyles = StyleSheet.create({
     padding: 16,
   },
   waterPreviewCard: {
-    minHeight: 140,
+    overflow: "hidden",
     gap: 8,
     borderWidth: 1,
-    borderColor: "#1F2A44",
-    borderRadius: 24,
-    backgroundColor: "#101827",
-    overflow: "hidden",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    ...platformShadow("0px 8px 16px rgba(2, 6, 23, 0.09)", {
-      shadowColor: "#020617",
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.09,
-      shadowRadius: 16,
-      elevation: 2,
-    }),
-  },
-  waterPreviewLockedCard: {
-    minHeight: 86,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
+    borderRadius: 15,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   waterPreviewMainRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    zIndex: 1,
-  },
-  waterPreviewIconBubble: {
-    width: 54,
-    height: 54,
     alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(47, 107, 255, 0.18)",
-    borderRadius: 27,
-    ...platformShadow("0px 5px 9px rgba(47, 107, 255, 0.12)", {
-      shadowColor: "#2F6BFF",
-      shadowOffset: { width: 0, height: 5 },
-      shadowOpacity: 0.12,
-      shadowRadius: 9,
-      elevation: 2,
-    }),
-    zIndex: 1,
-  },
-  waterDropImage: {
-    width: 34,
-    height: 34,
-  },
-  waterSplashLayer: {
-    position: "absolute",
-    right: -34,
-    bottom: -14,
-    width: 226,
-    height: 136,
-    pointerEvents: "none",
-  },
-  waterSplashImage: {
-    width: "100%",
-    height: "100%",
-  },
-  waterPreviewTextGroup: {
-    flex: 1,
-    minWidth: 0,
-    gap: 3,
-    zIndex: 1,
-  },
-  waterPreviewAmount: {
-    fontSize: 29,
-    fontWeight: "900",
-    lineHeight: 34,
-  },
-  previewActionButton: {
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-  },
-  previewActionText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  previewChevronGroup: {
-    width: 76,
-    alignItems: "flex-end",
-    gap: 1,
-    paddingTop: 4,
-    zIndex: 1,
-  },
-  swipeHint: {
-    textAlign: "right",
-    fontSize: 12,
-    fontWeight: "800",
-    lineHeight: 15,
-  },
-  previewChevron: {
-    display: "none",
-  },
-  waterPreviewProgressArea: {
     gap: 8,
-    paddingLeft: 0,
-    paddingRight: 0,
-    zIndex: 1,
   },
-  waterPreviewProgressTrack: {
-    height: 9,
-    overflow: "hidden",
-    borderRadius: 999,
-  },
-  waterPreviewProgressFill: {
-    height: "100%",
-    borderRadius: 999,
-  },
-  waterPreviewDots: {
+  waterPreviewLabels: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    columnGap: 6,
   },
-  waterPreviewDot: {
-    width: 14,
-    height: 14,
-    borderWidth: 1,
-    borderRadius: 999,
-  },
+  waterPreviewTitle: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
+  waterPreviewAmount: { fontSize: 16, lineHeight: 20, fontWeight: "600" },
+  waterPreviewCaption: { fontSize: 12, lineHeight: 16 },
+  waterPreviewProgressTrack: { height: 5, overflow: "hidden", borderRadius: 3 },
   cardHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -2781,60 +2534,6 @@ const darkStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  tokenBar: {
-    minHeight: 38,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 7,
-    borderWidth: 1,
-    borderColor: "#DADDD4",
-    borderRadius: 999,
-    backgroundColor: "#F7FAFF",
-    paddingLeft: 10,
-    paddingRight: 0,
-    ...platformShadow("0px 4px 8px rgba(2, 6, 23, 0.08)", {
-      shadowColor: "#020617",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 2,
-    }),
-  },
-  tokenPillPressed: {
-    opacity: 0.85,
-  },
-  tokenText: {
-    color: "#1E1F24",
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  tokenCoin: {
-    width: 22,
-    height: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 11,
-  },
-  tokenButton: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: -1,
-    borderRadius: 18,
-    backgroundColor: "#2563eb",
-    ...platformShadow("0px 4px 7px rgba(37, 99, 235, 0.22)", {
-      shadowColor: "#2563eb",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.22,
-      shadowRadius: 7,
-      elevation: 3,
-    }),
-  },
-  tokenButtonPressed: {
-    opacity: 0.82,
-  },
   hero: {
     borderRadius: 8,
     backgroundColor: "#FFFFFF",

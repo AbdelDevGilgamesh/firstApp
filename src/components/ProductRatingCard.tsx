@@ -1,3 +1,4 @@
+import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { StyleSheet, Text, View } from 'react-native';
@@ -100,6 +101,7 @@ export function ProductRatingCard({ food, onAddToToday, onDismiss }: ProductRati
         </View>
 
         <View style={styles.summaryRow}>
+          <FoodIcon name={food.name} source="barcode" size={40} />
           <View style={styles.summaryText}>
             <Text style={[styles.name, { color: theme.text }]}>{food.name}</Text>
             <Text style={[styles.meta, { color: theme.mutedText }]}>

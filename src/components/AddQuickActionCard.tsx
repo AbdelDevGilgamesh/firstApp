@@ -1,7 +1,6 @@
-import { AppIllustration } from '@/src/components/AppIllustration';
 import { motion, softShadow } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -9,6 +8,7 @@ import { PressableScale } from '@/src/components/PressableScale';
 import { useAppTheme } from '@/src/theme/appTheme';
 
 type AddQuickActionCardProps = {
+  artwork: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   accentColor?: string;
   delay?: number;
   icon: React.ComponentProps<typeof Ionicons>['name'];
@@ -19,6 +19,7 @@ type AddQuickActionCardProps = {
 };
 
 export function AddQuickActionCard({
+  artwork,
   accentColor,
   delay = 0,
   icon,
@@ -72,14 +73,15 @@ export function AddQuickActionCard({
         wrapperStyle={{ flex: 1 }}
         style={styles.card}>
         <View style={[styles.accentLine, { backgroundColor: activeColor }]} />
-        <AppIllustration name="leaves" size={76} style={[styles.sprig, { tintColor: activeColor }]} />
-        <View style={styles.cardTopRow}>
-          <View style={[styles.iconCircle, { backgroundColor: `${activeColor}16` }]}>
-            <Ionicons color={activeColor} name={icon} size={22} />
-          </View>
-          <View style={[styles.arrowCircle, { backgroundColor: theme.card, borderColor: `${activeColor}22` }]}>
-            <Ionicons color={activeColor} name="chevron-forward" size={16} />
-          </View>
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.artwork, { opacity: theme.isDark ? 0.32 : 0.21 }]}>
+          <MaterialCommunityIcons name={artwork} color={activeColor} size={60} />
+        </View>
+        <View style={[styles.iconCircle, { backgroundColor: `${activeColor}16` }]}>
+          <Ionicons color={activeColor} name={icon} size={22} />
         </View>
         <View style={styles.textGroup}>
           <Text style={[styles.title, { color: theme.text }]}>
@@ -111,16 +113,11 @@ const styles = StyleSheet.create({
     left: 0,
     height: 3,
   },
-  sprig: {
+  artwork: {
     position: 'absolute',
-    right: -8,
-    top: -8,
-    opacity: 0.09,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    end: 7,
+    top: 3,
+    transform: [{ rotate: '10deg' }],
   },
   iconCircle: {
     width: 40,
@@ -128,14 +125,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-  },
-  arrowCircle: {
-    width: 28,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: 19,
   },
   textGroup: {
     gap: 2,

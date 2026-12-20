@@ -13,6 +13,12 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'scanProduct.saveProduct': 'Save product',
+  'scanProduct.scanCost': '{count} tokens per barcode scan. Saving is free.',
+  'scanProduct.portion': 'Your portion',
+  'scanProduct.invalidPortion': 'Enter a positive amount.',
+  'scanProduct.fallbackName': 'Product #{digits}',
+  'scanProduct.nameSuggestion': 'Suggested name · Tap to edit',
   'settings.walletUnavailable': 'Token change could not be confirmed. Check your balance.',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
@@ -447,6 +453,12 @@ const en: TranslationMap = {
 
 const fr: TranslationMap = {
   ...en,
+  'scanProduct.saveProduct': 'Enregistrer le produit',
+  'scanProduct.scanCost': '{count} jetons par scan. Enregistrement gratuit.',
+  'scanProduct.portion': 'Votre portion',
+  'scanProduct.invalidPortion': 'Entrez une quantité positive.',
+  'scanProduct.fallbackName': 'Produit #{digits}',
+  'scanProduct.nameSuggestion': 'Nom suggéré · Touchez pour modifier',
   'settings.walletUnavailable': 'Modification non confirmée. Vérifiez votre solde.',
   'common.save': 'Enregistrer',
   'common.cancel': 'Annuler',
@@ -630,6 +642,12 @@ const fr: TranslationMap = {
 
 const es: TranslationMap = {
   ...en,
+  'scanProduct.saveProduct': 'Guardar producto',
+  'scanProduct.scanCost': '{count} fichas por escaneo. Guardar es gratis.',
+  'scanProduct.portion': 'Tu porción',
+  'scanProduct.invalidPortion': 'Introduce una cantidad positiva.',
+  'scanProduct.fallbackName': 'Producto #{digits}',
+  'scanProduct.nameSuggestion': 'Nombre sugerido · Toca para editar',
   'settings.walletUnavailable': 'Cambio sin confirmar. Revisa tu saldo.',
   'common.save': 'Guardar',
   'common.cancel': 'Cancelar',
@@ -796,6 +814,12 @@ const es: TranslationMap = {
 
 const ar: TranslationMap = {
   ...en,
+  'scanProduct.saveProduct': 'حفظ المنتج',
+  'scanProduct.scanCost': 'تكلفة مسح الباركود {count} من الرموز. الحفظ مجاني.',
+  'scanProduct.portion': 'حصتك',
+  'scanProduct.invalidPortion': 'أدخل كمية أكبر من صفر.',
+  'scanProduct.fallbackName': 'منتج #{digits}',
+  'scanProduct.nameSuggestion': 'اسم مقترح · اضغط للتعديل',
   'settings.walletUnavailable': 'تعذر تأكيد العملية. تحقق من رصيدك.',
   'common.save': 'حفظ',
   'common.cancel': 'إلغاء',
@@ -962,6 +986,12 @@ const ar: TranslationMap = {
 
 const zh: TranslationMap = {
   ...en,
+  'scanProduct.saveProduct': '保存商品',
+  'scanProduct.scanCost': '每次扫描条码消耗 {count} 个代币。保存免费。',
+  'scanProduct.portion': '你的份量',
+  'scanProduct.invalidPortion': '请输入大于零的数量。',
+  'scanProduct.fallbackName': '商品 #{digits}',
+  'scanProduct.nameSuggestion': '建议名称 · 点击修改',
   'settings.walletUnavailable': '未能确认代币变动，请检查余额。',
   'common.save': '保存',
   'common.cancel': '取消',
@@ -1128,6 +1158,12 @@ const zh: TranslationMap = {
 
 const pt: TranslationMap = {
   ...en,
+  'scanProduct.saveProduct': 'Salvar produto',
+  'scanProduct.scanCost': '{count} fichas por leitura. Salvar é grátis.',
+  'scanProduct.portion': 'Sua porção',
+  'scanProduct.invalidPortion': 'Insira uma quantidade positiva.',
+  'scanProduct.fallbackName': 'Produto #{digits}',
+  'scanProduct.nameSuggestion': 'Nome sugerido · Toque para editar',
   'settings.walletUnavailable': 'Alteração não confirmada. Confira seu saldo.',
   'common.save': 'Salvar',
   'common.cancel': 'Cancelar',
@@ -1294,6 +1330,12 @@ const pt: TranslationMap = {
 
 const de: TranslationMap = {
   ...en,
+  'scanProduct.saveProduct': 'Produkt speichern',
+  'scanProduct.scanCost': '{count} Tokens pro Barcode-Scan. Speichern ist kostenlos.',
+  'scanProduct.portion': 'Deine Portion',
+  'scanProduct.invalidPortion': 'Gib eine positive Menge ein.',
+  'scanProduct.fallbackName': 'Produkt #{digits}',
+  'scanProduct.nameSuggestion': 'Namensvorschlag · Zum Ändern tippen',
   'settings.walletUnavailable': 'Änderung nicht bestätigt. Bitte Guthaben prüfen.',
   'common.save': 'Speichern',
   'common.cancel': 'Abbrechen',

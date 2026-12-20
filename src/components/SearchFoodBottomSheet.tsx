@@ -1,3 +1,5 @@
+import { appIcons } from '@/src/icons/appIcons';
+import { CategoryIcon } from '@/src/icons/FoodIcon';
 import { useReducedMotion } from 'react-native-reanimated';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +28,7 @@ import { FoodDefinition } from '@/src/foods';
 import { useAppTheme } from '@/src/theme/appTheme';
 
 type SearchFoodBottomSheetProps = {
+  focusSearch?: boolean;
   categories: string[];
   getFoodKey: (food: FoodDefinition) => string;
   isFavorite: (food: FoodDefinition) => boolean;
@@ -44,6 +47,7 @@ type SearchFoodBottomSheetProps = {
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
 export function SearchFoodBottomSheet({
+  focusSearch = true,
   categories,
   getFoodKey,
   isFavorite,
@@ -136,6 +140,7 @@ export function SearchFoodBottomSheet({
         Keyboard.dismiss();
         return;
       }
+      if (!focusSearch) return;
       const timer = setTimeout(() => inputRef.current?.focus(), 80);
       return () => clearTimeout(timer);
     }
@@ -154,8 +159,8 @@ export function SearchFoodBottomSheet({
           toValue: 0,
           useNativeDriver: true,
         }),
-      ]).start(() => {
-        setTimeout(() => inputRef.current?.focus(), 80);
+      ]).start(({ finished }) => {
+        if (finished && focusSearch) inputRef.current?.focus();
       });
       return;
     }
@@ -175,7 +180,7 @@ export function SearchFoodBottomSheet({
     ]).start(() => {
       setIsRendered(false);
     });
-  }, [backdropOpacity, translateY, visible, reducedMotion]);
+  }, [backdropOpacity, translateY, visible, reducedMotion, focusSearch]);
 
   return (
     <Modal animationType="none" onRequestClose={onClose} transparent visible={isRendered}>
@@ -211,7 +216,7 @@ export function SearchFoodBottomSheet({
               </View>
 
               <View style={styles.header}>
-                <Text style={[styles.title, { color: theme.text }]}>{displayTitle}</Text>
+                <Text numberOfLines={1} style={[styles.title, { color: theme.text, flexShrink: 1 }]}>{displayTitle}</Text>
                 <Pressable
                   accessibilityLabel={t('common.close')}
                   accessibilityRole="button"
@@ -221,7 +226,7 @@ export function SearchFoodBottomSheet({
                     { backgroundColor: theme.chipBackground },
                     pressed && styles.pressed,
                   ]}>
-                  <Ionicons color={theme.mutedText} name="close" size={18} />
+                  <Ionicons color={theme.mutedText} name={appIcons.close} size={18} />
                 </Pressable>
               </View>
             </View>
@@ -234,7 +239,7 @@ export function SearchFoodBottomSheet({
                   borderColor: theme.cardBorder,
                 },
               ]}>
-              <Ionicons color={theme.mutedText} name="search" size={18} />
+              <Ionicons color={theme.mutedText} name={appIcons.search} size={18} />
               <TextInput
                 ref={inputRef}
                 autoCapitalize="words"
@@ -250,7 +255,7 @@ export function SearchFoodBottomSheet({
                   accessibilityRole="button"
                   hitSlop={8}
                   onPress={() => setSearchQuery('')}>
-                  <Ionicons color={theme.mutedText} name="close-circle" size={18} />
+                  <Ionicons color={theme.mutedText} name={appIcons.closeCircle} size={18} />
                 </Pressable>
               ) : null}
             </View>
@@ -268,12 +273,14 @@ export function SearchFoodBottomSheet({
                     <Pressable
                       accessibilityRole="button"
                       key={category}
+                      accessibilityState={{ selected: isSelected }}
                       onPress={() => setSelectedCategory(category)}
                       style={({ pressed }) => [
                         styles.categoryChip,
                         { backgroundColor: isSelected ? theme.primary : theme.chipBackground },
                         pressed && styles.pressed,
                       ]}>
+                      <CategoryIcon category={category} color={isSelected ? theme.onPrimary : theme.primary} />
                       <Text
                         numberOfLines={1}
                         style={[
@@ -289,6 +296,7 @@ export function SearchFoodBottomSheet({
             </View>
 
             <FlatList
+              key={selectedCategory}
               contentContainerStyle={[
                 styles.resultsContent,
                 { paddingBottom: Math.max(insets.bottom, 14) + 140 },
@@ -384,7 +392,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     marginBottom: 14,
   },
-  categoryChip: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 24 },
+  categoryChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 24 },
   categoryText: designTypography.label,
   resultsList: {
     flex: 1,

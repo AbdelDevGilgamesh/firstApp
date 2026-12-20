@@ -1,3 +1,5 @@
+import { appIcons } from '@/src/icons/appIcons';
+import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,17 +42,20 @@ export function FoodActionSheet({
             },
           ]}>
           <View style={styles.handle} />
-          <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-            {entry?.name ?? t('add.foodName')}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <FoodIcon name={entry?.name ?? ''} source={entry?.source} size={36} />
+            <Text style={[styles.title, { color: theme.text, flexShrink: 1 }]} numberOfLines={1}>
+              {entry?.name ?? t('add.foodName')}
+            </Text>
+          </View>
           <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('food.options')}</Text>
 
           <View style={styles.actions}>
-            <ActionRow icon="create-outline" label={t('common.edit')} onPress={() => entry && onEdit(entry)} />
+            <ActionRow icon={appIcons.edit} label={t('common.edit')} onPress={() => entry && onEdit(entry)} />
             {onDuplicate ? (
-              <ActionRow icon="copy-outline" label={t('food.duplicate')} onPress={() => entry && onDuplicate(entry)} />
+              <ActionRow icon={appIcons.duplicate} label={t('food.duplicate')} onPress={() => entry && onDuplicate(entry)} />
             ) : null}
-            <ActionRow danger icon="trash-outline" label={t('common.delete')} onPress={() => entry && onDelete(entry)} />
+            <ActionRow danger icon={appIcons.deleteItem} label={t('common.delete')} onPress={() => entry && onDelete(entry)} />
           </View>
 
           <Pressable

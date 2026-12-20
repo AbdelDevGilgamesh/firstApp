@@ -1,3 +1,4 @@
+import { appIcons } from '@/src/icons/appIcons';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,7 +21,7 @@ type AppToastProps = {
 };
 
 const toastIcons = {
-  success: 'checkmark', info: 'information', warning: 'alert', error: 'alert-circle-outline',
+  success: appIcons.checkmark, info: appIcons.information, warning: appIcons.alert, error: appIcons.error,
 } as const;
 
 const SWIPE_DISMISS_DISTANCE = 88;
@@ -284,7 +285,7 @@ export function AppToast({
             accessibilityRole="button"
             onPress={dismissToast}
             style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}>
-            <Ionicons name="close" size={20} color={theme.mutedText} />
+            <Ionicons name={appIcons.close} size={20} color={theme.mutedText} />
           </Pressable>
           {duration > 0 ? (
             <View style={styles.progressTrack}>
