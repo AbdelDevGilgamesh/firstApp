@@ -1,7 +1,7 @@
 import { appIcons } from '@/src/icons/appIcons';
 import { TokenPill } from "@/src/components/AppPrimitives";
 import { AppIllustration } from '@/src/components/AppIllustration';
-import { designTypography, softShadow } from '@/src/theme/designSystem';
+import { designTypography } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
 import { EmptyState } from '@/src/components/EmptyState';
 import { router } from "expo-router";
@@ -374,7 +374,7 @@ export default function HomeScreen() {
               ]}
             >
               <View style={darkStyles.summit}>
-                <SummitScene />
+                <SummitScene progress={goalFraction(totalCalories, dailyGoal)} />
                 <View style={darkStyles.summitTitle}>
                   <Ionicons name={appIcons.streakActive} size={17} color="#FFD572" />
                   <Text style={darkStyles.summitLabel}>{t("scanMeal.calories")}</Text>
@@ -426,13 +426,12 @@ export default function HomeScreen() {
                 />
               </View>
             </Pressable>
+            <WaterPreview
+              isUnlocked={waterIntakeUnlocked}
+              onOpen={() => showPage(1)}
+              stats={waterStats}
+            />
           </View>
-
-          <WaterPreview
-            isUnlocked={waterIntakeUnlocked}
-            onOpen={() => showPage(1)}
-            stats={waterStats}
-          />
 
           <View style={darkStyles.quickCard}>
             <Text style={[darkStyles.cardTitle, { color: theme.text }]}>
@@ -706,7 +705,7 @@ function LoggingStreakBanner({
       style={[
         darkStyles.streakCard,
         {
-          backgroundColor: theme.today.cardOrangeBg,
+          backgroundColor: "transparent",
           borderColor: theme.today.cardOrangeBorder,
           opacity,
           transform: [{ translateX }, { scale: pulse }],
@@ -852,7 +851,7 @@ function CompactStreakPill({
 }
 
 // The ridge and flag stay anchored to the right as the card changes width.
-function SummitScene() {
+function SummitScene({ progress }: { progress: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg width="100%" height="100%" viewBox="0 0 360 160" preserveAspectRatio="none">
@@ -864,8 +863,8 @@ function SummitScene() {
           </SvgLinearGradient>
           <SvgLinearGradient id="mist" x1="0%" y1="0%" x2="100%" y2="0%">
             <Stop offset="0" stopColor="#092E38" />
-            <Stop offset=".43" stopColor="#0B4149" stopOpacity={0.97} />
-            <Stop offset=".77" stopColor="#124950" stopOpacity={0} />
+            <Stop offset="0.46" stopColor="#0B4149" stopOpacity={0.97} />
+            <Stop offset="0.77" stopColor="#124950" stopOpacity={0} />
           </SvgLinearGradient>
         </Defs>
         <Rect width="360" height="160" fill="url(#sky)" />
@@ -891,42 +890,41 @@ function SummitScene() {
           </G>
         ))}
         <Rect width="360" height="160" fill="url(#mist)" />
+        <Path d="M220 111L254 95 246 87 278 75 274 66 291 41"
+          fill="none" stroke="#FFEDBC" strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" />
+        {[[220,111], [254,95], [278,75], [291,41]].map(([x,y], i) => (
+          <G key={x} transform={`translate(${x} ${y})`}>
+            <Circle r={7} fill="#15394A" stroke={progress >= (i+1)/4 ? "#FFCF4C" : "#A0C8CB"} strokeWidth={1.5} />
+            <Path d="M0 -5L1.5 -1.6 5 -1.5 2 1 3 4.5 0 2.5 -3 4.5 -2 1 -5 -1.5 -1.5 -1.6Z"
+              fill={progress >= (i+1)/4 ? "#FFE175" : "#83A3AC"} />
+          </G>
+        ))}
         <Path d="M216 20l1.5 4.5L222 26l-4.5 1.5L216 32l-1.5-4.5L210 26l4.5-1.5Z M338 12l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#FFF4AF" />
       </Svg>
     </View>
   );
 }
 
-function ProgressMeter({ id, value, goal, colors, track, height = 9 }: {
+function goalFraction(value: number, goal: number) {
+  return goal > 0 ? Math.max(0, Math.min(value / goal, 1)) : 0;
+}
+
+// Keep the fill independent of animation frames and SVG viewport sizing on Android.
+function ProgressMeter({ id, value, goal, colors, track, height = 10 }: {
   id: string; value: number; goal: number; colors: readonly [string, string]; track: string; height?: number;
 }) {
-  const fraction = goal > 0 ? Math.max(0, Math.min(value / goal, 1)) : 0;
-  const motionOff = useReducedMotion();
-  const progress = useRef(new Animated.Value(motionOff ? fraction : 0)).current;
-  useEffect(() => {
-    const animation = Animated.timing(progress, {
-      toValue: fraction, duration: motionOff ? 0 : 550, useNativeDriver: false,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [motionOff, progress, fraction]);
-
+  const fraction = goalFraction(value, goal);
   return (
-    <View style={{ height, backgroundColor: track, borderRadius: height, overflow: "hidden" }}>
-      <Animated.View style={{ height, width: progress.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }}>
-        <Svg width="100%" height={height}>
-          <Defs>
-            <SvgLinearGradient id={id} x1="0%" x2="100%" y1="0%" y2="0%">
-              <Stop offset="0" stopColor={colors[0]} />
-              <Stop offset="1" stopColor={colors[1]} />
-            </SvgLinearGradient>
-          </Defs>
-          <Rect width="100%" height={height} rx={height / 2} fill={`url(#${id})`} />
-          <Rect width="100%" y="1" height="2" rx="1" fill="white" opacity={0.33} />
-        </Svg>
-      </Animated.View>
+    <View testID={id} style={{ height, backgroundColor: track, borderRadius: height, overflow: "hidden" }}>
+      <View testID={`${id}-fill`} style={{
+        height, width: `${fraction * 100}%`, backgroundColor: colors[0],
+        borderRadius: height, overflow: "hidden",
+      }}>
+        <View style={{ height: "50%", backgroundColor: colors[1] }} />
+        <View style={{ position: "absolute", top: 1, left: 3, right: 3, height: 1, backgroundColor: "#FFFFFF80" }} />
+      </View>
       {Array.from({ length: 9 }, (_, i) => (
-        <View key={i} style={{ position: "absolute", left: `${(i+1)*10}%`, width: 2, height, backgroundColor: track, opacity: 0.72 }} />
+        <View key={i} style={{ position: "absolute", top: 0, left: `${(i+1)*10}%`, width: 1.5, height, backgroundColor: track, opacity: 0.7 }} />
       ))}
     </View>
   );
@@ -1157,7 +1155,7 @@ function TodayInsightCard({
       style={[
         darkStyles.streakCard,
         {
-          backgroundColor: palette.card,
+          backgroundColor: "transparent",
           borderColor: palette.border,
           opacity,
           transform: [{ translateX }, { translateY }],
@@ -1256,9 +1254,8 @@ function WaterPreview({
         <Ionicons color={palette.icon} name={appIcons.chevronForward} size={18} />
       </View>
       {isUnlocked && (
-        <View style={[darkStyles.waterPreviewProgressTrack, { backgroundColor: palette.soft }]}>
-          <View style={{ height: "100%", borderRadius: 3, backgroundColor: palette.icon, width: `${stats.progressPercent}%` }} />
-        </View>
+        <ProgressMeter id="water" value={stats.totalMl} goal={stats.goalMl} track={palette.soft}
+          colors={["#2583EA", "#69CBFF"]} height={7} />
       )}
     </Pressable>
   );
@@ -1501,13 +1498,14 @@ function getHydrationTip(progress: number) {
   return "water.start";
 }
 
-function QuickAction({
-  icon,
-  label,
-  onPress,
-  subtitle,
-  tone,
-}: {
+const shortcutColors = {
+  blue: ["#367CEC", "#1A4CA9"],
+  green: ["#11966B", "#056044"],
+  rose: ["#EC5274", "#B82850"],
+  orange: ["#EE8225", "#B94B17"],
+} as const;
+
+function QuickAction({ icon, label, onPress, subtitle, tone }: {
   icon: QuickActionIconName;
   label: string;
   onPress: () => void;
@@ -1515,36 +1513,31 @@ function QuickAction({
   tone: TodayAccentTone;
 }) {
   const theme = useAppTheme();
-  const palette = getTodayAccentPalette(theme, tone);
-  const { width, fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
+  const [face, edge] = shortcutColors[tone];
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityHint={subtitle}
       onPress={onPress}
-      style={({ pressed }) => [
-        darkStyles.quickButton,
-        (width < 370 || fontScale > 1.15) && { flexBasis: "100%" },
-        {
-          backgroundColor: palette.card,
-          borderColor: palette.border,
-        },
-        nativeShadowColor(palette.shadow),
-        pressed && darkStyles.quickPressed,
-      ]}
+      style={[darkStyles.quickButton, (fontScale > 1.2 || width < 310) && { flexBasis: "49%" }]}
     >
-      <View style={[darkStyles.quickIconWell, { backgroundColor: palette.iconBg }]}>
-        <Ionicons color={palette.icon} name={icon} size={21} />
-      </View>
-      <View style={darkStyles.quickTextGroup}>
-        <Text style={[darkStyles.quickButtonText, { color: theme.today.textPrimary }]}>
-          {label}
-        </Text>
-        <Text style={[darkStyles.quickButtonSubtitle, { color: theme.today.textSecondary }]}>
-          {subtitle}
-        </Text>
-      </View>
-      <Ionicons color={palette.icon} name={appIcons.chevronForward} size={18} />
+      {({ pressed }) => (
+        <>
+          <View style={[darkStyles.quickIconWell, {
+            backgroundColor: face, borderBottomColor: edge,
+            transform: [{ translateY: pressed ? 3 : 0 }, { scale: pressed ? 0.94 : 1 }],
+          }]}>
+            <View style={darkStyles.keyShine} />
+            <Ionicons color="white" name={icon} size={25} />
+            <Svg width={12} height={12} style={{ position: "absolute", right: 2, top: 1 }}>
+              <Path d="M6 0Q6 6 12 6Q6 6 6 12Q6 6 0 6Q6 6 6 0" fill="#FFF6CE" />
+            </Svg>
+          </View>
+          <Text style={[darkStyles.quickButtonText, { color: theme.text }]}>{label}</Text>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -1665,7 +1658,7 @@ const darkStyles = StyleSheet.create({
     gap: 8,
   },
   headerStatsRow: {
-    gap: 6,
+    gap: 0,
     paddingHorizontal: 16,
     paddingBottom: 4,
   },
@@ -1736,14 +1729,12 @@ const darkStyles = StyleSheet.create({
   macroValue: { fontSize: 13, fontWeight: "500", fontVariant: ["tabular-nums"] },
   macroIconBubble: { width: 34, height: 34, alignItems: "center", justifyContent: "center", borderRadius: 12 },
   streakCard: {
-    minHeight: 50,
+    minHeight: 43,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 3,
+    paddingVertical: 3,
   },
   streakIcon: {
     width: 34,
@@ -1867,9 +1858,8 @@ const darkStyles = StyleSheet.create({
   waterPreviewCard: {
     overflow: "hidden",
     gap: 8,
-    borderWidth: 1,
-    borderRadius: 15,
-    paddingHorizontal: 12,
+    borderTopWidth: 1,
+    paddingHorizontal: 16,
     paddingVertical: 10,
   },
   waterPreviewMainRow: {
@@ -1887,7 +1877,7 @@ const darkStyles = StyleSheet.create({
   waterPreviewTitle: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
   waterPreviewAmount: { fontSize: 16, lineHeight: 20, fontWeight: "600" },
   waterPreviewCaption: { fontSize: 12, lineHeight: 16 },
-  waterPreviewProgressTrack: { height: 5, overflow: "hidden", borderRadius: 3 },
+
   cardHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -2009,24 +1999,15 @@ const darkStyles = StyleSheet.create({
     gap: 10,
     paddingTop: 0,
   },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  quickButton: {
-    ...softShadow,
-    minHeight: 72,
-    flexGrow: 1,
-    flexBasis: '47%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 12,
+  quickGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
+  quickButton: { flexBasis: "25%", alignItems: "center", gap: 7 },
+  quickIconWell: {
+    width: 51, height: 49, borderRadius: 17, borderBottomWidth: 4,
+    alignItems: "center", justifyContent: "center", overflow: "hidden",
   },
-  quickIconWell: { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: 12 },
-  quickTextGroup: {
-    flex: 1,
-    minWidth: 0,
-    gap: 3,
+  keyShine: {
+    position: "absolute", top: 2, left: 4, right: 4, height: 19,
+    backgroundColor: "#FFFFFF30", borderRadius: 13, borderTopWidth: 1, borderColor: "#FFFFFF80",
   },
   quickPressed: {
     opacity: 0.78,
@@ -2043,8 +2024,7 @@ const darkStyles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "900",
   },
-  quickButtonText: designTypography.label,
-  quickButtonSubtitle: designTypography.caption,
+  quickButtonText: { textAlign: "center", fontSize: 12, lineHeight: 16, fontWeight: "700" },
   foodsHeader: {
     flexDirection: "row",
     alignItems: "center",
