@@ -18,7 +18,7 @@ import * as Haptics from 'expo-haptics';
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { loadProfileId } from '@/src/services/sessionProfile';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -107,6 +107,7 @@ const PRIORITY_CATEGORIES = [
   'Prepared meals',
 ];
 const MEAL_PHOTO_TOKEN_COST = 5;
+const BARCODE_SCAN_COST = 2;
 const AI_AUTOFILL_TOKEN_COST = 1;
 const DEFAULT_MEAL_LABELS = [
   'Breakfast',
@@ -597,7 +598,7 @@ export default function AddFoodScreen() {
     togglePinnedFood,
     updateFood,
   } = useCalories();
-  const { canSpendTokens, spendTokens, tokenBalance } = useTokens();
+  const { canSpendTokens, spendTokens } = useTokens();
   const surfaceStyle = {
     backgroundColor: theme.card,
     borderColor: theme.cardBorder,
@@ -1052,7 +1053,7 @@ export default function AddFoodScreen() {
     resetMealPhotoFlow();
   }
 
-  function openFoodDetails(food: FoodDefinition) {
+  function openFoodDetails(food: FoodDefinition, amount = food.baseQuantity) {
     Keyboard.dismiss();
     setSearchSheetVisible(false);
     setManualAddReturnContext(null);
@@ -1061,15 +1062,19 @@ export default function AddFoodScreen() {
     setDetailsOpen(true);
     setManualMode(false);
     setName(food.name);
-    setQuantity(String(food.baseQuantity));
     setUnit(food.unit);
-    setCalories(String(food.baseCalories));
-    setProtein(String(food.protein));
-    setCarbs(String(food.carbs));
-    setFat(String(food.fat));
-    setSugar(food.sugar === undefined ? '' : String(food.sugar));
-    setSalt(food.salt === undefined ? '' : String(food.salt));
-    setSaturatedFat(food.saturatedFat === undefined ? '' : String(food.saturatedFat));
+    setQuantity(String(amount));
+    if (amount !== food.baseQuantity && food.baseQuantity > 0) {
+      applyNutritionRatio(food, amount / food.baseQuantity);
+    } else {
+      setCalories(String(food.baseCalories));
+      setProtein(String(food.protein));
+      setCarbs(String(food.carbs));
+      setFat(String(food.fat));
+      setSugar(food.sugar === undefined ? '' : String(food.sugar));
+      setSalt(food.salt === undefined ? '' : String(food.salt));
+      setSaturatedFat(food.saturatedFat === undefined ? '' : String(food.saturatedFat));
+    }
     setManualReviewSource(null);
     setOriginalAiBase(null);
     const nextMealLabel = getMealLabelState();
@@ -1922,24 +1927,11 @@ export default function AddFoodScreen() {
     return 'found' as const;
   }
 
-  async function handleAddReviewedProduct() {
-    if (!pendingScannedFood) {
-      return;
-    }
-
-    if (!canSpendTokens(2)) {
-      showNotEnoughTokensAlert();
-      return;
-    }
-
-    const product = pendingScannedFood;
-    if (!(await spendTokens(2, 'scan_food'))) {
-      showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-      return;
-    }
+  function handleAddReviewedProduct(amount: number) {
+    if (!pendingScannedFood) return;
     setPendingScannedFood(null);
     setActiveMode('find');
-    openFoodDetails(product);
+    openFoodDetails(pendingScannedFood, amount);
   }
 
   function handleDismissReviewedProduct() {
@@ -2392,11 +2384,6 @@ export default function AddFoodScreen() {
       return;
     }
 
-    if (!canSpendTokens(2)) {
-      showNotEnoughTokensAlert();
-      return;
-    }
-
     if (isSavingNutritionProduct) {
       return;
     }
@@ -2445,10 +2432,6 @@ export default function AddFoodScreen() {
       const cachedFood = templateToFoodDefinition(cachedTemplate);
 
       await saveScannedFoodToSupabase(nutritionFactsBarcode, cachedFood);
-      if (!(await spendTokens(2, 'scan_food'))) {
-        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-        return;
-      }
       resetNutritionFactsFlow();
       setPendingScannedFood(cachedFood);
       showToast({
@@ -2536,15 +2519,19 @@ export default function AddFoodScreen() {
     }
   }
 
-  function updateFromRatio(nextRatio: number) {
-    if (!selectedFood || !Number.isFinite(nextRatio)) {
-      return;
-    }
+  function applyNutritionRatio(food: FoodDefinition, ratio: number) {
+    setCalories(String(round(food.baseCalories * ratio, 0)));
+    setProtein(String(round(food.protein * ratio)));
+    setCarbs(String(round(food.carbs * ratio)));
+    setFat(String(round(food.fat * ratio)));
+    const optional = (value?: number) => value == null ? '' : String(round(value * ratio));
+    setSugar(optional(food.sugar));
+    setSalt(optional(food.salt));
+    setSaturatedFat(optional(food.saturatedFat));
+  }
 
-    setCalories(String(round(selectedFood.baseCalories * nextRatio, 0)));
-    setProtein(String(round(selectedFood.protein * nextRatio)));
-    setCarbs(String(round(selectedFood.carbs * nextRatio)));
-    setFat(String(round(selectedFood.fat * nextRatio)));
+  function updateFromRatio(nextRatio: number) {
+    if (selectedFood && Number.isFinite(nextRatio)) applyNutritionRatio(selectedFood, nextRatio);
   }
 
   function updateIngredientFromRatio(nextRatio: number) {
@@ -2991,11 +2978,6 @@ export default function AddFoodScreen() {
       return;
     }
 
-    if (manualBarcode && !canSpendTokens(2)) {
-      showNotEnoughTokensAlert();
-      return;
-    }
-
     const nextTemplate = await addFoodTemplate({
       barcode: manualBarcode ?? undefined,
       name,
@@ -3016,10 +2998,6 @@ export default function AddFoodScreen() {
 
     if (manualBarcode) {
       await saveScannedFoodToSupabase(manualBarcode, nextFood);
-      if (!(await spendTokens(2, 'scan_food'))) {
-        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-        return;
-      }
     }
 
     setSelectedFood(nextFood);
@@ -3032,11 +3010,6 @@ export default function AddFoodScreen() {
   async function handleSave() {
     if (!hasValidFood || isSaving) {
       Alert.alert('Check food details', 'Fix the highlighted fields before saving.');
-      return;
-    }
-
-    if (manualBarcode && !canSpendTokens(2)) {
-      showNotEnoughTokensAlert();
       return;
     }
 
@@ -3101,10 +3074,6 @@ export default function AddFoodScreen() {
           };
 
           await saveScannedFoodToSupabase(manualBarcode, scannedFood);
-          if (!(await spendTokens(2, 'scan_food'))) {
-            showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-            return;
-          }
         }
         resetForm();
       }
@@ -4663,7 +4632,7 @@ export default function AddFoodScreen() {
         setNutritionSalt={setNutritionSalt}
         setNutritionSaturatedFat={setNutritionSaturatedFat}
         setNutritionSugar={setNutritionSugar}
-        tokenBalance={tokenBalance}
+        onInsufficientTokens={showNotEnoughTokensAlert}
       />
     );
   }
@@ -5325,7 +5294,7 @@ export default function AddFoodScreen() {
                       setActiveMode('scan');
                     }}
                     style={styles.quickActionGridCard}
-                    subtitle={t('add.barcodeNutrition')}
+                    subtitle={t('today.tokens', { count: BARCODE_SCAN_COST })}
                     title={t('add.scanProduct')}
                   />
                   <AddQuickActionCard
@@ -5524,7 +5493,7 @@ function NutritionFactsField({
 }
 
 type ScanProductScreenProps = {
-  onAddReviewedProduct: () => void;
+  onAddReviewedProduct: (amount: number) => void;
   onAddScannedProductManually: (barcode: string) => void;
   onBack: () => void;
   onCompleteScannedProduct: (product: IncompleteScannedProduct) => void;
@@ -5573,7 +5542,7 @@ type ScanProductScreenProps = {
   setNutritionSalt: (value: string) => void;
   setNutritionSaturatedFat: (value: string) => void;
   setNutritionSugar: (value: string) => void;
-  tokenBalance: number;
+  onInsufficientTokens: () => void;
 };
 
 function ScanProductScreen({
@@ -5626,11 +5595,21 @@ function ScanProductScreen({
   setNutritionSalt,
   setNutritionSaturatedFat,
   setNutritionSugar,
-  tokenBalance,
+  onInsufficientTokens,
 }: ScanProductScreenProps) {
   const theme = addScreenTheme(useAppTheme(), 'scan');
   const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
+  const { canSpendTokens, spendTokens, walletReady } = useTokens();
+  const isFocused = useIsFocused();
+  const scanLocked = useRef(false);
+  const [portion, setPortion] = useState<string | null>(null);
+  const basis = pendingFood?.baseQuantity ?? (nutritionServingBasis === 'serving' ? 1 : 100);
+  const portionUnit = pendingFood?.unit ?? (nutritionServingBasis === '100ml' ? 'ml' : nutritionServingBasis === 'serving' ? 'serving' : 'g');
+  const portionText = portion ?? String(basis);
+  const amount = parseReviewNumber(portionText);
+  const validPortion = amount !== null && amount > 0 && /^\d{1,6}(?:[.,]\d)?$/.test(portionText.trim());
+  const baseCalories = pendingFood?.baseCalories ?? parseReviewNumber(nutritionCalories);
   const nameInput = useRef<TextInput>(null);
   const cameraRef = useRef<CameraView>(null);
   const [currentStep, setCurrentStep] = useState<ScanProductStep>('barcodeScanner');
@@ -5656,7 +5635,7 @@ function ScanProductScreen({
   const isNutritionReviewSaveEnabled =
     nutritionFactsStep === 'review' &&
     nutritionReviewMissingFields.length === 0 &&
-    tokenBalance >= 2 &&
+    validPortion &&
     !isSavingNutritionProduct;
   const hasEnoughNutritionTextToParse = nutritionFactsText.trim().length >= 5;
   const hasCapturedNutritionImage = Boolean(nutritionFactsImageUri);
@@ -5706,11 +5685,35 @@ function ScanProductScreen({
   const shouldShowCamera = isBarcodeScannerStep || isNutritionFactsScannerStep;
   const shouldShowBarcodeCamera = isBarcodeScannerStep;
   const shouldShowNutritionFactsCamera = isNutritionFactsScannerStep;
+  const portionControl = (
+    <View style={[styles.portionControl, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+      <Text style={[styles.portionLabel, { color: theme.text }]}>{t('scanProduct.portion')}</Text>
+      <View style={[styles.portionInput, { backgroundColor: theme.primarySoft }]}>
+        <TextInput
+          accessibilityLabel={t('scanProduct.portion') + ' (' + portionUnit + ')'}
+          keyboardType="decimal-pad"
+          inputMode="decimal"
+          selectTextOnFocus
+          value={portionText}
+          onChangeText={setPortion}
+          style={[styles.portionValue, { color: theme.primary }]}
+        />
+        <Text style={{ color: theme.primary }}>{portionUnit}</Text>
+      </View>
+      {validPortion && baseCalories !== null && basis > 0 ? (
+        <Text style={[styles.portionLabel, { color: theme.primary }]}>
+          {Math.round(baseCalories * amount / basis)} kcal
+        </Text>
+      ) : null}
+      {!validPortion && <Text style={{ color: theme.danger }}>{t('scanProduct.invalidPortion')}</Text>}
+    </View>
+  );
+
   const scanProductHeader = (() => {
     if (isBarcodeScannerStep) {
       return {
         title: t('scanProduct.title'),
-        subtitle: t('scanProduct.scanDescription'),
+        subtitle: t('scanProduct.scanCost', { count: BARCODE_SCAN_COST }),
       };
     }
 
@@ -5735,7 +5738,7 @@ function ScanProductScreen({
       };
     }
 
-    if (isNutritionReviewStep && nutritionFactsStep !== 'review') {
+    if (shouldShowNutritionFallbackSection) {
       return {
         title: 'Read nutrition label',
         subtitle: 'Try again or add the values manually.',
@@ -5745,13 +5748,13 @@ function ScanProductScreen({
     if (isNutritionReviewStep) {
       return {
         title: t('scanProduct.reviewNutrition'),
-        subtitle: 'Check the values before saving this product.',
+        subtitle: pendingFood ? t('meal.scale') : t('scanProduct.checkValuesBeforeSaving'),
       };
     }
 
     return {
       title: t('scanProduct.title'),
-      subtitle: t('scanProduct.scanDescription'),
+      subtitle: t('scanProduct.scanCost', { count: BARCODE_SCAN_COST }),
     };
   })();
 
@@ -5841,16 +5844,28 @@ function ScanProductScreen({
   ]);
 
   async function handleBarcodeScanned(result: BarcodeScanningResult) {
-    if (scannedValue || isLookingUp) {
+    const barcode = result.data.trim();
+    if (!barcode || !isFocused || !walletReady || scanLocked.current || scannedValue || isLookingUp) return;
+
+    // Lock synchronously before awaiting the wallet. Camera callbacks can arrive in bursts.
+    scanLocked.current = true;
+    if (!canSpendTokens(BARCODE_SCAN_COST)) {
+      onBack();
+      onInsufficientTokens();
       return;
     }
-
-    const barcode = result.data;
+    setIsLookingUp(true);
+    const paid = await spendTokens(BARCODE_SCAN_COST, 'scan_food');
+    if (!paid) {
+      setIsLookingUp(false);
+      onBack();
+      Alert.alert(t('settings.walletUnavailable'));
+      return;
+    }
 
     setScannedValue(barcode);
     setNotFoundValue(null);
     setOnlineLookupMessage(null);
-    setIsLookingUp(true);
 
     try {
       const status = await onLookupBarcode(barcode);
@@ -5876,6 +5891,8 @@ function ScanProductScreen({
   }
 
   function resetBarcodeScanState() {
+    scanLocked.current = false;
+    setPortion(null);
     setCurrentStep('barcodeScanner');
     setPreviousStep(null);
     setFallbackContext(null);
@@ -5975,14 +5992,16 @@ function ScanProductScreen({
       return;
     }
 
-    resetBarcodeScanState();
+    onCancelNutritionFacts();
+    onBack();
   }
 
   function handleNotNow() {
-    handleScanAgain();
+    onBack();
   }
 
   function handleScanProductBack() {
+    if (isLookingUp) return;
     if (currentStep === 'nutritionFactsScanner' && previousStep === 'barcodeFallback' && fallbackContext) {
       setCurrentStep('barcodeFallback');
       setPreviousStep(null);
@@ -5991,11 +6010,7 @@ function ScanProductScreen({
       return;
     }
 
-    if (currentStep !== 'barcodeScanner') {
-      resetBarcodeScanState();
-      return;
-    }
-
+    onCancelNutritionFacts();
     onBack();
   }
 
@@ -6091,7 +6106,7 @@ function ScanProductScreen({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
-          {shouldShowNutritionReviewSection ? null : !permission ? (
+          {!shouldShowCamera ? null : !permission ? (
             <Text style={[styles.foodResultMeta, { color: theme.mutedText }]}>{t('scanProduct.checkingPermission')}</Text>
           ) : !permission.granted ? (
             <View style={[styles.manualPrompt, { backgroundColor: theme.cardAlt }]}>
@@ -6103,7 +6118,7 @@ function ScanProductScreen({
                 <Text style={styles.manualButtonText}>{t('scanProduct.allowCamera')}</Text>
               </Pressable>
             </View>
-          ) : !shouldShowCamera ? null : (
+          ) : (
             <>
               <View
                 onLayout={(event) => setCameraPreviewLayout(event.nativeEvent.layout)}
@@ -6114,7 +6129,7 @@ function ScanProductScreen({
                     barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'],
                   }}
                   onBarcodeScanned={
-                    shouldShowBarcodeCamera && !scannedValue ? handleBarcodeScanned : undefined
+                    isFocused && walletReady && shouldShowBarcodeCamera && !scannedValue ? handleBarcodeScanned : undefined
                   }
                   style={styles.camera}
                 />
@@ -6236,11 +6251,17 @@ function ScanProductScreen({
           ) : null}
 
           {isNutritionReviewStep && pendingFood && !isLookingUp ? (
-            <ProductRatingCard
-              food={pendingFood}
-              onAddToToday={onAddReviewedProduct}
-              onDismiss={handleNotNow}
-            />
+            <>
+              {portionControl}
+              <ProductRatingCard
+                food={pendingFood}
+                onAddToToday={() => {
+                  if (validPortion) onAddReviewedProduct(amount);
+                  else Alert.alert(t('scanProduct.invalidPortion'));
+                }}
+                onDismiss={handleNotNow}
+              />
+            </>
           ) : null}
 
           {shouldShowIncompleteFallback && incompleteFallbackProduct ? (
@@ -6503,7 +6524,10 @@ function ScanProductScreen({
                             accessibilityRole="button"
                             accessibilityState={{ selected: active }}
                             key={basis}
-                            onPress={() => setNutritionServingBasis(basis)}
+                            onPress={() => {
+                              if (!active) setPortion(null);
+                              setNutritionServingBasis(basis);
+                            }}
                             style={[styles.nutritionSegmentButton, active && { backgroundColor: theme.actionFill }]}>
                             <Text style={[styles.nutritionSegmentText, { color: active ? '#FFFFFF' : theme.mutedText }]}>
                               {label}
@@ -6569,9 +6593,7 @@ function ScanProductScreen({
                       Complete required values: {nutritionReviewMissingFields.join(', ')}.
                     </Text>
                   ) : null}
-                  {tokenBalance < 2 ? (
-                    <Text style={[styles.nutritionInlineWarning, { color: theme.warning, backgroundColor: theme.warningSoft }]}>{t('ai.notEnoughTokens')}</Text>
-                  ) : null}
+                  {portionControl}
 
                   <View style={styles.nutritionActionBar}>
                     <Pressable
@@ -6586,7 +6608,7 @@ function ScanProductScreen({
                       <Text style={styles.nutritionPrimaryText}>
                         {isSavingNutritionProduct
                           ? t('common.saving')
-                          : t('scanProduct.saveProductTokens', { count: 2 })}
+                          : t('scanProduct.saveProduct')}
                       </Text>
                     </Pressable>
                     <View style={styles.nutritionSecondaryActions}>
@@ -6598,7 +6620,7 @@ function ScanProductScreen({
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
-                        onPress={onCancelNutritionFacts}
+                        onPress={handleScanProductBack}
                         style={({ pressed }) => [styles.nutritionGhostButton, { backgroundColor: theme.primarySoft }, styles.flexField, pressed && styles.buttonPressed]}>
                         <Text style={[styles.nutritionGhostText, { color: theme.primary }]}>{t('common.cancel')}</Text>
                       </Pressable>
@@ -7945,6 +7967,13 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: '#F3F4F6',
   },
+  portionControl: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    flexWrap: 'wrap', padding: 10, gap: 8, borderWidth: 1, borderRadius: 14,
+  },
+  portionLabel: { fontSize: 14, fontWeight: '700' },
+  portionInput: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 10 },
+  portionValue: { minHeight: 44, minWidth: 45, fontSize: 16, fontWeight: '700', textAlign: 'center', padding: 0 },
   nutritionFlow: { gap: 14, paddingBottom: 16 },
   nutritionReadFlow: {
     gap: 18,
