@@ -6,10 +6,18 @@ import { useAppTheme } from '@/src/theme/appTheme';
 
 type ScreenProps = PropsWithChildren<{
   scroll?: boolean;
+  tint?: string;
 }>;
 
-export function Screen({ children, scroll = true }: ScreenProps) {
+export function Screen({ children, scroll = true, tint }: ScreenProps) {
   const theme = useAppTheme();
+
+  const backdrop = tint ? (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+      backgroundColor: tint,
+      opacity: theme.isDark ? 0.12 : 0.08,
+    }]} />
+  ) : null;
 
   const { width } = useWindowDimensions();
   const paddingHorizontal = width < 380 ? theme.spacing.lg : theme.spacing.screenHorizontal;
@@ -17,6 +25,7 @@ export function Screen({ children, scroll = true }: ScreenProps) {
   if (!scroll) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+        {backdrop}
         <View style={[styles.content, { paddingHorizontal }]}>
           {children}
         </View>
@@ -26,6 +35,7 @@ export function Screen({ children, scroll = true }: ScreenProps) {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+      {backdrop}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[

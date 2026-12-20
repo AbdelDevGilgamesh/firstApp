@@ -1151,7 +1151,7 @@ export default function SettingsScreen() {
       <SettingsSection title={t('settings.account')}>
         <SettingsRow icon={appIcons.profile} onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
         <SettingsRow icon={appIcons.nutrition} onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />
-        <SettingsRow icon={appIcons.wallet} onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />
+        <SettingsRow icon="token" onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.preferences')}>
@@ -1464,7 +1464,7 @@ function SettingsRow({
   subtitle,
   title,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: React.ComponentProps<typeof Ionicons>['name'] | 'token';
   onPress?: () => void;
   subtitle: string;
   title: string;
@@ -1472,8 +1472,8 @@ function SettingsRow({
   const theme = useAppTheme();
   const content = (
     <>
-      <View style={[styles.settingsIconBubble, { backgroundColor: theme.primarySoft }]}>
-        <Ionicons name={icon} size={20} color={theme.primary} />
+      <View style={[styles.settingsIconBubble, { backgroundColor: icon === 'token' ? theme.token.background : theme.primarySoft }]}>
+        {icon === 'token' ? <StarCoin /> : <Ionicons name={icon} size={20} color={theme.primary} />}
       </View>
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>

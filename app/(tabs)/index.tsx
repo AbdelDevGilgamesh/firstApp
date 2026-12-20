@@ -1,5 +1,5 @@
 import { appIcons } from '@/src/icons/appIcons';
-import { StarCoin } from "@/src/components/StarCoin";
+import { TokenPill } from "@/src/components/AppPrimitives";
 import { AppIllustration } from '@/src/components/AppIllustration';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -30,7 +30,6 @@ import { FoodActionSheet } from "@/src/components/FoodActionSheet";
 import { FoodRow } from "@/src/components/FoodRow";
 import { useCalories } from "@/src/context/CalorieContext";
 import { useLanguage } from "@/src/context/LanguageContext";
-import { useTokens } from "@/src/context/TokenContext";
 import { getDateKey } from "@/src/date";
 import { LoggingStreak } from "@/src/services/streakService";
 import { loadWaterLog, saveWaterLog } from "@/src/storage";
@@ -103,7 +102,6 @@ export default function HomeScreen() {
     waterGoalGlasses,
     waterIntakeUnlocked,
   } = useCalories();
-  const { tokenBalance } = useTokens();
   const today = getDateKey();
   const entries = getEntriesForDate(today);
   const totalCalories = getTotalForDate(today);
@@ -303,7 +301,7 @@ export default function HomeScreen() {
               streak={loggingStreak}
             />
           ) : null}
-          <TokenPill tokenBalance={tokenBalance} />
+          <TokenPill />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t(pageIndex === 0 ? "today.waterIntake" : "common.back")}
@@ -918,51 +916,6 @@ function CompactStreakPill({
       <Text style={[darkStyles.compactStreakText, { color: headerPillColors.streakText }]}>
         {streak.currentStreak}
       </Text>
-    </Pressable>
-  );
-}
-
-function TokenPill({ tokenBalance }: { tokenBalance: number }) {
-  const { t } = useLanguage();
-  const theme = useAppTheme();
-  const reducedMotion = useReducedMotion();
-  const pulse = useRef(new Animated.Value(1)).current;
-  const previousBalance = useRef(tokenBalance);
-
-  useEffect(() => {
-    if (previousBalance.current === tokenBalance) {
-      return;
-    }
-
-    previousBalance.current = tokenBalance;
-    if (reducedMotion) return;
-    const animation = Animated.sequence([
-      Animated.timing(pulse, { toValue: 1.14, duration: 95, useNativeDriver: true }),
-      Animated.spring(pulse, { toValue: 1, friction: 5, useNativeDriver: true }),
-    ]);
-    animation.start();
-    return () => {
-      animation.stop();
-      pulse.setValue(1);
-    };
-  }, [pulse, reducedMotion, tokenBalance]);
-
-  return (
-    <Pressable
-      accessibilityLabel={t("today.tokens", { count: tokenBalance })}
-      accessibilityRole="button"
-      onPress={() => router.push({ pathname: "/settings", params: { panel: "tokens" } })}
-      style={({ pressed }) => [styles.tokenTarget, pressed && styles.tokenPressed]}
-    >
-      <View style={[styles.tokenBar, { backgroundColor: theme.token.background, borderColor: theme.token.border }]}>
-        <Animated.View style={{ transform: [{ scale: pulse }] }}>
-          <StarCoin />
-        </Animated.View>
-        <Text style={[styles.tokenText, { color: theme.token.text }]}>{tokenBalance}</Text>
-        <View style={styles.tokenPlus}>
-          <Ionicons color="#073D2D" name={appIcons.add} size={15} />
-        </View>
-      </View>
     </Pressable>
   );
 }
@@ -2581,31 +2534,6 @@ const darkStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  tokenTarget: { minHeight: 48, justifyContent: "center" },
-  tokenPressed: { transform: [{ scale: 0.95 }] },
-  tokenBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingEnd: 5,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  tokenText: {
-    fontSize: 14,
-    fontWeight: "800",
-    fontVariant: ["tabular-nums"],
-  },
-  tokenPlus: {
-    width: 17,
-    height: 17,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 6,
-    backgroundColor: "#78E6AE",
-    borderBottomWidth: 2,
-    borderBottomColor: "#30A979",
-  },
   hero: {
     borderRadius: 8,
     backgroundColor: "#FFFFFF",

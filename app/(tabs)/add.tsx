@@ -1,5 +1,5 @@
 import { appIcons } from '@/src/icons/appIcons';
-import { StarCoin } from '@/src/components/StarCoin';
+import { TokenPill } from '@/src/components/AppPrimitives';
 import { CategoryIcon } from '@/src/icons/FoodIcon';
 import { FoodThumbnail } from '@/src/components/FoodVisuals';
 import { AppIllustration } from '@/src/components/AppIllustration';
@@ -79,7 +79,6 @@ import {
   transcribeMealVoiceRecording,
 } from '@/src/services/mealVoiceTranscriptionService';
 import { useAppTheme } from '@/src/theme/appTheme';
-import { headerPillColors } from '@/src/theme/designSystem';
 import { normalizeText, searchFoods } from '@/src/utils/foodSearch';
 import { MealPhotoEstimate } from '@/src/utils/mealPhotoEstimate';
 import { parseServingSize, scaleNutrition } from '@/src/utils/nutritionScaling';
@@ -595,31 +594,6 @@ export default function AddFoodScreen() {
     router.push({ pathname: '/settings', params: { panel: 'tokens' } });
   }
 
-  function renderHeaderTokenPill() {
-    return (
-      <Pressable
-        accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
-        accessibilityRole="button"
-        onPress={openTokensPanel}
-        style={({ pressed }) => [
-          styles.scanTokenPill,
-          {
-            backgroundColor: theme.token.background,
-            borderColor: theme.token.border,
-            shadowColor: theme.shadow,
-          },
-          pressed && styles.scanTokenPillPressed,
-        ]}>
-        <View style={[styles.scanTokenCoin, { backgroundColor: theme.token.background }]}>
-          <StarCoin size={21} />
-        </View>
-        <Text style={[styles.scanTokenText, { color: theme.token.text }]}>{t('today.tokens', { count: tokenBalance })}</Text>
-        <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-          <Ionicons name={appIcons.add} size={18} color="#FFFFFF" />
-        </View>
-      </Pressable>
-    );
-  }
   const allFoods = useMemo(
     () => [
       ...DEFAULT_FOODS,
@@ -3247,7 +3221,7 @@ export default function AddFoodScreen() {
         <KeyboardAvoidingView
           behavior={Platform.select({ ios: 'padding', android: undefined })}
           style={styles.keyboardView}>
-          <Screen scroll={false}>
+          <Screen scroll={false} tint={theme.warning}>
             <View style={styles.scanProductScreen}>
               <View style={styles.scanFixedHeader}>
                 <View style={styles.scanHeaderTopRow}>
@@ -3258,7 +3232,7 @@ export default function AddFoodScreen() {
                     <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                     <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                   </Pressable>
-                  {renderHeaderTokenPill()}
+                  <TokenPill />
                 </View>
                 <View style={styles.scanHeaderTextBlock}>
                   <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.buildMeal')}</Text>
@@ -3476,7 +3450,7 @@ export default function AddFoodScreen() {
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen scroll={false}>
+        <Screen scroll={false} tint={theme.purple}>
           <View style={styles.scanProductScreen}>
             <View style={styles.scanFixedHeader}>
               <View style={styles.scanHeaderTopRow}>
@@ -3487,7 +3461,7 @@ export default function AddFoodScreen() {
                   <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                   <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                 </Pressable>
-                {renderHeaderTokenPill()}
+                <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
                 <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.addCustom')}</Text>
@@ -4175,7 +4149,7 @@ export default function AddFoodScreen() {
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen scroll={false}>
+        <Screen scroll={false} tint={theme.warning}>
           <View style={styles.scanProductScreen}>
             <View style={styles.scanFixedHeader}>
               <View style={styles.scanHeaderTopRow}>
@@ -4186,7 +4160,7 @@ export default function AddFoodScreen() {
                   <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                   <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                 </Pressable>
-                {renderHeaderTokenPill()}
+                <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
                 <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('meal.review')}</Text>
@@ -4364,7 +4338,7 @@ export default function AddFoodScreen() {
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen scroll={false}>
+        <Screen scroll={false} tint={theme.success}>
           <View style={styles.scanProductScreen}>
             <View style={styles.scanFixedHeader}>
               <View style={styles.scanHeaderTopRow}>
@@ -4375,7 +4349,7 @@ export default function AddFoodScreen() {
                   <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                   <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
                 </Pressable>
-                {renderHeaderTokenPill()}
+                <TokenPill />
               </View>
               <View style={styles.scanHeaderTextBlock}>
                 <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{t('add.scanMeal')}</Text>
@@ -4618,7 +4592,6 @@ export default function AddFoodScreen() {
         nutritionSaturatedFat={nutritionSaturatedFat}
         onLookupBarcode={handleBarcodeScanned}
         onInternetLookup={handleInternetProductLookup}
-        onOpenTokens={openTokensPanel}
         restoredFallback={scanFallbackRestore}
         onFallbackRestored={() => setScanFallbackRestore(null)}
         pendingFood={pendingScannedFood}
@@ -4650,31 +4623,11 @@ export default function AddFoodScreen() {
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen>
+        <Screen tint={theme.warning}>
           <AddModeHeader onBack={() => setActiveMode('find')} title={t('today.prepareMeal')} />
 
           <View style={[styles.card, surfaceStyle]}>
-            <Pressable
-              accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
-              accessibilityRole="button"
-              onPress={openTokensPanel}
-              style={({ pressed }) => [
-                styles.tokenInlineButton,
-                {
-                  backgroundColor: theme.token.background,
-                  borderColor: theme.token.border,
-                  shadowColor: theme.shadow,
-                },
-                pressed && styles.scanTokenPillPressed,
-              ]}>
-              <View style={[styles.scanTokenCoin, { backgroundColor: theme.token.background }]}>
-                <StarCoin size={21} />
-              </View>
-              <Text style={[styles.tokenText, { color: theme.token.text }]}>{t('today.tokens', { count: tokenBalance })}</Text>
-              <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-                <Ionicons name={appIcons.add} size={18} color="#FFFFFF" />
-              </View>
-            </Pressable>
+            <TokenPill />
             {isMealNameEditing || !mealName.trim() ? (
               <View style={styles.field}>
                 <Text style={[styles.label, textStyle]}>{t('scanMeal.name')}</Text>
@@ -5523,7 +5476,6 @@ type ScanProductScreenProps = {
   onInternetLookup: (barcode: string) => Promise<'found' | 'not_found' | 'error'>;
   onParseNutritionFactsText: () => void;
   onLookupBarcode: (barcode: string) => Promise<BarcodeLookupStatus>;
-  onOpenTokens: () => void;
   restoredFallback: ScanFallbackRestore | null;
   onFallbackRestored: () => void;
   incompleteProduct: IncompleteScannedProduct | null;
@@ -5576,7 +5528,6 @@ function ScanProductScreen({
   onInternetLookup,
   onParseNutritionFactsText,
   onLookupBarcode,
-  onOpenTokens,
   restoredFallback,
   onFallbackRestored,
   incompleteProduct,
@@ -6054,7 +6005,7 @@ function ScanProductScreen({
     <KeyboardAvoidingView
       behavior={Platform.select({ ios: 'padding', android: undefined })}
       style={styles.keyboardView}>
-      <Screen scroll={false}>
+      <Screen scroll={false} tint={theme.today.accentBlue}>
         <View style={styles.scanProductScreen}>
           <View style={styles.scanFixedHeader}>
             <View style={styles.scanHeaderTopRow}>
@@ -6065,27 +6016,7 @@ function ScanProductScreen({
                 <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
                 <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
               </Pressable>
-              <Pressable
-                accessibilityLabel={`Buy tokens. Current balance ${tokenBalance} tokens.`}
-                accessibilityRole="button"
-                onPress={onOpenTokens}
-                style={({ pressed }) => [
-                  styles.scanTokenPill,
-                  {
-                    backgroundColor: theme.token.background,
-                    borderColor: theme.token.border,
-                    shadowColor: theme.shadow,
-                  },
-                  pressed && styles.scanTokenPillPressed,
-                ]}>
-                <View style={[styles.scanTokenCoin, { backgroundColor: theme.token.background }]}>
-                  <StarCoin size={21} />
-                </View>
-                <Text style={[styles.scanTokenText, { color: theme.token.text }]}>{t('today.tokens', { count: tokenBalance })}</Text>
-                <View style={[styles.scanTokenPlus, { backgroundColor: headerPillColors.addTokenBg, shadowColor: headerPillColors.addTokenBg }]}>
-                  <Ionicons name={appIcons.add} size={18} color="#FFFFFF" />
-                </View>
-              </Pressable>
+              <TokenPill />
             </View>
             <View style={styles.scanHeaderTextBlock}>
               <Text style={[styles.scanHeaderTitle, { color: theme.text }]}>{scanProductHeader.title}</Text>
@@ -7696,51 +7627,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '900',
   },
-  scanTokenPill: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingLeft: 10,
-    paddingRight: 0,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  scanTokenPillPressed: {
-    opacity: 0.85,
-  },
-  scanTokenText: {
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  scanTokenCoin: {
-    width: 22,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 11,
-  },
-  scanTokenCoinText: {
-    fontSize: 12,
-    fontWeight: '900',
-    lineHeight: 14,
-  },
-  scanTokenPlus: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: -1,
-    borderRadius: 18,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 7,
-    elevation: 3,
-  },
   scanHeaderTextBlock: {
     gap: 5,
   },
@@ -7943,26 +7829,6 @@ const styles = StyleSheet.create({
   card: { ...softShadow, gap: 16, borderRadius: 24, padding: 16 },
   title: designTypography.sectionTitle,
   subtitle: designTypography.label,
-  tokenText: {
-    color: '#2E7D57',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  tokenInlineButton: {
-    alignSelf: 'flex-start',
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingLeft: 10,
-    paddingRight: 0,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-  },
   mealNameCard: { gap: 4, padding: 12, borderRadius: 16 },
   mealNameTitle: {
     color: '#1E1F24',
