@@ -5685,29 +5685,27 @@ function ScanProductScreen({
   const shouldShowCamera = isBarcodeScannerStep || isNutritionFactsScannerStep;
   const shouldShowBarcodeCamera = isBarcodeScannerStep;
   const shouldShowNutritionFactsCamera = isNutritionFactsScannerStep;
-  const portionControl = (
-    <View style={[styles.portionControl, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-      <Text style={[styles.portionLabel, { color: theme.text }]}>{t('scanProduct.portion')}</Text>
-      <View style={[styles.portionInput, { backgroundColor: theme.primarySoft }]}>
-        <TextInput
-          accessibilityLabel={t('scanProduct.portion') + ' (' + portionUnit + ')'}
-          keyboardType="decimal-pad"
-          inputMode="decimal"
-          selectTextOnFocus
-          value={portionText}
-          onChangeText={setPortion}
-          style={[styles.portionValue, { color: theme.primary }]}
-        />
-        <Text style={{ color: theme.primary }}>{portionUnit}</Text>
-      </View>
-      {validPortion && baseCalories !== null && basis > 0 ? (
-        <Text style={[styles.portionLabel, { color: theme.primary }]}>
-          {Math.round(baseCalories * amount / basis)} kcal
-        </Text>
-      ) : null}
-      {!validPortion && <Text style={{ color: theme.danger }}>{t('scanProduct.invalidPortion')}</Text>}
-    </View>
+  const servingInput = (
+    <TextInput
+      accessibilityLabel={t(pendingFood ? 'scanProduct.portion' : 'nutrition.servingBasis') + ' (' + portionUnit + ')'}
+      keyboardType="decimal-pad"
+      inputMode="decimal"
+      selectTextOnFocus
+      value={portionText}
+      onChangeText={setPortion}
+      style={[styles.portionValue, { color: theme.primary, backgroundColor: theme.primarySoft }]}
+    />
   );
+  const servingCalories = validPortion && baseCalories !== null && basis > 0 ? (
+    <Text style={[styles.portionLabel, { color: theme.primary }]}>
+      {Math.round(baseCalories * amount / basis)} kcal
+    </Text>
+  ) : null;
+  const servingError = !validPortion && (
+    <Text style={{ color: theme.danger }}>{t('scanProduct.invalidPortion')}</Text>
+  );
+  const factsBasis = nutritionServingBasis === '100g' ? t('nutrition.per100g')
+    : nutritionServingBasis === '100ml' ? t('nutrition.per100ml') : t('nutrition.perServing');
 
   const scanProductHeader = (() => {
     if (isBarcodeScannerStep) {
@@ -6252,7 +6250,15 @@ function ScanProductScreen({
 
           {isNutritionReviewStep && pendingFood && !isLookingUp ? (
             <>
-              {portionControl}
+              <View style={[styles.portionControl, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                <Text style={[styles.portionLabel, { color: theme.text }]}>{t('scanProduct.portion')}</Text>
+                <View style={[styles.portionInput, { backgroundColor: theme.primarySoft }]}>
+                  {servingInput}
+                  <Text style={{ color: theme.primary }}>{portionUnit}</Text>
+                </View>
+                {servingCalories}
+                {servingError}
+              </View>
               <ProductRatingCard
                 food={pendingFood}
                 onAddToToday={() => {
@@ -6507,17 +6513,15 @@ function ScanProductScreen({
                   ) : null}
 
                   <View style={styles.nutritionSectionCard}>
-                    <View style={styles.nutritionSectionHeader}>
+                    <View style={styles.nutritionHeadingRow}>
                       <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('nutrition.servingBasis')}</Text>
+                      {servingCalories}
                     </View>
                     <View style={[styles.nutritionSegment, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                      {servingInput}
                       {(['100g', '100ml', 'serving'] as NutritionServingBasis[]).map((basis) => {
                         const active = nutritionServingBasis === basis;
-                        const label = basis === '100g'
-                          ? t('nutrition.per100g')
-                          : basis === '100ml'
-                            ? t('nutrition.per100ml')
-                            : t('nutrition.perServing');
+                        const label = basis === '100g' ? 'g' : basis === '100ml' ? 'ml' : t('food.serving');
 
                         return (
                           <Pressable
@@ -6525,10 +6529,10 @@ function ScanProductScreen({
                             accessibilityState={{ selected: active }}
                             key={basis}
                             onPress={() => {
-                              if (!active) setPortion(null);
+                              if (!active && (basis === 'serving' || nutritionServingBasis === 'serving')) setPortion(null);
                               setNutritionServingBasis(basis);
                             }}
-                            style={[styles.nutritionSegmentButton, active && { backgroundColor: theme.actionFill }]}>
+                            style={[styles.nutritionSegmentButton, basis === 'serving' && { flex: 1.7 }, active && { backgroundColor: theme.actionFill }]}>
                             <Text style={[styles.nutritionSegmentText, { color: active ? '#FFFFFF' : theme.mutedText }]}>
                               {label}
                             </Text>
@@ -6536,11 +6540,12 @@ function ScanProductScreen({
                         );
                       })}
                     </View>
+                    {servingError}
                   </View>
 
                   <View style={styles.nutritionValuesSection}>
                     <View style={styles.nutritionHeadingRow}>
-                      <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('scanProduct.nutritionFacts')}</Text>
+                      <Text style={[styles.nutritionSectionTitle, { color: theme.text }]}>{t('scanProduct.nutritionFacts')} <Text style={[styles.nutritionSectionHint, { color: theme.mutedText }]}>{factsBasis}</Text></Text>
                       <Text style={[styles.nutritionSectionHint, { color: theme.primary }]}>* {t('food.required')}</Text>
                     </View>
                     <View style={styles.nutritionGrid}>
@@ -6593,8 +6598,6 @@ function ScanProductScreen({
                       Complete required values: {nutritionReviewMissingFields.join(', ')}.
                     </Text>
                   ) : null}
-                  {portionControl}
-
                   <View style={styles.nutritionActionBar}>
                     <Pressable
                       accessibilityRole="button"
@@ -7973,7 +7976,7 @@ const styles = StyleSheet.create({
   },
   portionLabel: { fontSize: 14, fontWeight: '700' },
   portionInput: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 10 },
-  portionValue: { minHeight: 44, minWidth: 45, fontSize: 16, fontWeight: '700', textAlign: 'center', padding: 0 },
+  portionValue: { minHeight: 44, width: 78, borderRadius: 10, fontSize: 16, fontWeight: '700', textAlign: 'center', padding: 0 },
   nutritionFlow: { gap: 14, paddingBottom: 16 },
   nutritionReadFlow: {
     gap: 18,
@@ -8038,7 +8041,6 @@ const styles = StyleSheet.create({
   },
   nutritionSectionCard: { gap: 6 },
   nutritionValuesSection: { gap: 8 },
-  nutritionSectionHeader: { gap: 3 },
   nutritionHeadingRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6,
   },
