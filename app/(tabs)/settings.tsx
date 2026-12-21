@@ -1,3 +1,4 @@
+import { useAccount } from '@/src/context/AccountContext';
 import { isSupabaseConfigured } from '@/src/lib/supabase';
 import { GuestRecovery } from '@/src/components/GuestRecovery';
 import { GameScene, GameBadge, GameTitle, raised } from '@/src/components/GameKit';
@@ -107,6 +108,7 @@ const PACE_OPTIONS: Array<{ value: TargetPace; labelKey: string }> = [
 
 
 export default function SettingsScreen() {
+  const { onboarding, complete, signOut, email } = useAccount();
   const theme = useAppTheme();
   const { language, setLanguage, t } = useLanguage();
   const { showDialog } = useAppDialog();
@@ -126,7 +128,7 @@ export default function SettingsScreen() {
     waterIntakeUnlocked,
   } = useCalories();
   const { walletReady, guestLost, retryWallet, isLoading: walletLoading, canAddTestTokens, addTokens, canSpendTokens, spendTokens, tokenBalance, transactions } = useTokens();
-  const [activePanel, setActivePanel] = useState<SettingsPanel>('main');
+  const [activePanel, setActivePanel] = useState<SettingsPanel>(onboarding ? 'nutritionProfile' : 'main');
   const [goal, setGoal] = useState(String(dailyGoal));
   const [waterGoal, setWaterGoal] = useState(String(waterGoalGlasses));
   const [isSaving, setIsSaving] = useState(false);
@@ -193,12 +195,12 @@ export default function SettingsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setActivePanel(params.panel === 'goals' ? 'dailyGoal' : params.panel === 'tokens' ? 'tokens' : 'main');
+      setActivePanel(onboarding ? 'nutritionProfile' : params.panel === 'goals' ? 'dailyGoal' : params.panel === 'tokens' ? 'tokens' : 'main');
 
       return () => {
         setActivePanel('main');
       };
-    }, [params.panel]),
+    }, [params.panel, onboarding]),
   );
 
   const parsedGoal = Number(goal);
@@ -404,6 +406,10 @@ export default function SettingsScreen() {
         carbs: String(nextTargets.carbs),
         fat: String(nextTargets.fat),
       });
+      const profileId = await loadProfileId();
+      if (!profileId || !(await updateProfileNutrition(profileId, nextProfile))) {
+        throw new Error('Nutrition profile could not be saved');
+      }
       await saveNutritionProfile(nextProfile);
       await updateDailyGoal(nextTargets.calories);
       await updateMacroGoals({
@@ -412,19 +418,14 @@ export default function SettingsScreen() {
         fat: nextTargets.fat,
       });
 
-      const profileId = await loadProfileId();
-
-      if (profileId) {
-        await updateProfileNutrition(profileId, nextProfile);
-      }
-
       setHasSavedNutritionTargets(true);
       showToast({
         message: t('nutritionProfile.targetsUpdatedMessage'),
         title: t('nutritionProfile.targetsUpdated'),
         type: 'success',
       });
-      router.replace('/');
+      if (onboarding) complete();
+      else router.replace('/');
     } catch (error) {
       console.error('Nutrition profile apply error', error);
       showToast({
@@ -801,6 +802,7 @@ export default function SettingsScreen() {
 
     function goToPreviousNutritionStep() {
       if (isFirstStep) {
+        if (onboarding) { void signOut(); return; }
         setActivePanel('main');
         return;
       }
@@ -1070,10 +1072,10 @@ export default function SettingsScreen() {
                 ))}
               </View>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')}
+            {!onboarding && <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')}
               disabled={isSavingNutritionProfile} onPress={() => setActivePanel('main')} style={styles.exitStage}>
               <Ionicons name="close" color="white" size={19} style={styles.exitIcon} />
-            </Pressable>
+            </Pressable>}
           </View>
           {renderNutritionStep()}
         </ScrollView>
@@ -1097,7 +1099,7 @@ export default function SettingsScreen() {
               { backgroundColor: theme.chipBackground, borderColor: theme.cardBorder },
               pressed && styles.buttonPressed,
             ]}>
-            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('common.back')}</Text>
+            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t(onboarding && isFirstStep ? 'auth.signOut' : 'common.back')}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -1211,6 +1213,7 @@ export default function SettingsScreen() {
       </PressableScale>
 
       <SettingsSection title={t('settings.account')}>
+        <SettingsRow icon="log-out-outline" title={t('auth.signOut')} subtitle={email} onPress={signOut} />
         <SettingsRow icon={appIcons.profile} onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
         <SettingsRow icon={appIcons.nutrition} onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />
         <SettingsRow icon="token" onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />

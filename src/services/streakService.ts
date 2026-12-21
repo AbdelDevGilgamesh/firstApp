@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '@/src/services/accountStorage';
 
 import { FoodEntry } from '@/src/types';
 import { supabase } from '@/src/lib/supabase';

@@ -1,5 +1,5 @@
-import { guestSessionLost, startNewGuest } from '@/src/services/sessionProfile';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { guestSessionLost } from '@/src/services/sessionProfile';
+import AsyncStorage from '@/src/services/accountStorage';
 import {
   createContext,
   PropsWithChildren,
@@ -33,8 +33,6 @@ type SpendReason =
 type TokenContextValue = {
   walletReady: boolean;
   guestLost: boolean;
-  recoveryFailed: boolean;
-  createGuest: () => Promise<void>;
   retryWallet: () => void;
   canAddTestTokens: boolean;
   addTokens: (amount: number) => Promise<boolean>;
@@ -140,7 +138,6 @@ export function TokenProvider({ children }: PropsWithChildren) {
   const [isLoading, setIsLoading] = useState(true);
   const [attempt, retry] = useState(0);
   const [guestLost, setGuestLost] = useState(false);
-  const [recoveryFailed, setRecoveryFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [canAddTestTokens, setTester] = useState(!isSupabaseConfigured);
   const current = useRef({ balance: 0, history: [] as TokenTransaction[] });
@@ -174,7 +171,6 @@ export function TokenProvider({ children }: PropsWithChildren) {
         if (!mounted || !remote) return;
         verified = true;
         setGuestLost(false);
-        setRecoveryFailed(false);
         setTester(remote.tester);
         await commit(remote.balance, remote.transactions.map(mapDbTransaction));
         if (mounted) setReady(true);
@@ -252,19 +248,6 @@ export function TokenProvider({ children }: PropsWithChildren) {
     () => ({
       walletReady: ready,
       guestLost,
-      recoveryFailed,
-      createGuest: async () => {
-        if (!guestLost || ready || busy.current || isLoading) return;
-        busy.current = true;
-        setIsLoading(true);
-        try {
-          const created = await startNewGuest().catch(() => false);
-          setRecoveryFailed(!created);
-        } finally {
-          busy.current = false;
-          retry(n => n + 1);
-        }
-      },
       retryWallet: () => { setIsLoading(true); retry(n => n + 1); },
       canAddTestTokens,
       addTokens,
@@ -276,7 +259,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
       tokenBalance,
       transactions,
     }),
-    [isLoading, ready, guestLost, recoveryFailed, canAddTestTokens, tokenBalance, transactions],
+    [isLoading, ready, guestLost, canAddTestTokens, tokenBalance, transactions],
   );
 
   return <TokenContext.Provider value={value}>{children}</TokenContext.Provider>;

@@ -1,3 +1,4 @@
+import { AccountGate, useAccount } from '@/src/context/AccountContext';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
@@ -46,7 +47,7 @@ export default function RootLayout() {
 
   return (
     <LanguageProvider>
-      {loaded && <RootLayoutNav />}
+      {loaded && <AccountGate><RootLayoutNav /></AccountGate>}
       <LaunchScreen ready={loaded} />
     </LanguageProvider>
   );
@@ -63,6 +64,7 @@ function RootLayoutNav() {
 }
 
 function ThemedStack() {
+  const { onboarding } = useAccount();
   const theme = useAppTheme();
   const base = theme.isDark ? DarkTheme : DefaultTheme;
   const colors = {
@@ -75,9 +77,15 @@ function ThemedStack() {
       <ToastProvider>
         <AppDialogProvider>
           <Stack>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="daily-nutrition-detail" options={{ headerShown: false }} />
-            <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+            <Stack.Protected guard={!onboarding}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="daily-nutrition-detail" options={{ headerShown: false }} />
+              <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
+            </Stack.Protected>
+            <Stack.Protected guard={onboarding}>
+              <Stack.Screen name="setup" options={{ headerShown: false, gestureEnabled: false }} />
+            </Stack.Protected>
           </Stack>
         </AppDialogProvider>
       </ToastProvider>

@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '@/src/services/accountStorage';
 
 import { NutritionProfile } from './utils/nutritionTargets';
 import { FoodEntry, FoodTemplate, MealTemplate, TodayDashboardStyle, WaterLog } from './types';

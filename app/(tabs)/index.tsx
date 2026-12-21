@@ -8,7 +8,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { EmptyState } from '@/src/components/EmptyState';
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "@/src/services/accountStorage";
 import { ComponentProps, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
