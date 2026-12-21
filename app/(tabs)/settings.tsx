@@ -5,7 +5,7 @@ import { appIcons } from '@/src/icons/appIcons';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactNode } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { loadProfileId } from '@/src/services/sessionProfile';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -54,13 +54,22 @@ const panelIcons = {
 } as const;
 const WATER_UNLOCK_COST = 20;
 
-const GOAL_OPTIONS: Array<{ value: NutritionGoal; subtitleKey: string }> = [
-  { value: 'maintain', subtitleKey: 'nutritionProfile.maintainSubtitle' },
-  { value: 'build_muscle', subtitleKey: 'nutritionProfile.buildMuscleSubtitle' },
-  { value: 'cut', subtitleKey: 'nutritionProfile.cutSubtitle' },
-  { value: 'performance', subtitleKey: 'nutritionProfile.performanceSubtitle' },
-  { value: 'eat_healthier', subtitleKey: 'nutritionProfile.eatHealthierSubtitle' },
-  { value: 'custom', subtitleKey: 'nutritionProfile.customSubtitle' },
+type WizardIcon = React.ComponentProps<typeof Ionicons>['name'];
+const stages = {
+  goal: { world: 'camp', icon: 'flag' },
+  style: { world: 'lake', icon: 'restaurant' },
+  bodyInfo: { world: 'ruins', icon: 'body' },
+  targets: { world: 'keep', icon: 'trophy' },
+} as const;
+const violet = '#6940BD';
+
+const GOAL_OPTIONS: Array<{ icon: WizardIcon; value: NutritionGoal; subtitleKey: string }> = [
+  { value: 'maintain', icon: 'scale-outline', subtitleKey: 'nutritionProfile.maintainSubtitle' },
+  { value: 'build_muscle', icon: 'barbell', subtitleKey: 'nutritionProfile.buildMuscleSubtitle' },
+  { value: 'cut', icon: 'flame', subtitleKey: 'nutritionProfile.cutSubtitle' },
+  { value: 'performance', icon: 'flash', subtitleKey: 'nutritionProfile.performanceSubtitle' },
+  { value: 'eat_healthier', icon: 'leaf', subtitleKey: 'nutritionProfile.eatHealthierSubtitle' },
+  { value: 'custom', icon: 'options', subtitleKey: 'nutritionProfile.customSubtitle' },
 ];
 
 const STYLE_OPTIONS: Array<{ value: NutritionStyle; icon: React.ComponentProps<typeof Ionicons>['name']; descriptionKey: string }> = [
@@ -723,7 +732,7 @@ export default function SettingsScreen() {
     const isLastStep = nutritionProfileStep === 'targets';
     const stepLabels = {
       goal: t('nutritionProfile.stepGoal'),
-      style: t('nutritionProfile.stepStyle'),
+      style: t('nutritionProfile.style'),
       bodyInfo: t('nutritionProfile.stepBodyInfo'),
       targets: t('nutritionProfile.stepTargets'),
     };
@@ -756,13 +765,14 @@ export default function SettingsScreen() {
     function renderNutritionStep() {
       if (nutritionProfileStep === 'goal') {
         return (
-          <SettingsCard>
-            <Text style={[styles.subtitle, { color: theme.mutedText }]}>
+          <View style={styles.stageBody}>
+            <Text style={[styles.stageHint, { color: theme.mutedText }]}>
               {t('nutritionProfile.goalSubtitle')}
             </Text>
             <View style={styles.optionList}>
               {GOAL_OPTIONS.map((option) => (
                 <SelectionOption
+                  icon={option.icon}
                   isSelected={nutritionProfile.goal === option.value}
                   key={option.value}
                   onPress={() => handleSelectNutritionGoal(option.value)}
@@ -771,20 +781,20 @@ export default function SettingsScreen() {
                 />
               ))}
             </View>
-          </SettingsCard>
+          </View>
         );
       }
 
       if (nutritionProfileStep === 'style') {
         return (
-          <SettingsCard>
-            <Text style={[styles.subtitle, { color: theme.mutedText }]}>
+          <View style={styles.stageBody}>
+            <Text style={[styles.stageHint, { color: theme.mutedText }]}>
               {t('nutritionProfile.styleSubtitle')}
             </Text>
-            <View style={styles.styleList}>
+            <View style={styles.optionList}>
               {STYLE_OPTIONS.map((option) => (
-                <NutritionStyleCard
-                  description={t(option.descriptionKey)}
+                <SelectionOption
+                  subtitle={t(option.descriptionKey)}
                   icon={option.icon}
                   isSelected={nutritionProfile.style === option.value}
                   key={option.value}
@@ -793,14 +803,14 @@ export default function SettingsScreen() {
                 />
               ))}
             </View>
-          </SettingsCard>
+          </View>
         );
       }
 
       if (nutritionProfileStep === 'bodyInfo') {
         return (
-          <SettingsCard>
-            <Text style={[styles.subtitle, { color: theme.mutedText }]}>
+          <View style={styles.stageBody}>
+            <Text style={[styles.stageHint, { color: theme.mutedText }]}>
               {t('nutritionProfile.bodyInfoSubtitle')}
             </Text>
             <View style={styles.twoColumnRow}>
@@ -818,16 +828,16 @@ export default function SettingsScreen() {
                 placeholder="175"
                 value={heightText}
               />
+              <ProfileNumberField
+                error={weightError}
+                label={t('nutritionProfile.weightKg')}
+                onChangeText={(value) => updateNutritionProfileNumber('weightKg', value)}
+                placeholder="75"
+                value={weightText}
+              />
             </View>
-            <ProfileNumberField
-              error={weightError}
-              label={t('nutritionProfile.weightKg')}
-              onChangeText={(value) => updateNutritionProfileNumber('weightKg', value)}
-              placeholder="75"
-              value={weightText}
-            />
 
-            <Text style={[styles.fieldLabel, { color: theme.text }]}>{t('nutritionProfile.sex')}</Text>
+            <StageLabel icon="person" label={t('nutritionProfile.sex')} />
             <View style={styles.chipWrap}>
               {SEX_OPTIONS.map((option) => (
                 <SmallChip
@@ -839,7 +849,7 @@ export default function SettingsScreen() {
               ))}
             </View>
 
-            <Text style={[styles.fieldLabel, { color: theme.text }]}>{t('nutritionProfile.activityLevel')}</Text>
+            <StageLabel icon="walk" label={t('nutritionProfile.activityLevel')} />
             <View style={styles.chipWrap}>
               {ACTIVITY_OPTIONS.map((option) => (
                 <SmallChip
@@ -851,7 +861,7 @@ export default function SettingsScreen() {
               ))}
             </View>
 
-            <Text style={[styles.fieldLabel, { color: theme.text }]}>{t('nutritionProfile.targetPace')}</Text>
+            <StageLabel icon="speedometer" label={t('nutritionProfile.targetPace')} />
             <View style={styles.chipWrap}>
               {PACE_OPTIONS.map((option) => {
                 const isDisabled = isUnder18 && option.value === 'aggressive';
@@ -878,73 +888,69 @@ export default function SettingsScreen() {
                 {t('nutritionProfile.under18Note')}
               </Text>
             ) : null}
-          </SettingsCard>
+          </View>
         );
       }
 
       return (
-        <SettingsCard>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>
-            {t('nutritionProfile.estimatedTargets')}
-          </Text>
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>
-            {t('nutritionProfile.targetsEstimatedFromInfo')}
+        <View style={styles.stageBody}>
+          <Text style={[styles.stageHint, { color: theme.mutedText }]}>
+            {t(isManualTargetsMode ? 'nutritionProfile.customTargetsNote' : 'nutritionProfile.targetsEstimatedFromInfo')}
           </Text>
 
           {!isEditingManualTargets && estimatedTargets ? (
             <View style={styles.targetGrid}>
-              <TargetTile label={t('nutrition.calories')} unit={t('nutritionProfile.perDay')} value={estimatedTargets.calories} />
-              <TargetTile label={t('nutrition.protein')} unit="g" value={estimatedTargets.protein} />
-              <TargetTile label={t('nutrition.carbs')} unit="g" value={estimatedTargets.carbs} />
-              <TargetTile label={t('nutrition.fat')} unit="g" value={estimatedTargets.fat} />
+              <TargetTile icon="flame" tone="rose" label={t('nutrition.calories')} unit={'kcal ' + t('nutritionProfile.perDay')} value={estimatedTargets.calories} />
+              <TargetTile icon="barbell" tone="blue" label={t('nutrition.protein')} unit="g" value={estimatedTargets.protein} />
+              <TargetTile icon="leaf" tone="green" label={t('nutrition.carbs')} unit="g" value={estimatedTargets.carbs} />
+              <TargetTile icon="water" tone="orange" label={t('nutrition.fat')} unit="g" value={estimatedTargets.fat} />
             </View>
           ) : null}
 
-          <Text style={[styles.detailLine, { color: theme.mutedText }]}>
-            {t('nutritionProfile.targetsEstimateNote')}
-          </Text>
-
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityState={{ checked: isEditingManualTargets }}
-            onPress={handleToggleManualTargets}
-            style={({ pressed }) => [
-              styles.manualCustomizeRow,
-              {
-                backgroundColor: theme.cardAlt,
-                borderColor: isEditingManualTargets ? theme.primary : theme.cardBorder,
-              },
-              pressed && styles.buttonPressed,
-            ]}>
-            <View style={styles.rowText}>
-              <Text style={[styles.manualRowTitle, { color: theme.text }]}>
-                {t('nutritionProfile.customizeTargets')}
-              </Text>
-              <Text style={[styles.manualRowSubtitle, { color: theme.mutedText }]}>
-                {t('nutritionProfile.adjustManually')}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.toggleTrack,
-                { backgroundColor: isEditingManualTargets ? theme.primary : theme.cardBorder },
+          {estimatedTargets ? (
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: isEditingManualTargets }}
+              onPress={handleToggleManualTargets}
+              style={({ pressed }) => [
+                styles.manualCustomizeRow,
+                {
+                  backgroundColor: theme.cardAlt,
+                  borderColor: isEditingManualTargets ? theme.primary : theme.cardBorder,
+                },
+                pressed && styles.buttonPressed,
               ]}>
+              <View style={styles.rowText}>
+                <Text style={[styles.manualRowTitle, { color: theme.text }]}>
+                  {t('nutritionProfile.customizeTargets')}
+                </Text>
+                <Text style={[styles.manualRowSubtitle, { color: theme.mutedText }]}>
+                  {t('nutritionProfile.adjustManually')}
+                </Text>
+              </View>
               <View
                 style={[
-                  styles.toggleThumb,
-                  {
-                    backgroundColor: '#FFFFFF',
-                    transform: [{ translateX: isEditingManualTargets ? 18 : 0 }],
-                  },
-                ]}
-              />
-            </View>
-          </Pressable>
+                  styles.toggleTrack,
+                  { backgroundColor: isEditingManualTargets ? theme.primary : theme.cardBorder },
+                ]}>
+                <View
+                  style={[
+                    styles.toggleThumb,
+                    {
+                      backgroundColor: '#FFFFFF',
+                      transform: [{ translateX: isEditingManualTargets ? 18 : 0 }],
+                    },
+                  ]}
+                />
+              </View>
+            </Pressable>
+          ) : null}
 
-          {isEditingManualTargets || !estimatedTargets ? (
+          {isManualTargetsMode ? (
             <>
               <View style={styles.twoColumnRow}>
                 <TargetInput
+                  icon="flame"
                   error={manualTargetErrors.calories}
                   label={t('nutrition.calories')}
                   onChangeText={(value) => updateManualTarget('calories', value)}
@@ -952,6 +958,7 @@ export default function SettingsScreen() {
                   value={manualTargets.calories}
                 />
                 <TargetInput
+                  icon="barbell"
                   error={manualTargetErrors.protein}
                   label={t('nutrition.protein')}
                   onChangeText={(value) => updateManualTarget('protein', value)}
@@ -961,6 +968,7 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.twoColumnRow}>
                 <TargetInput
+                  icon="leaf"
                   error={manualTargetErrors.carbs}
                   label={t('nutrition.carbs')}
                   onChangeText={(value) => updateManualTarget('carbs', value)}
@@ -968,6 +976,7 @@ export default function SettingsScreen() {
                   value={manualTargets.carbs}
                 />
                 <TargetInput
+                  icon="water"
                   error={manualTargetErrors.fat}
                   label={t('nutrition.fat')}
                   onChangeText={(value) => updateManualTarget('fat', value)}
@@ -984,35 +993,44 @@ export default function SettingsScreen() {
             </Text>
           ))}
           <Text style={[styles.detailLine, { color: theme.mutedText }]}>
-            {t('nutritionProfile.targetsAreEstimates')}
+            {t(isManualTargetsMode ? 'nutritionProfile.useCustomTargets' : 'nutritionProfile.targetsAreEstimates')}
           </Text>
-        </SettingsCard>
+        </View>
       );
     }
 
     return (
-      <Screen>
-        {renderHeader(t('nutritionProfile.title'))}
-        <View style={styles.stepperHeader}>
-          <Text style={[styles.stepCounter, { color: theme.mutedText }]}>
-            {t('nutritionProfile.stepCount', { current: currentStepIndex + 1, total: stepOrder.length })}
-          </Text>
-          <Text style={[styles.stepTitle, { color: theme.text }]}>{stepLabels[nutritionProfileStep]}</Text>
-          <View style={styles.stepDots}>
-            {stepOrder.map((step, index) => (
-              <View
-                key={step}
-                style={[
-                  styles.stepDot,
-                  {
-                    backgroundColor: index <= currentStepIndex ? theme.purple : theme.cardBorder, flex: 1,
-                  },
-                ]}
-              />
-            ))}
+      <Screen scroll={false}>
+        <ScrollView key={nutritionProfileStep} style={{ flex: 1 }} showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.stageContent}>
+          <View style={styles.stageBanner}>
+            <GameScene world={stages[nutritionProfileStep].world} />
+            <View style={styles.stageHeading}>
+              <Text style={styles.stepCounter}>
+                {t('nutritionProfile.stepCount', { current: currentStepIndex + 1, total: stepOrder.length })}
+              </Text>
+              <Text accessibilityRole="header" style={styles.stepTitle}>{stepLabels[nutritionProfileStep]}</Text>
+              <View accessibilityRole="progressbar" accessibilityLabel={t('nutritionProfile.title')}
+                accessibilityValue={{ min: 0, max: stepOrder.length, now: currentStepIndex + 1 }} style={styles.route}>
+                {stepOrder.map((step, index) => (
+                  <View key={step} style={[styles.stop, index > 0 && { flex: 1 }]}>
+                    {index > 0 && <View style={[styles.link, index <= currentStepIndex && styles.finished]} />}
+                    <View style={[styles.marker, index < currentStepIndex && styles.finished,
+                      index === currentStepIndex && styles.current]}>
+                      <Ionicons name={index < currentStepIndex ? 'checkmark' : stages[step].icon}
+                        size={15} color={index <= currentStepIndex ? '#28203F' : '#ECE9FF'} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')}
+              disabled={isSavingNutritionProfile} onPress={() => setActivePanel('main')} style={styles.exitStage}>
+              <Ionicons name="close" color="white" size={19} style={styles.exitIcon} />
+            </Pressable>
           </View>
-        </View>
-        {renderNutritionStep()}
+          {renderNutritionStep()}
+        </ScrollView>
         <AppConfirmSheet
           cancelLabel={t('nutritionProfile.keepEstimate')}
           confirmLabel={t('nutritionProfile.confirmManualEdit')}
@@ -1023,9 +1041,10 @@ export default function SettingsScreen() {
           type="warning"
           visible={isCustomTargetsConfirmVisible}
         />
-        <View style={styles.wizardFooter}>
+        <View style={[styles.wizardFooter, { borderColor: theme.cardBorder }]}>
           <Pressable
             accessibilityRole="button"
+            disabled={isSavingNutritionProfile}
             onPress={goToPreviousNutritionStep}
             style={({ pressed }) => [
               styles.secondaryButton,
@@ -1040,17 +1059,18 @@ export default function SettingsScreen() {
             onPress={isLastStep ? handleApplyNutritionTargets : goToNextNutritionStep}
             style={({ pressed }) => [
               styles.wizardPrimaryButton,
-              { backgroundColor: theme.actionFill },
+              { backgroundColor: violet },
               (!canGoNext || isSavingNutritionProfile) && styles.buttonDisabled,
               pressed && canGoNext ? styles.buttonPressed : null,
             ]}>
-            <Text style={styles.buttonText}>
+            <Text style={[styles.buttonText, { flexShrink: 1 }]}>
               {isSavingNutritionProfile
                 ? t('common.saving')
                 : isLastStep
                   ? t('nutritionProfile.applyTargets')
                   : t('nutritionProfile.next')}
             </Text>
+            <Ionicons name={isLastStep ? 'checkmark' : 'arrow-forward'} color="white" size={19} />
           </Pressable>
         </View>
       </Screen>
@@ -1230,79 +1250,41 @@ function SettingsCard({ children }: { children: ReactNode }) {
   );
 }
 
-function SelectionOption({
-  isSelected,
-  onPress,
-  subtitle,
-  title,
-}: {
+function StageLabel({ icon, label }: { icon: WizardIcon; label: string }) {
+  const theme = useAppTheme();
+  return (
+    <View style={styles.stageLabel}>
+      <Ionicons name={icon} size={17} color={theme.isDark ? '#CAAEFF' : violet} />
+      <Text style={[styles.fieldLabel, { color: theme.text, flexShrink: 1 }]}>{label}</Text>
+    </View>
+  );
+}
+
+function SelectionOption({ icon, isSelected, onPress, subtitle, title }: {
+  icon: WizardIcon;
   isSelected: boolean;
   onPress: () => void;
   subtitle: string;
   title: string;
 }) {
   const theme = useAppTheme();
-
+  const accent = theme.isDark ? '#BEA1FF' : violet;
   return (
     <PressableScale
-      accessibilityRole="button"
+      accessibilityRole="radio"
+      accessibilityState={{ checked: isSelected }}
       onPress={onPress}
-      style={[
-        styles.selectionOption,
-        {
-          backgroundColor: isSelected ? theme.chipBackground : theme.cardAlt,
-          borderColor: isSelected ? theme.purple : theme.cardBorder,
-        },
-      ]}>
+      style={[styles.selectionOption, {
+        backgroundColor: isSelected ? (theme.isDark ? '#352951' : '#F2EDFF') : theme.card,
+        borderColor: isSelected ? accent : theme.cardBorder,
+      }]}>
+      <GameBadge icon={icon} tone="violet" soft={!isSelected} size={36} />
       <View style={styles.rowText}>
         <Text style={[styles.optionTitle, { color: theme.text }]}>{title}</Text>
         <Text style={[styles.optionSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>
       </View>
-      <Text style={[styles.optionCheck, { color: isSelected ? theme.purple : theme.mutedText }]}>
-        {isSelected ? '✓' : ''}
-      </Text>
-    </PressableScale>
-  );
-}
-
-function NutritionStyleCard({
-  description,
-  icon,
-  isSelected,
-  onPress,
-  title,
-}: {
-  description: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  isSelected: boolean;
-  onPress: () => void;
-  title: string;
-}) {
-  const theme = useAppTheme();
-
-  return (
-    <PressableScale
-      accessibilityRole="button"
-      onPress={onPress}
-      style={[
-        styles.styleCard,
-        {
-          backgroundColor: isSelected ? theme.chipBackground : theme.cardAlt,
-          borderColor: isSelected ? theme.purple : theme.cardBorder,
-        },
-      ]}>
-      <View style={[styles.styleIcon, { backgroundColor: theme.inputBackground }]}>
-        <Ionicons name={icon} size={22} color={theme.primary} />
-      </View>
-      <View style={styles.styleText}>
-        <Text style={[styles.styleTitle, { color: theme.text }]}>{title}</Text>
-        <Text style={[styles.styleDescription, { color: theme.mutedText }]}>
-          {description}
-        </Text>
-      </View>
-      <Text style={[styles.optionCheck, { color: isSelected ? theme.purple : theme.mutedText }]}>
-        {isSelected ? '✓' : ''}
-      </Text>
+      <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+        color={isSelected ? accent : theme.mutedText} size={20} />
     </PressableScale>
   );
 }
@@ -1322,14 +1304,15 @@ function SmallChip({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole="radio"
+      accessibilityState={{ checked: isSelected, disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.smallChip,
         {
-          backgroundColor: isSelected ? theme.actionFill : theme.chipBackground,
-          borderColor: isSelected ? theme.purple : theme.cardBorder,
+          backgroundColor: isSelected ? violet : theme.card,
+          borderColor: isSelected ? '#45257F' : theme.cardBorder,
           opacity: disabled ? 0.45 : 1,
         },
         pressed && !disabled ? styles.buttonPressed : null,
@@ -1358,13 +1341,14 @@ function ProfileNumberField({
     <View style={[styles.field, styles.flexField]}>
       <Text style={[styles.fieldLabel, { color: theme.text }]}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
         inputMode="numeric"
         keyboardType="number-pad"
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.mutedText}
         style={[
-          styles.input,
+          styles.input, styles.statField,
           {
             backgroundColor: theme.inputBackground,
             borderColor: error ? theme.warning : theme.cardBorder,
@@ -1379,6 +1363,7 @@ function ProfileNumberField({
 }
 
 function TargetInput({
+  icon,
   error,
   label,
   onChangeText,
@@ -1388,6 +1373,7 @@ function TargetInput({
   error: string | null;
   label: string;
   onChangeText: (value: string) => void;
+  icon: WizardIcon;
   suffix: string;
   value: string;
 }) {
@@ -1395,22 +1381,23 @@ function TargetInput({
 
   return (
     <View style={[styles.field, styles.flexField]}>
-      <Text style={[styles.fieldLabel, { color: theme.text }]}>{label}</Text>
+      <StageLabel icon={icon} label={label} />
       <View
         style={[
-          styles.suffixedInput,
+          styles.suffixedInput, styles.statField,
           {
             backgroundColor: theme.inputBackground,
             borderColor: error ? theme.warning : theme.cardBorder,
           },
         ]}>
         <TextInput
+          accessibilityLabel={label}
           inputMode="decimal"
           keyboardType="decimal-pad"
           onChangeText={onChangeText}
           placeholder="0"
           placeholderTextColor={theme.mutedText}
-          style={[styles.suffixedTextInput, { color: theme.text }]}
+          style={[styles.suffixedTextInput, { color: theme.text, minWidth: 0, width: 0 }]}
           value={value}
         />
         <Text style={[styles.suffixText, { color: theme.mutedText }]}>{suffix}</Text>
@@ -1420,14 +1407,17 @@ function TargetInput({
   );
 }
 
-function TargetTile({ label, unit, value }: { label: string; unit: string; value: number }) {
+function TargetTile({ icon, tone, label, unit, value }: { icon: WizardIcon; tone: React.ComponentProps<typeof GameBadge>['tone']; label: string; unit: string; value: number }) {
   const theme = useAppTheme();
 
   return (
-    <View style={[styles.targetTile, { backgroundColor: theme.cardAlt, borderColor: theme.cardBorder }]}>
-      <Text style={[styles.targetValue, { color: theme.text }]}>{value}</Text>
+    <View style={[styles.targetTile, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+      <GameBadge icon={icon} tone={tone} size={30} soft />
+      <Text style={[styles.targetValue, { color: theme.text }]}>
+        {value}<Text style={[styles.targetLabel, { color: theme.mutedText }]}> {unit}</Text>
+      </Text>
       <Text style={[styles.targetLabel, { color: theme.mutedText }]}>
-        {label} {unit}
+        {label}
       </Text>
     </View>
   );
@@ -1627,27 +1617,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
   },
-  stepperHeader: {
-    gap: 8,
-    borderRadius: 16,
-    paddingVertical: 6,
-  },
-  stepCounter: designTypography.caption,
-  stepTitle: designTypography.sectionTitle,
-  stepDots: {
-    height: 10,
-    flexDirection: 'row',
-    gap: 6,
-  },
-  stepDot: {
-    height: 10, borderBottomWidth: 2, borderBottomColor: "#1B0D4326",
-    borderRadius: 999,
-  },
-  wizardFooter: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingBottom: 8,
-  },
+  stageContent: { gap: 14, paddingBottom: 18 },
+  stageBody: { gap: 12 },
+  stageHint: { fontSize: 14, lineHeight: 20, fontWeight: '500' },
+  stageLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stageBanner: { overflow: 'hidden', borderRadius: 20, minHeight: 110, justifyContent: 'center' },
+  stageHeading: { marginStart: 16, width: '58%', paddingVertical: 12, gap: 4 },
+  stepCounter: { color: '#FFE39C', fontSize: 12, fontWeight: '800' },
+  stepTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
+  route: { flexDirection: 'row', marginTop: 5, maxWidth: 200 },
+  stop: { flexDirection: 'row', alignItems: 'center' },
+  link: { height: 3, backgroundColor: '#FFFFFF55', flex: 1 },
+  marker: { width: 26, height: 26, borderRadius: 14, backgroundColor: '#2D3154',
+    borderWidth: 1, borderColor: '#FFFFFF70', alignItems: 'center', justifyContent: 'center' },
+  current: { backgroundColor: '#FFD56D', borderColor: '#FFF0B9', borderWidth: 2 },
+  finished: { backgroundColor: '#85E9C0', borderColor: '#ADFFDA' },
+  exitStage: { position: 'absolute', top: 0, end: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  exitIcon: { padding: 5, backgroundColor: '#110E3299', borderRadius: 16, overflow: 'hidden' },
+  wizardFooter: { flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: 1 },
   secondaryButton: {
     minHeight: 52,
     flex: 0.42,
@@ -1660,7 +1647,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
   },
-  wizardPrimaryButton: { ...raised,
+  wizardPrimaryButton: { ...raised, flexDirection: 'row', gap: 6, paddingHorizontal: 8,
     minHeight: 52,
     flex: 1,
     alignItems: 'center',
@@ -1695,62 +1682,14 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '900',
   },
-  optionList: {
-    gap: 10,
-  },
+  optionList: { gap: 8 },
   selectionOption: {
-    minHeight: 82,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 16,
+    minHeight: 66, paddingHorizontal: 12, paddingVertical: 10, gap: 11,
+    flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderBottomWidth: 3, borderRadius: 16,
   },
-  optionTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  optionSubtitle: {
-    marginTop: 4,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '700',
-  },
-  optionCheck: {
-    minWidth: 22,
-    textAlign: 'right',
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  styleList: {
-    gap: 12,
-  },
-  styleCard: {
-    width: '100%',
-    minHeight: 86,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 16,
-  },
-  styleIcon: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-  },
-  styleIconText: {
-    fontSize: 22,
-  },
-  styleText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  styleTitle: designTypography.bodyStrong,
-  styleDescription: designTypography.caption,
+  optionTitle: { fontSize: 15, fontWeight: '800' },
+  optionSubtitle: { fontSize: 13, lineHeight: 17, fontWeight: '500' },
+  statField: { borderRadius: 14, borderBottomWidth: 3, paddingHorizontal: 10, fontWeight: '800' },
   twoColumnRow: {
     flexDirection: 'row',
     gap: 12,
@@ -1767,7 +1706,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  smallChip: { minHeight: 44, justifyContent: 'center', borderRadius: 24, paddingHorizontal: 12, borderWidth: 1 },
+  smallChip: { minHeight: 44, justifyContent: 'center', borderRadius: 14, paddingHorizontal: 12, borderWidth: 1, borderBottomWidth: 3, maxWidth: '100%' },
   smallChipText: {
     fontSize: 13,
     fontWeight: '900',
@@ -1791,8 +1730,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   targetTile: {
-    width: '48%',
-    borderWidth: 1,
+    flexBasis: '45%', flexGrow: 1, gap: 3,
+    borderWidth: 1, borderBottomWidth: 3,
     borderRadius: 14,
     padding: 14,
   },
