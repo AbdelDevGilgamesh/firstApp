@@ -1,3 +1,4 @@
+import { ThemePicker, GoalControl } from '@/src/components/SettingsControls';
 import { WATER_UNLOCK_COST } from '@/src/components/WaterQuest';
 import { DeviceLink } from '@/src/components/DeviceLink';
 import { useAccount } from '@/src/context/AccountContext';
@@ -250,17 +251,10 @@ export default function SettingsScreen() {
   const isCustomProfilePath = nutritionProfile.goal === 'custom' || nutritionProfile.style === 'custom';
   const canAdvanceBodyInfo =
     !ageError && !heightError && !weightError && (isBodyInfoCompleteForEstimate || isCustomProfilePath);
-  const nutritionProfileSummary =
-    hasSavedNutritionTargets && nutritionProfile.targets
-      ? `${nutritionProfile.targets.calories} kcal · ${t(`nutritionProfile.${goalKeyToTranslation(nutritionProfile.goal)}`)}`
-      : t('nutritionProfile.summaryNotSet');
   const nutritionStyleSummary = hasSavedNutritionTargets
     ? `${t(`nutritionProfile.${goalKeyToTranslation(nutritionProfile.goal)}`)} · ${t(`nutritionProfile.${styleKeyToTranslation(nutritionProfile.style)}`)}`
     : t('settings.nutritionProfileSubtitle');
   const currentLanguageLabel = APP_LANGUAGES.find((option) => option.code === language)?.label ?? 'English';
-  const waterSummary = waterIntakeUnlocked
-    ? t('settings.dailyGoalGlasses', { count: waterGoalGlasses })
-    : t('settings.lockedFeature');
   const streakSummary =
     loggingStreak.currentStreak > 0
       ? `${loggingStreak.currentStreak} ${loggingStreak.currentStreak === 1 ? t('today.day') : t('today.days')} · ${t('today.best', {
@@ -537,7 +531,7 @@ export default function SettingsScreen() {
             <Text style={[styles.backButtonText, { color: theme.primary }]}>{t('common.back')}</Text>
           </Pressable>
         ) : null}
-        <GameTitle small icon={panelIcons[activePanel]} tone="violet">{title}</GameTitle>
+        <GameTitle small icon={panelIcons[activePanel]} tone={activePanel === 'dailyGoal' ? 'orange' : activePanel === 'language' || activePanel === 'sync' ? 'blue' : 'violet'}>{title}</GameTitle>
       </View>
     );
   }
@@ -548,24 +542,7 @@ export default function SettingsScreen() {
     return (
       <Screen>
         {renderHeader(t('settings.appearance'))}
-        <SettingsCard>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.theme')}</Text>
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>
-            {t('settings.chooseVisualStyle')}
-          </Text>
-          <View style={[styles.segmentedControl, { backgroundColor: theme.chipBackground }]}>
-            <DashboardStyleButton
-              isSelected={todayDashboardStyle === 'classic'}
-              label={t('settings.classic')}
-              onPress={() => updateTodayDashboardStyle('classic')}
-            />
-            <DashboardStyleButton
-              isSelected={todayDashboardStyle === 'premiumDark'}
-              label={t('settings.premiumDark')}
-              onPress={() => updateTodayDashboardStyle('premiumDark')}
-            />
-          </View>
-        </SettingsCard>
+        <ThemePicker value={todayDashboardStyle} onChange={updateTodayDashboardStyle} />
       </Screen>
     );
   }
@@ -667,111 +644,11 @@ export default function SettingsScreen() {
     return (
       <Screen>
         {renderHeader(t('settings.goals'))}
-        <SettingsCard>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.dailyCalories')}</Text>
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>
-            {t('settings.setCalorieTarget')}
-          </Text>
-          <View style={styles.field}>
-            <TextInput
-              inputMode="numeric"
-              keyboardType="number-pad"
-              onChangeText={setGoal}
-              placeholder="2000"
-              placeholderTextColor={theme.mutedText}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: theme.inputBackground,
-                  borderColor: goalError ? theme.warning : theme.cardBorder,
-                  color: theme.text,
-                },
-              ]}
-              value={goal}
-            />
-            {goalError ? <Text style={[styles.errorText, { color: theme.warning }]}>{goalError}</Text> : null}
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            disabled={!isGoalValid || isSaving}
-            onPress={handleSaveGoal}
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: theme.actionFill },
-              (!isGoalValid || isSaving) && styles.buttonDisabled,
-              pressed && isGoalValid ? styles.buttonPressed : null,
-            ]}>
-            <Text style={styles.buttonText}>{isSaving ? t('common.saving') : t('settings.saveGoal')}</Text>
-          </Pressable>
-        </SettingsCard>
-        <SettingsCard>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.waterIntake')}</Text>
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>
-            {t('settings.trackDailyWater')}
-          </Text>
-          {waterIntakeUnlocked ? (
-            <>
-              <Text style={[styles.statusText, { color: theme.success }]}>{t('common.enabled')}</Text>
-              <Text style={[styles.subtitle, { color: theme.mutedText }]}>
-                {t('settings.dailyGoalGlasses', { count: waterGoalGlasses })}
-              </Text>
-              <View style={styles.field}>
-                <TextInput
-                  inputMode="numeric"
-                  keyboardType="number-pad"
-                  onChangeText={setWaterGoal}
-                  placeholder="8"
-                  placeholderTextColor={theme.mutedText}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: theme.inputBackground,
-                      borderColor: waterGoalError ? theme.warning : theme.cardBorder,
-                      color: theme.text,
-                    },
-                  ]}
-                  value={waterGoal}
-                />
-                {waterGoalError ? (
-                  <Text style={[styles.errorText, { color: theme.warning }]}>{waterGoalError}</Text>
-                ) : null}
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                disabled={!isWaterGoalValid}
-                onPress={handleSaveWaterGoal}
-                style={({ pressed }) => [
-                  styles.button,
-                  { backgroundColor: theme.actionFill },
-                  !isWaterGoalValid && styles.buttonDisabled,
-                  pressed && isWaterGoalValid ? styles.buttonPressed : null,
-                ]}>
-                <Text style={styles.buttonText}>{t('settings.saveWaterGoal')}</Text>
-              </Pressable>
-            </>
-          ) : (
-            <>
-              <Text style={[styles.statusText, { color: theme.warning }]}>{t('settings.lockedFeature')}</Text>
-              <Text style={[styles.subtitle, { color: theme.mutedText }]}>
-                {t('settings.unlockForTokens', { count: WATER_UNLOCK_COST })}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                disabled={isUnlockingWater}
-                onPress={handleUnlockWater}
-                style={({ pressed }) => [
-                  styles.button,
-                  { backgroundColor: theme.actionFill },
-                  isUnlockingWater && styles.buttonDisabled,
-                  pressed && !isUnlockingWater ? styles.buttonPressed : null,
-                ]}>
-                <Text style={styles.buttonText}>
-                  {isUnlockingWater ? t('settings.unlocking') : t('settings.unlockWithTokens', { count: WATER_UNLOCK_COST })}
-                </Text>
-              </Pressable>
-            </>
-          )}
-        </SettingsCard>
+        <GoalControl kind="calories" value={goal} onChange={setGoal} error={goalError}
+          busy={isSaving} onSave={handleSaveGoal} />
+        <GoalControl kind="water" value={waterGoal} onChange={setWaterGoal} error={waterGoalError}
+          unlockCost={waterIntakeUnlocked ? undefined : WATER_UNLOCK_COST}
+          busy={isUnlockingWater} onSave={waterIntakeUnlocked ? handleSaveWaterGoal : handleUnlockWater} />
       </Screen>
     );
   }
@@ -1211,11 +1088,10 @@ export default function SettingsScreen() {
         onPress={handleOpenNutritionProfile}
         style={[styles.profileHeader, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
         <GameScene world="keep" />
-        <View style={{ width: '66%', minHeight: 84, gap: 5 }}>
-          <Text style={[designTypography.sectionTitle, { color: '#FFFFFF' }]}>{t('settings.yourProfile')}</Text>
+        <View style={{ width: '64%', minHeight: 78, gap: 5 }}>
+          <Text style={[designTypography.sectionTitle, { color: '#FFFFFF' }]}>{t('settings.nutritionProfile')}</Text>
           <Text style={[designTypography.label, { color: '#FFE497' }]}>{nutritionStyleSummary}</Text>
         </View>
-        <Text style={[designTypography.caption, { color: '#F0E9FF' }]}>{t('settings.nutritionSetupDescription')}</Text>
         <View style={[styles.insightButton, { backgroundColor: '#F0E9FF' }]}>
           <Text style={[designTypography.label, { color: '#482282', flexShrink: 1 }]}>{t('settings.updateProfile')}</Text>
           <Ionicons name={appIcons.arrowForward} size={18} color="#482282" />
@@ -1226,8 +1102,6 @@ export default function SettingsScreen() {
         <SettingsRow icon="person-outline" title={name} subtitle={t(linked ? 'pair.linked' : 'auth.rename')} onPress={linked ? undefined : editName} />
         <SettingsRow icon="phone-portrait-outline" title={t('pair.title')} subtitle={t(linked ? 'pair.linked' : 'pair.hint')} onPress={() => setPairing(true)} />
         {!device && <SettingsRow icon="log-out-outline" title={t('auth.signOut')} subtitle={name} onPress={signOut} />}
-        <SettingsRow icon={appIcons.profile} onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
-        <SettingsRow icon={appIcons.nutrition} onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />
         <SettingsRow icon="token" onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />
       </SettingsSection>
 
@@ -1237,21 +1111,19 @@ export default function SettingsScreen() {
       </SettingsSection>
 
       <SettingsSection title={t('settings.tracking')}>
-        <SettingsRow icon={appIcons.goals} onPress={() => setActivePanel('dailyGoal')} subtitle={t('settings.goalsSubtitle')} title={t('settings.goals')} />
-        <SettingsRow icon={appIcons.water} onPress={() => setActivePanel('dailyGoal')} subtitle={waterSummary} title={t('settings.waterIntake')} />
+        <SettingsRow icon={appIcons.goals} onPress={() => setActivePanel('dailyGoal')} subtitle={waterIntakeUnlocked ? dailyGoal + ' kcal · ' + waterGoalGlasses * 250 + ' ml' : t('settings.goalsSubtitle')} title={t('settings.goals')} />
         <SettingsRow icon={appIcons.streak} subtitle={streakSummary} title={t('settings.dailyStreak')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.supportAbout')}>
-        <SettingsRow icon={appIcons.support} subtitle={t('settings.aboutSubtitle')} title={t('settings.contactSupport')} />
+        <SettingsRow icon={appIcons.support} title={t('settings.contactSupport')} />
         <SettingsRow icon={appIcons.info} onPress={() => setActivePanel('about')} subtitle={t('settings.aboutSubtitle')} title={t('settings.aboutTestMode')} />
-        <SettingsRow icon={appIcons.document} subtitle={t('settings.aboutSubtitle')} title={t('settings.termsConditions')} />
-        <SettingsRow icon={appIcons.privacy} subtitle={t('settings.aboutSubtitle')} title={t('settings.privacy')} />
+        <SettingsRow icon={appIcons.document} title={t('settings.termsConditions')} />
+        <SettingsRow icon={appIcons.privacy} title={t('settings.privacy')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.developerTestMode')}>
         <SettingsRow icon={appIcons.sync} onPress={() => setActivePanel('sync')} subtitle={t('settings.syncSubtitle')} title={t('settings.databaseSync')} />
-        <SettingsRow icon={appIcons.addFood} onPress={() => setActivePanel('tokens')} subtitle={t('settings.testModeNoPayment')} title={t('settings.tokens')} />
       </SettingsSection>
 
       <AppConfirmSheet
@@ -1520,7 +1392,7 @@ function SettingsRow({
 }: {
   icon: React.ComponentProps<typeof Ionicons>['name'] | 'token';
   onPress?: () => void;
-  subtitle: string;
+  subtitle?: string;
   title: string;
 }) {
   const theme = useAppTheme();
@@ -1534,7 +1406,7 @@ function SettingsRow({
         } />}
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
-        <Text style={[styles.rowSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>
+        {!!subtitle && <Text style={[styles.rowSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>}
       </View>
       {onPress ? <Ionicons name={appIcons.chevronForward} size={18} color={theme.mutedText} /> : null}
     </>
@@ -1551,33 +1423,6 @@ function SettingsRow({
       style={styles.settingsRow}>
       {content}
     </PressableScale>
-  );
-}
-
-function DashboardStyleButton({
-  isSelected,
-  label,
-  onPress,
-}: {
-  isSelected: boolean;
-  label: string;
-  onPress: () => Promise<void>;
-}) {
-  const theme = useAppTheme();
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.segmentButton,
-        isSelected && { backgroundColor: theme.actionFill },
-        pressed && styles.buttonPressed,
-      ]}>
-      <Text style={[styles.segmentButtonText, { color: isSelected ? '#FFFFFF' : theme.mutedText }]}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -1689,10 +1534,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
-  statusText: {
-    fontSize: 14,
-    fontWeight: '900',
-  },
   stageContent: { gap: 14, paddingBottom: 18 },
   stageBody: { gap: 12 },
   stageHint: { fontSize: 14, lineHeight: 20, fontWeight: '500' },
@@ -1729,12 +1570,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
-  },
-  segmentedControl: {
-    flexDirection: 'row',
-    gap: 8,
-    borderRadius: 10,
-    padding: 4,
   },
   languageList: {
     gap: 10,
@@ -1912,17 +1747,6 @@ const styles = StyleSheet.create({
   },
   suffixText: {
     fontSize: 13,
-    fontWeight: '900',
-  },
-  segmentButton: {
-    minHeight: 48,
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-  },
-  segmentButtonText: {
-    fontSize: 14,
     fontWeight: '900',
   },
   walletSection: { gap: 10 },
