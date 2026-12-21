@@ -22,7 +22,7 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { loadProfileId } from '@/src/services/sessionProfile';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -1744,6 +1744,8 @@ export default function AddFoodScreen() {
   }
 
   async function fetchOpenFoodFactsFood(barcode: string): Promise<OpenFoodFactsLookupResult> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
       const params = new URLSearchParams({
         fields: OPEN_FOOD_FACTS_FIELDS,
@@ -1753,6 +1755,7 @@ export default function AddFoodScreen() {
           barcode,
         )}.json?${params.toString()}`,
         {
+          signal: controller.signal,
           headers: {
             'User-Agent': 'CalorieTrackerApp/1.0 contact:dev@example.com',
           },
@@ -1817,6 +1820,8 @@ export default function AddFoodScreen() {
     } catch (error) {
       console.warn('Open Food Facts lookup failed.', { barcode, error });
       return { type: 'network_error', message: 'Network request failed.' };
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -1853,6 +1858,11 @@ export default function AddFoodScreen() {
     await createScannedFood(mappedScannedFood);
   }
 
+  function cacheScannedProduct(value: string, food: FoodDefinition) {
+    // An optional cloud cache write should not delay the product review.
+    void saveScannedFoodToSupabase(value, food).catch(() => console.warn('Product cache sync failed.'));
+  }
+
   async function handleBarcodeScanned(value: string): Promise<BarcodeLookupStatus> {
     console.log('Barcode scanned', { barcode: value });
     setPendingScannedFood(null);
@@ -1865,7 +1875,7 @@ export default function AddFoodScreen() {
         barcode: value,
         source: food.source === 'barcode' ? 'scanned cache' : 'local',
       });
-      await saveScannedFoodToSupabase(value, food);
+      cacheScannedProduct(value, food);
       setPendingScannedFood(food);
       return 'found' as const;
     }
@@ -1907,7 +1917,7 @@ export default function AddFoodScreen() {
     });
     const cachedFood = templateToFoodDefinition(cachedTemplate);
 
-    await saveScannedFoodToSupabase(value, cachedFood);
+    cacheScannedProduct(value, cachedFood);
     setPendingScannedFood(cachedFood);
     return 'found' as const;
   }
@@ -4425,7 +4435,6 @@ export default function AddFoodScreen() {
         setNutritionSalt={setNutritionSalt}
         setNutritionSaturatedFat={setNutritionSaturatedFat}
         setNutritionSugar={setNutritionSugar}
-        onInsufficientTokens={showNotEnoughTokensAlert}
       />
     );
   }
@@ -5503,7 +5512,6 @@ type ScanProductScreenProps = {
   setNutritionSalt: (value: string) => void;
   setNutritionSaturatedFat: (value: string) => void;
   setNutritionSugar: (value: string) => void;
-  onInsufficientTokens: () => void;
 };
 
 function ScanProductScreen({
@@ -5556,7 +5564,6 @@ function ScanProductScreen({
   setNutritionSalt,
   setNutritionSaturatedFat,
   setNutritionSugar,
-  onInsufficientTokens,
 }: ScanProductScreenProps) {
   const theme = addScreenTheme(useAppTheme(), 'scan');
   const { t } = useLanguage();
@@ -5570,7 +5577,12 @@ function ScanProductScreen({
     });
     return () => subscription.remove();
   }, [needsSettings, refreshPermission]);
-  const { canSpendTokens, spendTokens, walletReady } = useTokens();
+  const { canSpendTokens, spendTokens, walletReady, retryWallet, isLoading: walletLoading, tokenBalance } = useTokens();
+  const [typingCode, setTypingCode] = useState(false);
+  const [typedCode, setTypedCode] = useState('');
+  const [cameraFailed, setCameraFailed] = useState(false);
+  const [paymentFailed, setPaymentFailed] = useState(false);
+  const retriedWallet = useRef(false);
   const isFocused = useIsFocused();
   const scanLocked = useRef(false);
   const [portion, setPortion] = useState<string | null>(null);
@@ -5654,7 +5666,17 @@ function ScanProductScreen({
   const shouldShowNutritionReadSection = shouldShowNutritionReviewSection || shouldShowNutritionFallbackSection;
   const shouldShowCamera = isBarcodeScannerStep || isNutritionFactsScannerStep;
   const shouldShowBarcodeCamera = isBarcodeScannerStep;
-  const showBarcodeIntro = isBarcodeScannerStep && !permission?.granted;
+  const blocked = !walletReady || walletLoading || tokenBalance < BARCODE_SCAN_COST || paymentFailed;
+  const showBarcodeIntro = isBarcodeScannerStep && !permission?.granted && !typingCode && !isLookingUp;
+  const digits = typedCode.replace(/[\s-]/g, '');
+  const validCode = /^(?:\d{8}|\d{12,14})$/.test(digits);
+
+  // A cached balance can appear before the server wallet is available.
+  useEffect(() => {
+    if (!isFocused || !isBarcodeScannerStep || walletReady || walletLoading || retriedWallet.current) return;
+    retriedWallet.current = true;
+    retryWallet();
+  }, [isFocused, isBarcodeScannerStep, walletReady, walletLoading, retryWallet]);
   const shouldShowNutritionFactsCamera = isNutritionFactsScannerStep;
   const servingInput = (
     <TextInput
@@ -5787,6 +5809,7 @@ function ScanProductScreen({
     ) {
       setCurrentStep('barcodeScanner');
       setScanMode('barcode');
+      scanLocked.current = false;
       setScannedValue(null);
       return;
     }
@@ -5799,6 +5822,7 @@ function ScanProductScreen({
     ) {
       setCurrentStep('barcodeScanner');
       setScanMode('barcode');
+      scanLocked.current = false;
       setScannedValue(null);
     }
   }, [
@@ -5812,23 +5836,22 @@ function ScanProductScreen({
     pendingFood,
   ]);
 
-  async function handleBarcodeScanned(result: BarcodeScanningResult) {
-    const barcode = result.data.trim();
-    if (!barcode || !isFocused || !walletReady || scanLocked.current || scannedValue || isLookingUp) return;
+  async function handleBarcodeScanned(data: string) {
+    const barcode = data.trim();
+    if (!barcode || !isFocused || !isBarcodeScannerStep || blocked || scanLocked.current || scannedValue || isLookingUp) return;
 
-    // Lock synchronously before awaiting the wallet. Camera callbacks can arrive in bursts.
-    scanLocked.current = true;
+    // Keep both entry methods behind one lock and a single wallet debit.
     if (!canSpendTokens(BARCODE_SCAN_COST)) {
-      onBack();
-      onInsufficientTokens();
+      setPaymentFailed(true);
       return;
     }
+    scanLocked.current = true;
     setIsLookingUp(true);
-    const paid = await spendTokens(BARCODE_SCAN_COST, 'scan_food');
+    const paid = await spendTokens(BARCODE_SCAN_COST, 'scan_food').catch(() => false);
     if (!paid) {
+      setPaymentFailed(true);
       setIsLookingUp(false);
-      onBack();
-      Alert.alert(t('settings.walletUnavailable'));
+      scanLocked.current = false;
       return;
     }
 
@@ -5860,6 +5883,10 @@ function ScanProductScreen({
   }
 
   function resetBarcodeScanState() {
+    setTypingCode(false);
+    setTypedCode('');
+    setCameraFailed(false);
+    setPaymentFailed(false);
     scanLocked.current = false;
     setPortion(null);
     setCurrentStep('barcodeScanner');
@@ -6077,7 +6104,60 @@ function ScanProductScreen({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
-          {showBarcodeIntro ? (
+          {isBarcodeScannerStep && (!isFocused || isLookingUp) ? null : isBarcodeScannerStep && blocked && !showBarcodeIntro ? (
+            <View style={[styles.manualPrompt, { backgroundColor: theme.card }]}>
+              {walletLoading ? (
+                <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.primary} />
+              ) : (
+                <>
+                  <Text accessibilityLiveRegion="polite" style={[styles.manualPromptText, { color: theme.text }]}>
+                    {paymentFailed ? t('settings.walletUnavailable') : !walletReady ? t('meal.walletOffline') : t('ai.notEnoughTokens')}
+                  </Text>
+                  <Pressable accessibilityRole="button"
+                    onPress={() => {
+                      if (walletReady && !paymentFailed) {
+                        router.push({ pathname: '/settings', params: { panel: 'tokens' } });
+                      } else {
+                        setPaymentFailed(false);
+                        retryWallet();
+                      }
+                    }}
+                    style={[styles.manualButton, { backgroundColor: theme.actionFill }]}>
+                    <Text style={styles.manualButtonText}>
+                      {walletReady && !paymentFailed ? t('settings.tokens') : t('scanProduct.tryAgain')}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          ) : isBarcodeScannerStep && typingCode ? (
+            <View style={styles.recipeSection}>
+              <TextInput accessibilityLabel={t('scanProduct.enterCode')} autoFocus
+                keyboardType="number-pad" placeholder={t('scanProduct.enterCode')} placeholderTextColor={theme.mutedText}
+                style={[styles.itemInput, { color: theme.text, backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+                value={typedCode} onChangeText={setTypedCode} />
+              {!!digits && !validCode && <Text style={{ color: theme.mutedText }}>{t('scanProduct.invalidCode')}</Text>}
+              <Pressable accessibilityRole="button" disabled={!validCode}
+                onPress={() => handleBarcodeScanned(digits)}
+                style={[styles.manualButton, { backgroundColor: theme.actionFill }, !validCode && styles.buttonDisabled]}>
+                <Text style={styles.manualButtonText}>{t('scanProduct.lookupCost', { count: BARCODE_SCAN_COST })}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" style={styles.recipeSave} onPress={() => {
+                Keyboard.dismiss();
+                setCameraFailed(false);
+                setTypingCode(false);
+              }}>
+                <Text style={{ color: theme.primary }}>{t('scanProduct.useCamera')}</Text>
+              </Pressable>
+            </View>
+          ) : isBarcodeScannerStep && cameraFailed ? (
+            <View style={styles.recipeSection}>
+              <Text style={{ color: theme.text }}>{t('scanProduct.cameraFailed')}</Text>
+              <Pressable accessibilityRole="button" style={styles.recipeSave} onPress={() => setCameraFailed(false)}>
+                <Text style={{ color: theme.primary }}>{t('scanProduct.tryAgain')}</Text>
+              </Pressable>
+            </View>
+          ) : showBarcodeIntro ? (
             <View style={styles.scanPicker}>
               <View style={styles.scanIntro}>
                 <ProductScanArt height={Math.min(192, screenHeight * 0.24)} />
@@ -6123,12 +6203,15 @@ function ScanProductScreen({
                 onLayout={(event) => setCameraPreviewLayout(event.nativeEvent.layout)}
                 style={[styles.cameraContainer, { shadowColor: theme.shadow }]}>
                 <CameraView
+                  key={shouldShowBarcodeCamera ? 'product' : 'nutrition'}
                   ref={cameraRef}
+                  facing="back"
+                  onMountError={shouldShowBarcodeCamera ? () => setCameraFailed(true) : undefined}
                   barcodeScannerSettings={{
                     barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'],
                   }}
                   onBarcodeScanned={
-                    isFocused && walletReady && shouldShowBarcodeCamera && !scannedValue ? handleBarcodeScanned : undefined
+                    shouldShowBarcodeCamera ? event => handleBarcodeScanned(event.data) : undefined
                   }
                   style={styles.camera}
                 />
@@ -6240,6 +6323,13 @@ function ScanProductScreen({
                 </View>
               ) : null}
             </>
+          )}
+
+          {isBarcodeScannerStep && isFocused && !isLookingUp && !typingCode && (!blocked || showBarcodeIntro) && (
+            <Pressable accessibilityRole="button" style={styles.recipeSave} onPress={() => setTypingCode(true)}>
+              <Ionicons name={appIcons.barcode} size={20} color={theme.primary} />
+              <Text style={[styles.customPresetText, { color: theme.primary }]}>{t('scanProduct.enterCode')}</Text>
+            </Pressable>
           )}
 
           {isLookingUp ? (

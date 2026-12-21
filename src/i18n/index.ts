@@ -13,6 +13,11 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'scanProduct.enterCode': "Enter barcode",
+  'scanProduct.lookupCost': "Look up · {count} tokens",
+  'scanProduct.invalidCode': "Check the barcode digits.",
+  'scanProduct.cameraFailed': "Camera unavailable. Try again or type the barcode.",
+  'scanProduct.useCamera': "Scan with camera",
   'scanProduct.cameraHint': "Allow camera access to scan the barcode on your product.",
   'scanProduct.openSettings': "Open settings",
   'food.sample': "1 turkey and cheese sandwich",
@@ -462,6 +467,11 @@ const en: TranslationMap = {
 
 const fr: TranslationMap = {
   ...en,
+  'scanProduct.enterCode': "Saisir le code-barres",
+  'scanProduct.lookupCost': "Rechercher · {count} jetons",
+  'scanProduct.invalidCode': "Vérifiez les chiffres du code-barres.",
+  'scanProduct.cameraFailed': "Caméra indisponible. Réessayez ou saisissez le code-barres.",
+  'scanProduct.useCamera': "Scanner avec la caméra",
   'scanProduct.cameraHint': "Autorisez la caméra pour scanner le code-barres de votre produit.",
   'scanProduct.openSettings': "Ouvrir les réglages",
   'food.sample': "1 sandwich à la dinde et au fromage",
@@ -660,6 +670,11 @@ const fr: TranslationMap = {
 
 const es: TranslationMap = {
   ...en,
+  'scanProduct.enterCode': "Escribir código de barras",
+  'scanProduct.lookupCost': "Buscar · {count} fichas",
+  'scanProduct.invalidCode': "Revisa los dígitos del código.",
+  'scanProduct.cameraFailed': "Cámara no disponible. Reintenta o escribe el código.",
+  'scanProduct.useCamera': "Escanear con la cámara",
   'scanProduct.cameraHint': "Permite el acceso a la cámara para leer el código de barras.",
   'scanProduct.openSettings': "Abrir ajustes",
   'food.sample': "1 sándwich de pavo y queso",
@@ -841,6 +856,11 @@ const es: TranslationMap = {
 
 const ar: TranslationMap = {
   ...en,
+  'scanProduct.enterCode': "إدخال الباركود",
+  'scanProduct.lookupCost': "بحث · {count} رموز",
+  'scanProduct.invalidCode': "تحقق من أرقام الباركود.",
+  'scanProduct.cameraFailed': "الكاميرا غير متاحة. أعد المحاولة أو أدخل الباركود.",
+  'scanProduct.useCamera': "المسح بالكاميرا",
   'scanProduct.cameraHint': "اسمح بالوصول إلى الكاميرا لمسح الرمز الشريطي للمنتج.",
   'scanProduct.openSettings': "فتح الإعدادات",
   'food.sample': "شطيرة ديك رومي وجبن",
@@ -1022,6 +1042,11 @@ const ar: TranslationMap = {
 
 const zh: TranslationMap = {
   ...en,
+  'scanProduct.enterCode': "输入条形码",
+  'scanProduct.lookupCost': "查询 · {count} 个代币",
+  'scanProduct.invalidCode': "请检查条形码数字。",
+  'scanProduct.cameraFailed': "相机不可用，请重试或输入条形码。",
+  'scanProduct.useCamera': "使用相机扫描",
   'scanProduct.cameraHint': "允许使用相机扫描商品条形码。",
   'scanProduct.openSettings': "打开设置",
   'food.sample': "1 个火鸡奶酪三明治",
@@ -1203,6 +1228,11 @@ const zh: TranslationMap = {
 
 const pt: TranslationMap = {
   ...en,
+  'scanProduct.enterCode': "Digitar código de barras",
+  'scanProduct.lookupCost': "Buscar · {count} fichas",
+  'scanProduct.invalidCode': "Confira os dígitos do código.",
+  'scanProduct.cameraFailed': "Câmera indisponível. Tente novamente ou digite o código.",
+  'scanProduct.useCamera': "Escanear com a câmera",
   'scanProduct.cameraHint': "Permita o acesso à câmera para ler o código de barras do produto.",
   'scanProduct.openSettings': "Abrir configurações",
   'food.sample': "1 sanduíche de peru e queijo",
@@ -1384,6 +1414,11 @@ const pt: TranslationMap = {
 
 const de: TranslationMap = {
   ...en,
+  'scanProduct.enterCode': "Barcode eingeben",
+  'scanProduct.lookupCost': "Suchen · {count} Token",
+  'scanProduct.invalidCode': "Prüfe die Ziffern des Barcodes.",
+  'scanProduct.cameraFailed': "Kamera nicht verfügbar. Erneut versuchen oder Barcode eingeben.",
+  'scanProduct.useCamera': "Mit Kamera scannen",
   'scanProduct.cameraHint': "Erlaube den Kamerazugriff, um den Barcode zu scannen.",
   'scanProduct.openSettings': "Einstellungen öffnen",
   'food.sample': "1 Sandwich mit Pute und Käse",
