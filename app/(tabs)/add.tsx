@@ -3737,26 +3737,25 @@ export default function AddFoodScreen() {
   }
 
   function handleDeleteMealIngredient(ingredient: EditableMealIngredient) {
-    Alert.alert('Remove ingredient?', 'This will update the meal nutrition totals.', [
-      { style: 'cancel', text: 'Cancel' },
-      {
-        style: 'destructive',
-        text: 'Remove',
-        onPress: () => {
-          setIngredientEditDraft((currentDraft) =>
-            currentDraft?.baseline.id === ingredient.id ? null : currentDraft,
-          );
-          setEditableMealDraft((currentDraft) =>
-            currentDraft
-              ? {
-                  ...currentDraft,
-                  ingredients: currentDraft.ingredients.filter((item) => item.id !== ingredient.id),
-                }
-              : currentDraft,
-          );
+    showDialog({
+      variant: 'danger',
+      title: t('meal.removeName', { name: ingredient.name }),
+      message: t('meal.removeHint'),
+      actions: [
+        { label: t('common.cancel'), variant: 'secondary' },
+        {
+          variant: 'danger',
+          label: t('common.remove'),
+          onPress: () => {
+            setIngredientEditDraft(current => current?.baseline.id === ingredient.id ? null : current);
+            setEditableMealDraft(current => current && ({
+              ...current,
+              ingredients: current.ingredients.filter(item => item.id !== ingredient.id),
+            }));
+          },
         },
-      },
-    ]);
+      ],
+    });
   }
 
   function getIngredientFieldError(field: keyof IngredientEditDraft['fields'], value: string) {
@@ -3963,7 +3962,9 @@ export default function AddFoodScreen() {
 
     const providerLabel = getAiProviderLabel(aiMealResult);
     const confidence = draft.confidence ?? aiMealResult?.confidence ?? 'low';
-    const confidenceLabel = `${confidence.charAt(0).toUpperCase()}${confidence.slice(1)} confidence`;
+    const confidenceLabel = t(`meal.confidence.${confidence}`);
+    const stats = macroStats(editableMealTotals, theme.isDark);
+    const labels = [t('nutrition.protein'), t('nutrition.carbs'), t('nutrition.fat')];
     const hasIngredients = draft.ingredients.length > 0;
 
     return (
@@ -3983,12 +3984,7 @@ export default function AddFoodScreen() {
                 </Pressable>
                 <TokenPill />
               </View>
-              <View style={styles.scanHeaderTextBlock}>
-                <GameTitle icon={appIcons.meal} tone="orange">{t('meal.review')}</GameTitle>
-                <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
-                  {t('meal.reviewHint')}
-                </Text>
-              </View>
+              <GameTitle small icon={appIcons.meal} tone="orange">{t('meal.review')}</GameTitle>
             </View>
 
             <ScrollView
@@ -3997,119 +3993,83 @@ export default function AddFoodScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}>
               <View style={[styles.mealReviewSummaryCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-                <View style={styles.mealReviewBadgeRow}>
-                  <View style={[styles.mealReviewBadge, { backgroundColor: theme.primarySoft }]}>
-                    <Text style={[styles.mealReviewBadgeText, { color: theme.primary }]}>AI estimate</Text>
+                <View style={styles.reviewMeta}>
+                  <Ionicons name={appIcons.ai} size={15} color={theme.primary} />
+                  <Text style={[styles.reviewCaption, { color: theme.primary }]}>{providerLabel ?? t('scanMeal.aiEstimate')}</Text>
+                  <Text style={[styles.reviewCaption, { color: confidence === 'low' ? theme.danger : theme.mutedText }]}>
+                    {confidenceLabel}
+                  </Text>
+                </View>
+                <View style={styles.mealReviewIngredientRow}>
+                  <View style={styles.mealReviewIngredientMain}>
+                    <Text style={[styles.mealReviewTitle, textStyle]}>{draft.title}</Text>
+                    <Text style={[styles.mealReviewIngredientMeta, mutedTextStyle]} numberOfLines={2}>
+                      {draft.description || aiDescription}
+                    </Text>
                   </View>
-                  {providerLabel ? (
-                    <View style={[styles.mealReviewBadge, { backgroundColor: theme.primarySoft }]}>
-                      <Text style={[styles.mealReviewBadgeText, { color: theme.primary }]}>{providerLabel}</Text>
-                    </View>
-                  ) : null}
-                  <View style={[styles.mealReviewBadge, { backgroundColor: theme.chipBackground }]}>
-                    <Text style={[styles.mealReviewBadgeText, { color: theme.mutedText }]}>{confidenceLabel}</Text>
+                  <View style={[styles.reviewEnergy, { backgroundColor: theme.primarySoft, borderColor: theme.cardBorder }]}>
+                    <Text style={[styles.reviewCalories, { color: theme.primary }]}>{editableMealTotals.calories}</Text>
+                    <Text style={[styles.reviewCaption, { color: theme.primary }]}>kcal</Text>
                   </View>
                 </View>
-
-                <Text style={[styles.mealReviewTitle, { color: theme.text }]}>{draft.title}</Text>
-                <Text style={[styles.mealReviewDescription, { color: theme.mutedText }]} numberOfLines={2}>
-                  {draft.description || aiDescription}
-                </Text>
-
-                <View style={styles.mealReviewTotalsRow}>
-                  <View style={[styles.mealReviewTotalPill, { backgroundColor: theme.primarySoft }]}>
-                    <Text style={[styles.mealReviewTotalValue, { color: theme.text }]}>{editableMealTotals.calories}</Text>
-                    <Text style={[styles.mealReviewTotalLabel, { color: theme.mutedText }]}>cal</Text>
-                  </View>
-                  <View style={[styles.mealReviewTotalPill, { backgroundColor: theme.primarySoft }]}>
-                    <Text style={[styles.mealReviewTotalValue, { color: theme.text }]}>{editableMealTotals.protein}g</Text>
-                    <Text style={[styles.mealReviewTotalLabel, { color: theme.mutedText }]}>protein</Text>
-                  </View>
-                  <View style={[styles.mealReviewTotalPill, { backgroundColor: theme.warningSoft }]}>
-                    <Text style={[styles.mealReviewTotalValue, { color: theme.text }]}>{editableMealTotals.carbs}g</Text>
-                    <Text style={[styles.mealReviewTotalLabel, { color: theme.mutedText }]}>carbs</Text>
-                  </View>
-                  <View style={[styles.mealReviewTotalPill, { backgroundColor: theme.chipBackground }]}>
-                    <Text style={[styles.mealReviewTotalValue, { color: theme.text }]}>{editableMealTotals.fat}g</Text>
-                    <Text style={[styles.mealReviewTotalLabel, { color: theme.mutedText }]}>fat</Text>
-                  </View>
+                <MacroBar nutrients={stats} />
+                <View style={styles.reviewStats}>
+                  {stats.map(({ color, label, value }, index) => (
+                    <View key={label} style={styles.reviewStat}>
+                      <Text style={[styles.reviewStatValue, textStyle]}>{value} g</Text>
+                      <Text style={[styles.reviewCaption, { color }]}>{labels[index]}</Text>
+                    </View>
+                  ))}
                 </View>
               </View>
 
-              <View style={styles.mealReviewSection}>
-                <Text style={[styles.mealReviewSectionTitle, { color: theme.text }]}>{t('meal.ingredients')}</Text>
-                <Text style={[styles.mealReviewSectionHint, { color: theme.mutedText }]}>
-                  Edit quantities or nutrition values before saving.
-                </Text>
-                <View style={styles.mealReviewIngredientList}>
-                  {draft.ingredients.map((ingredient) => {
-                    return (
-                      <View
-                        key={ingredient.id}
-                        style={[
-                          styles.mealReviewIngredientCard,
-                          {
-                            backgroundColor: theme.card,
-                            borderColor: theme.cardBorder,
-                          },
-                        ]}>
-                        <View style={styles.mealReviewIngredientRow}>
-                          <FoodThumbnail name={ingredient.name} size={30} />
-                          <View style={styles.mealReviewIngredientMain}>
-                            <Text style={[styles.mealReviewIngredientName, { color: theme.text }]}>
-                              {ingredient.name}
+              <View style={styles.recipeSection}>
+                <View style={styles.reviewMeta}>
+                  <Text style={[styles.nutritionSectionTitle, textStyle]}>{t('meal.ingredients')}</Text>
+                  <Text style={[styles.reviewCount, { color: theme.primary, backgroundColor: theme.primarySoft }]}>
+                    {draft.ingredients.length}
+                  </Text>
+                </View>
+                <View style={[styles.reviewList, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                  {draft.ingredients.map((item, index) => (
+                    <View key={item.id} style={[styles.mealReviewIngredientRow, styles.reviewEntry,
+                      { borderColor: theme.cardBorder, borderTopWidth: index ? 1 : 0 }]}>
+                      <FoodThumbnail name={item.name} size={36} />
+                      <View style={styles.mealReviewIngredientMain}>
+                        <Text style={[styles.reviewName, textStyle]}>{item.name}</Text>
+                        <Text style={[styles.mealReviewIngredientMeta, mutedTextStyle]}>
+                          {item.quantity} {item.unit} · {item.calories} kcal
+                        </Text>
+                        <View style={styles.reviewMeta}>
+                          {macroStats(item, theme.isDark).map(({ label, value, color }) => (
+                            <Text key={label} style={[styles.reviewSmall, mutedTextStyle]}>
+                              <Text style={{ color }}>{label} </Text>{value}g
                             </Text>
-                            <Text style={[styles.mealReviewIngredientMeta, { color: theme.mutedText }]}>
-                              {ingredient.quantity}
-                              {ingredient.unit} · {ingredient.calories} cal
-                            </Text>
-                            <Text style={[styles.mealReviewIngredientMacros, { color: theme.mutedText }]}>
-                              P {ingredient.protein}g · C {ingredient.carbs}g · F {ingredient.fat}g
-                            </Text>
-                          </View>
-                          <View style={styles.mealReviewIngredientActions}>
-                            <Pressable
-                              accessibilityLabel={`Edit ${ingredient.name}`}
-                              accessibilityRole="button"
-                              onPress={() => handleEditMealIngredient(ingredient)}
-                              style={({ pressed }) => [
-                                styles.mealReviewIconButton,
-                                { backgroundColor: theme.primarySoft },
-                                pressed && styles.buttonPressed,
-                              ]}>
-                              <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
-                            </Pressable>
-                            <Pressable
-                              accessibilityLabel={`Delete ${ingredient.name}`}
-                              accessibilityRole="button"
-                              onPress={() => handleDeleteMealIngredient(ingredient)}
-                              style={({ pressed }) => [
-                                styles.mealReviewIconButton,
-                                { backgroundColor: theme.dangerSoft },
-                                pressed && styles.buttonPressed,
-                              ]}>
-                              <Ionicons name={appIcons.deleteItem} size={18} color={theme.danger} />
-                            </Pressable>
-                          </View>
+                          ))}
                         </View>
                       </View>
-                    );
-                  })}
-                  {!hasIngredients ? (
-                    <View style={[styles.mealReviewEmptyState, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-                      <Text style={[styles.mealReviewIngredientName, { color: theme.text }]}>No ingredients left</Text>
-                      <Text style={[styles.mealReviewIngredientMeta, { color: theme.mutedText }]}>
-                        Go back and edit the description or build the meal manually.
-                      </Text>
+                      <View style={styles.reviewTools}>
+                        <Pressable accessibilityRole="button" accessibilityLabel={t('common.edit') + ' ' + item.name}
+                          onPress={() => handleEditMealIngredient(item)}
+                          style={({ pressed }) => [styles.mealReviewIconButton, pressed && styles.buttonPressed]}>
+                          <View style={[styles.reviewEdit, { backgroundColor: theme.primarySoft, borderColor: theme.cardBorder }]}>
+                            <Ionicons name={appIcons.pencil} size={17} color={theme.primary} />
+                          </View>
+                        </Pressable>
+                        <Pressable accessibilityRole="button" accessibilityLabel={t('common.delete') + ' ' + item.name}
+                          onPress={() => handleDeleteMealIngredient(item)}
+                          style={({ pressed }) => [styles.mealReviewIconButton, pressed && styles.buttonPressed]}>
+                          <Ionicons name={appIcons.deleteItem} size={18} color={theme.danger} />
+                        </Pressable>
+                      </View>
                     </View>
-                  ) : null}
+                  ))}
+                  {!hasIngredients && <Text style={[styles.reviewEntry, mutedTextStyle]}>{t('meal.emptyDraft')}</Text>}
                 </View>
               </View>
 
               <View style={styles.mealReviewActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!hasIngredients || isSaving}
+                <Pressable accessibilityRole="button" disabled={!hasIngredients || isSaving}
                   onPress={() => void handleSaveEditableMealDraft()}
                   style={({ pressed }) => [
                     styles.buildMealGenerateButton,
@@ -4117,20 +4077,17 @@ export default function AddFoodScreen() {
                     (!hasIngredients || isSaving) && styles.buttonDisabled,
                     pressed && hasIngredients && !isSaving ? styles.buttonPressed : null,
                   ]}>
-                  <Ionicons name={appIcons.confirmed} size={18} color="#FFFFFF" />
-                  <Text style={[styles.buildMealGenerateText, { color: '#FFFFFF' }]}>
+                  <Text style={[styles.buildMealGenerateText, { color: '#FFFFFF', flexShrink: 1 }]}>
                     {isSaving ? t('common.saving') : t('meal.save')}
                   </Text>
+                  <View style={styles.reviewCost}>
+                    <StarCoin size={18} />
+                    <Text style={[styles.reviewCaption, { color: '#FFFFFF' }]}>{t('meal.saveCost')}</Text>
+                  </View>
                 </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={handleEditAiMealDescription}
-                  style={({ pressed }) => [
-                    styles.buildMealManualButton,
-                    { backgroundColor: theme.card, borderColor: theme.cardBorder },
-                    pressed && styles.buttonPressed,
-                  ]}>
-                  <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
+                <Pressable accessibilityRole="button" onPress={handleEditAiMealDescription}
+                  style={({ pressed }) => [styles.recipeSave, pressed && styles.buttonPressed]}>
+                  <Ionicons name={appIcons.edit} size={17} color={theme.primary} />
                   <Text style={[styles.buildMealManualText, { color: theme.primary }]}>{t('meal.editDescription')}</Text>
                 </Pressable>
               </View>
@@ -7154,102 +7111,28 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
   },
-  mealReviewScrollContent: {
-    gap: 18,
-    paddingBottom: 32,
-  },
-  mealReviewSummaryCard: { borderBottomWidth: 3, gap: 12, padding: 16, borderWidth: 1, borderRadius: 24 },
-  mealReviewBadgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  mealReviewBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  mealReviewBadgeText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-  },
-  mealReviewTitle: {
-    fontSize: 24,
-    fontWeight: '900',
-    lineHeight: 29,
-  },
-  mealReviewDescription: {
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 19,
-  },
-  mealReviewTotalsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  mealReviewTotalPill: {
-    minWidth: '47%',
-    flex: 1,
-    borderRadius: 18,
-    padding: 12,
-  },
-  mealReviewTotalValue: {
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  mealReviewTotalLabel: {
-    marginTop: 2,
-    fontSize: 11,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-  },
-  mealReviewSection: {
-    gap: 12,
-  },
-  mealReviewSectionTitle: designTypography.sectionTitle,
-  mealReviewSectionHint: {
-    marginTop: -7,
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
-  },
-  mealReviewIngredientList: {
-    gap: 10,
-  },
-  mealReviewIngredientCard: { gap: 8, padding: 12, borderWidth: 1, borderRadius: 16 },
-  mealReviewIngredientMain: {
-    flex: 1,
-    gap: 4,
-    minWidth: 0,
-  },
-  mealReviewIngredientRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  mealReviewIngredientName: designTypography.bodyStrong,
-  mealReviewIngredientMeta: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  mealReviewIngredientMacros: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  mealReviewIngredientActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  mealReviewIconButton: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-  },
+  mealReviewScrollContent: { gap: 16, paddingBottom: 24, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  mealReviewSummaryCard: { borderBottomWidth: 3, gap: 11, padding: 14, borderWidth: 1, borderRadius: 18 },
+  reviewMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 7, rowGap: 3 },
+  reviewCaption: { fontSize: 12, fontWeight: '700' },
+  mealReviewTitle: { fontSize: 19, lineHeight: 23, fontWeight: '800' },
+  reviewEnergy: { alignItems: 'center', padding: 8, minWidth: 62, borderRadius: 14, borderWidth: 1, borderBottomWidth: 3 },
+  reviewCalories: { fontSize: 23, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  reviewStats: { flexDirection: 'row', gap: 5 },
+  reviewStat: { flex: 1, alignItems: 'center', gap: 2 },
+  reviewStatValue: { fontSize: 16, fontWeight: '800' },
+  reviewCount: { fontSize: 13, fontWeight: '800', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 3 },
+  reviewList: { borderWidth: 1, borderRadius: 17, paddingHorizontal: 10 },
+  reviewEntry: { paddingVertical: 12 },
+  mealReviewIngredientMain: { flex: 1, gap: 3, minWidth: 0 },
+  mealReviewIngredientRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reviewName: { fontSize: 15, fontWeight: '700', textTransform: 'capitalize' },
+  mealReviewIngredientMeta: { fontSize: 13, lineHeight: 17, fontWeight: '500' },
+  reviewSmall: { fontSize: 11, fontWeight: '700' },
+  reviewTools: { flexDirection: 'row' },
+  mealReviewIconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  reviewEdit: { borderRadius: 11, borderWidth: 1, borderBottomWidth: 2, padding: 8 },
+  reviewCost: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 5, backgroundColor: '#00000020', borderRadius: 10 },
   mealReviewEditForm: {
     gap: 10,
   },
@@ -7400,12 +7283,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '900',
-  },
-  mealReviewEmptyState: {
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 16,
   },
   mealReviewActions: {
     gap: 10,
