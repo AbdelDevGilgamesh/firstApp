@@ -13,6 +13,11 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'meal.prompt': "What did you eat?",
+  'meal.sample': "2 eggs, toast and coffee",
+  'meal.useSample': "Use example",
+  'meal.walletOffline': "Couldn’t verify your balance.",
+  'meal.descriptionHint': "Type or say what you ate. Review before saving.",
   'scanProduct.saveProduct': 'Save product',
   'scanProduct.scanCost': '{count} tokens per barcode scan. Saving is free.',
   'scanProduct.portion': 'Your portion',
@@ -453,6 +458,11 @@ const en: TranslationMap = {
 
 const fr: TranslationMap = {
   ...en,
+  'meal.prompt': "Qu’avez-vous mangé ?",
+  'meal.sample': "2 œufs, du pain grillé et un café",
+  'meal.useSample': "Utiliser l’exemple",
+  'meal.walletOffline': "Impossible de vérifier votre solde.",
+  'meal.descriptionHint': "Décrivez le repas par écrit ou à voix haute, puis vérifiez-le.",
   'scanProduct.saveProduct': 'Enregistrer le produit',
   'scanProduct.scanCost': '{count} jetons par scan. Enregistrement gratuit.',
   'scanProduct.portion': 'Votre portion',
@@ -642,6 +652,11 @@ const fr: TranslationMap = {
 
 const es: TranslationMap = {
   ...en,
+  'meal.prompt': "¿Qué comiste?",
+  'meal.sample': "2 huevos, tostadas y café",
+  'meal.useSample': "Usar ejemplo",
+  'meal.walletOffline': "No se pudo verificar tu saldo.",
+  'meal.descriptionHint': "Escribe o dicta tu comida y revísala antes de guardar.",
   'scanProduct.saveProduct': 'Guardar producto',
   'scanProduct.scanCost': '{count} fichas por escaneo. Guardar es gratis.',
   'scanProduct.portion': 'Tu porción',
@@ -814,6 +829,11 @@ const es: TranslationMap = {
 
 const ar: TranslationMap = {
   ...en,
+  'meal.prompt': "ماذا أكلت؟",
+  'meal.sample': "بيضتان وخبز محمص وقهوة",
+  'meal.useSample': "استخدم المثال",
+  'meal.walletOffline': "تعذّر التحقق من رصيدك.",
+  'meal.descriptionHint': "اكتب وجبتك أو صِفها بصوتك، ثم راجعها قبل الحفظ.",
   'scanProduct.saveProduct': 'حفظ المنتج',
   'scanProduct.scanCost': 'تكلفة مسح الباركود {count} من الرموز. الحفظ مجاني.',
   'scanProduct.portion': 'حصتك',
@@ -986,6 +1006,11 @@ const ar: TranslationMap = {
 
 const zh: TranslationMap = {
   ...en,
+  'meal.prompt': "吃了什么？",
+  'meal.sample': "两个鸡蛋、吐司和咖啡",
+  'meal.useSample': "使用示例",
+  'meal.walletOffline': "无法验证余额。",
+  'meal.descriptionHint': "输入或说出你吃的食物，保存前请核对。",
   'scanProduct.saveProduct': '保存商品',
   'scanProduct.scanCost': '每次扫描条码消耗 {count} 个代币。保存免费。',
   'scanProduct.portion': '你的份量',
@@ -1158,6 +1183,11 @@ const zh: TranslationMap = {
 
 const pt: TranslationMap = {
   ...en,
+  'meal.prompt': "O que você comeu?",
+  'meal.sample': "2 ovos, torradas e café",
+  'meal.useSample': "Usar exemplo",
+  'meal.walletOffline': "Não foi possível verificar seu saldo.",
+  'meal.descriptionHint': "Digite ou dite sua refeição e confira antes de salvar.",
   'scanProduct.saveProduct': 'Salvar produto',
   'scanProduct.scanCost': '{count} fichas por leitura. Salvar é grátis.',
   'scanProduct.portion': 'Sua porção',
@@ -1330,6 +1360,11 @@ const pt: TranslationMap = {
 
 const de: TranslationMap = {
   ...en,
+  'meal.prompt': "Was hast du gegessen?",
+  'meal.sample': "2 Eier, Toast und Kaffee",
+  'meal.useSample': "Beispiel nutzen",
+  'meal.walletOffline': "Guthaben konnte nicht geprüft werden.",
+  'meal.descriptionHint': "Tippe oder sprich deine Mahlzeit ein und prüfe sie vor dem Speichern.",
   'scanProduct.saveProduct': 'Produkt speichern',
   'scanProduct.scanCost': '{count} Tokens pro Barcode-Scan. Speichern ist kostenlos.',
   'scanProduct.portion': 'Deine Portion',
