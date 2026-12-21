@@ -195,11 +195,11 @@ export function TokenPill({ dashboard = false }: { dashboard?: boolean } = {}) {
   const openTokens = () => router.push({ pathname: '/settings', params: { panel: 'tokens' } });
   const coin = (
     <Animated.View style={{ transform: [{ scale: pulse }] }}>
-      <StarCoin size={dashboard ? 25 : 28} />
+      <StarCoin size={dashboard ? 30 : 28} />
     </Animated.View>
   );
   const plus = (
-    <View style={styles.tokenPlus}>
+    <View style={[styles.tokenPlus, dashboard && { width: 20, height: 20, borderRadius: 10, borderBottomWidth: 0 }]}>
       <Ionicons color='#073D2D' name={appIcons.add} size={15} />
     </View>
   );

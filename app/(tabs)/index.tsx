@@ -1,5 +1,5 @@
 import { WaterQuest } from '@/src/components/WaterQuest';
-import { HudButton, StreakFlame, WaterDrop } from "@/src/components/HudButton";
+import { HudButton, StreakFlame, HydrationRing } from "@/src/components/HudButton";
 import { GameBadge, GameScene, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { TokenPill } from "@/src/components/AppPrimitives";
@@ -9,7 +9,6 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { EmptyState } from '@/src/components/EmptyState';
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import AsyncStorage from "@/src/services/accountStorage";
 import { ComponentProps, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -46,7 +45,6 @@ import {
 } from "@/src/utils/dailyMacroInsight";
 
 
-const STREAK_BANNER_DISMISSED_DATE_KEY = "streakBanner.dismissedDate";
 
 if (Platform.OS === "android") {
   UIManager.setLayoutAnimationEnabledExperimental?.(true);
@@ -132,20 +130,7 @@ export default function HomeScreen() {
   useEffect(() => {
     let isMounted = true;
 
-    AsyncStorage.getItem(STREAK_BANNER_DISMISSED_DATE_KEY)
-      .then((dismissedDate) => {
-        if (isMounted) {
-          setStreakBannerVisible(dismissedDate !== today);
-        }
-      })
-      .catch((error) => {
-        console.warn("Failed to load streak banner dismissal state.", error);
-
-        if (isMounted) {
-          setStreakBannerVisible(true);
-        }
-      });
-
+    setStreakBannerVisible(false);
     loadWaterLog(today).then((log) => {
       if (isMounted) {
         setWaterEntries(log.entries);
@@ -156,16 +141,6 @@ export default function HomeScreen() {
       isMounted = false;
     };
   }, [today]);
-
-  async function dismissStreakBanner() {
-    setStreakBannerVisible(false);
-
-    try {
-      await AsyncStorage.setItem(STREAK_BANNER_DISMISSED_DATE_KEY, today);
-    } catch (error) {
-      console.warn("Failed to save streak banner dismissal state.", error);
-    }
-  }
 
   useEffect(
     () => () => {
@@ -293,22 +268,25 @@ export default function HomeScreen() {
       edges={["top"]}
     >
       <View style={[darkStyles.header, width < 360 && { paddingHorizontal: 12 }]}>
-        <Text style={[darkStyles.headerLabel, { color: theme.text }, width < 360 && { fontSize: 26 }]}>
-          {t("today.title")}
-        </Text>
-        <View style={darkStyles.headerRight}>
-          {!isLoading && !streakBannerVisible ? (
-            <CompactStreakPill
-              onPress={() => setStreakBannerVisible(true)}
+        <View style={{flexShrink: 1, alignItems: "flex-start"}}>
+          <Text style={[darkStyles.headerLabel, { color: theme.text }, width < 360 && { fontSize: 26 }]}>
+            {t("today.title")}
+          </Text>
+          {!isLoading && (
+            <StreakCounter
+              onPress={() => setStreakBannerVisible(visible => !visible)}
               streak={loggingStreak}
             />
-          ) : null}
+          )}
+        </View>
+        <View style={darkStyles.headerRight}>
           <TokenPill dashboard />
           <HudButton
             tone="water"
-            label={t(pageIndex === 0 ? "today.waterIntake" : "common.back")}
+            label={pageIndex === 1 ? t("common.back") :
+              t("today.waterIntake") + ", " + (waterIntakeUnlocked ? waterStats.progressPercent + "%" : t("today.unlock"))}
             onPress={() => showPage(pageIndex === 0 ? 1 : 0)}
-            icon={pageIndex === 0 ? <WaterDrop /> :
+            icon={pageIndex === 0 ? <HydrationRing progress={waterIntakeUnlocked ? waterStats.progress : 0} /> :
               <Ionicons name={appIcons.arrowBack} color={theme.today.accentBlue} size={23} />}
           />
         </View>
@@ -320,7 +298,7 @@ export default function HomeScreen() {
       ) : streakBannerVisible || shouldShowMacroInsight ? (
         <View style={darkStyles.headerStatsRow}>
           {streakBannerVisible ? (
-            <LoggingStreakBanner onDismiss={dismissStreakBanner} streak={loggingStreak} />
+            <LoggingStreakBanner onDismiss={() => setStreakBannerVisible(false)} streak={loggingStreak} />
           ) : null}
           {shouldShowMacroInsight ? (
             <TodayInsightCard
@@ -787,7 +765,7 @@ function StreakBannerSkeleton() {
   );
 }
 
-function CompactStreakPill({
+function StreakCounter({
   onPress,
   streak,
 }: {
@@ -795,15 +773,11 @@ function CompactStreakPill({
   streak: LoggingStreak;
 }) {
   const { t } = useLanguage();
-  if (streak.currentStreak === 0 && !streak.isAtRiskToday && !streak.isActiveToday) {
-    return null;
-  }
-
   const unit = t(streak.currentStreak === 1 ? "today.day" : "today.days");
   return (
     <HudButton
       tone="streak"
-      label={t("today.streak", { count: streak.currentStreak, unit })}
+      label={streak.currentStreak ? t("today.streak", { count: streak.currentStreak, unit }) : t("today.startStreak")}
       onPress={onPress}
       icon={<StreakFlame />}
       count={streak.currentStreak}
@@ -1471,7 +1445,7 @@ const darkStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-end",
     flexWrap: "wrap",
-    gap: 5,
+    gap: 14,
     maxWidth: "100%",
   },
   headerStatsRow: {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useAppTheme } from '@/src/theme/appTheme';
 
 type HudButtonProps = {
@@ -13,23 +13,33 @@ type HudButtonProps = {
 };
 
 export function HudButton({ label, onPress, tone, icon, count, trailing }: HudButtonProps) {
-  const { isDark, token } = useAppTheme();
-  const palette = {
-    streak: isDark ? ['#42291E', '#945334', '#FFD1A1'] : ['#FFF0E2', '#E9AD80', '#843A12'],
-    token: [token.background, token.border, token.text],
-    water: isDark ? ['#192F52', '#396BB3', '#97C6FF'] : ['#E6F2FF', '#92BBF4', '#225CC7'],
-  }[tone];
+  const { text } = useAppTheme();
+  const streak = tone === 'streak';
   return (
-    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={styles.target}>
-      {({ pressed }) => (
-        <View style={[styles.face, { backgroundColor: palette[0], borderColor: palette[1] },
-          count !== undefined && { paddingEnd: trailing ? 5 : 9 }, pressed && styles.down]}>
-          {icon}
-          {count !== undefined && <Text style={[styles.count, { color: palette[2] }]}>{count}</Text>}
-          {trailing}
-        </View>
-      )}
+    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress}
+      hitSlop={streak ? { top: 6, bottom: 6, left: 6, right: 6 } : undefined}
+      style={({pressed}) => [styles.target, streak && styles.streak, pressed && {opacity: 0.6}]}>
+      {icon}
+      {count !== undefined && <Text style={[styles.count, {color: text, fontSize: streak ? 16 : 19}]}>{count}</Text>}
+      {trailing}
     </Pressable>
+  );
+}
+
+export function HydrationRing({ progress }: { progress: number }) {
+  const { isDark } = useAppTheme();
+  const circumference = 2 * Math.PI * 20;
+  const fill = Math.min(1, Math.max(0, progress));
+  return (
+    <View style={styles.ring}>
+      <Svg width={46} height={46} viewBox="0 0 46 46" accessible={false} style={StyleSheet.absoluteFill}>
+        <Circle cx={23} cy={23} r={20} fill="none" stroke={isDark ? '#294568' : '#CEE5FF'} strokeWidth={3.5} />
+        {fill > 0 && <Circle cx={23} cy={23} r={20} fill="none" stroke={isDark ? '#68B7FF' : '#2685FB'}
+          strokeWidth={3.5} strokeLinecap="round" transform="rotate(-90 23 23)"
+          strokeDasharray={[circumference, circumference]} strokeDashoffset={circumference * (1 - fill)} />}
+      </Svg>
+      <WaterDrop />
+    </View>
   );
 }
 
@@ -55,9 +65,8 @@ export function WaterDrop() {
 }
 
 const styles = StyleSheet.create({
-  target: { minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  face: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minWidth: 40,
-    minHeight: 38, borderWidth: 1, borderBottomWidth: 3, borderRadius: 14, gap: 4, paddingHorizontal: 5 },
-  down: { transform: [{ translateY: 2 }], borderBottomWidth: 1, paddingBottom: 2 },
-  count: { fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  target: { minWidth: 46, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  streak: { minHeight: 32, justifyContent: 'flex-start', gap: 4 },
+  ring: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  count: { fontWeight: '800', fontVariant: ['tabular-nums'] },
 });
