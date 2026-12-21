@@ -1,3 +1,4 @@
+import Svg, { Path } from 'react-native-svg';
 import { HudButton } from './HudButton';
 import { GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
@@ -195,16 +196,23 @@ export function TokenPill({ dashboard = false }: { dashboard?: boolean } = {}) {
   const openTokens = () => router.push({ pathname: '/settings', params: { panel: 'tokens' } });
   const coin = (
     <Animated.View style={{ transform: [{ scale: pulse }] }}>
-      <StarCoin size={dashboard ? 30 : 28} />
+      <StarCoin size={dashboard ? 27 : 28} />
+      {dashboard && (
+        <Svg width={16} height={16} viewBox="0 0 16 16" accessible={false}
+          style={{ position: 'absolute', right: -3, bottom: -2 }}>
+          <Path d="M6 1H10V6H15V10H10V15H6V10H1V6H6Z"
+            fill="#78F0A4" stroke="#103C28" strokeWidth={1.6} strokeLinejoin="round" />
+        </Svg>
+      )}
     </Animated.View>
   );
   const plus = (
-    <View style={[styles.tokenPlus, dashboard && { width: 20, height: 20, borderRadius: 10, borderBottomWidth: 0 }]}>
+    <View style={styles.tokenPlus}>
       <Ionicons color='#073D2D' name={appIcons.add} size={15} />
     </View>
   );
   if (dashboard) {
-    return <HudButton tone="token" label={label} onPress={openTokens} icon={coin} count={walletReady ? tokenBalance : undefined} trailing={plus} />;
+    return <HudButton tone="token" label={label} onPress={openTokens} icon={<View style={{ paddingEnd: 3 }}>{coin}</View>} count={walletReady ? tokenBalance : undefined} />;
   }
 
   return (

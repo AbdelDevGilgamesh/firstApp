@@ -269,7 +269,7 @@ export default function HomeScreen() {
     >
       <View style={[darkStyles.header, width < 360 && { paddingHorizontal: 12 }]}>
         <View style={{flexShrink: 1, alignItems: "flex-start"}}>
-          <Text style={[darkStyles.headerLabel, { color: theme.text }, width < 360 && { fontSize: 26 }]}>
+          <Text style={[darkStyles.headerLabel, { color: theme.text }, width < 360 && { fontSize: 22 }]}>
             {t("today.title")}
           </Text>
           {!isLoading && (
@@ -1501,7 +1501,7 @@ const darkStyles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "900",
   },
-  headerLabel: { ...designTypography.screenTitle, flexShrink: 1 },
+  headerLabel: { ...designTypography.screenTitle, fontSize: 24, lineHeight: 29, flexShrink: 1 },
   mainCard: { ...cardShadow, borderRadius: 22, overflow: "hidden", borderWidth: 1 },
   calorieDetailButton: { borderRadius: 22 },
   macroPanel: { padding: 16, gap: 14 },

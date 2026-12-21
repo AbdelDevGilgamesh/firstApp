@@ -9,10 +9,9 @@ type HudButtonProps = {
   tone: 'streak' | 'token' | 'water';
   icon: ReactNode;
   count?: number;
-  trailing?: ReactNode;
 };
 
-export function HudButton({ label, onPress, tone, icon, count, trailing }: HudButtonProps) {
+export function HudButton({ label, onPress, tone, icon, count }: HudButtonProps) {
   const { text } = useAppTheme();
   const streak = tone === 'streak';
   return (
@@ -20,8 +19,7 @@ export function HudButton({ label, onPress, tone, icon, count, trailing }: HudBu
       hitSlop={streak ? { top: 6, bottom: 6, left: 6, right: 6 } : undefined}
       style={({pressed}) => [styles.target, streak && styles.streak, pressed && {opacity: 0.6}]}>
       {icon}
-      {count !== undefined && <Text style={[styles.count, {color: text, fontSize: streak ? 16 : 19}]}>{count}</Text>}
-      {trailing}
+      {count !== undefined && <Text style={[styles.count, {color: text, fontSize: streak ? 14 : 16}]}>{count}</Text>}
     </Pressable>
   );
 }
@@ -45,7 +43,7 @@ export function HydrationRing({ progress }: { progress: number }) {
 
 export function StreakFlame() {
   return (
-    <Svg width={23} height={25} viewBox="0 0 24 26" accessible={false}>
+    <Svg width={20} height={22} viewBox="0 0 24 26" accessible={false}>
       <Path d="M10 1C17 4 16 10 18 11L20 7C27 19 19 25 12 25S0 19 3 11L6 6L7 12C10 10 12 6 10 1Z" fill="#F56820" stroke="#C44A0C" strokeLinejoin="round" />
       <Path d="M13 8C14 13 20 15 17 21C14 26 5 23 6 17L8 14L9 17Q13 14 13 8" fill="#FFB52A" />
       <Path d="M12 16Q18 23 12 23Q7 23 12 16" fill="#FFF7AD" />
