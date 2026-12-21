@@ -1,3 +1,4 @@
+import { DeviceLink } from '@/src/components/DeviceLink';
 import { useAccount } from '@/src/context/AccountContext';
 import { isSupabaseConfigured } from '@/src/lib/supabase';
 import { GuestRecovery } from '@/src/components/GuestRecovery';
@@ -108,7 +109,7 @@ const PACE_OPTIONS: Array<{ value: TargetPace; labelKey: string }> = [
 
 
 export default function SettingsScreen() {
-  const { onboarding, complete, signOut, name, device, editName } = useAccount();
+  const { onboarding, complete, signOut, name, device, editName, linked } = useAccount();
   const theme = useAppTheme();
   const { language, setLanguage, t } = useLanguage();
   const { showDialog } = useAppDialog();
@@ -128,6 +129,7 @@ export default function SettingsScreen() {
     waterIntakeUnlocked,
   } = useCalories();
   const { walletReady, guestLost, retryWallet, isLoading: walletLoading, canAddTestTokens, addTokens, canSpendTokens, spendTokens, tokenBalance, transactions } = useTokens();
+  const [pairing, setPairing] = useState(false);
   const [activePanel, setActivePanel] = useState<SettingsPanel>(onboarding ? 'nutritionProfile' : 'main');
   const [goal, setGoal] = useState(String(dailyGoal));
   const [waterGoal, setWaterGoal] = useState(String(waterGoalGlasses));
@@ -538,6 +540,8 @@ export default function SettingsScreen() {
       </View>
     );
   }
+
+  if (pairing) return <DeviceLink joinOnly={onboarding} onBack={() => setPairing(false)} />;
 
   if (activePanel === 'appearance') {
     return (
@@ -1077,6 +1081,11 @@ export default function SettingsScreen() {
               <Ionicons name="close" color="white" size={19} style={styles.exitIcon} />
             </Pressable>}
           </View>
+          {onboarding && isFirstStep && (
+            <Pressable accessibilityRole="button" onPress={() => setPairing(true)} style={styles.resetPreview}>
+              <Text style={[styles.planTitle, { color: theme.primary }]}>{t('pair.join')}</Text>
+            </Pressable>
+          )}
           {renderNutritionStep()}
         </ScrollView>
         <AppConfirmSheet
@@ -1213,7 +1222,8 @@ export default function SettingsScreen() {
       </PressableScale>
 
       <SettingsSection title={t('settings.account')}>
-        <SettingsRow icon="game-controller-outline" title={name} subtitle={t('auth.rename')} onPress={editName} />
+        <SettingsRow icon="person-outline" title={name} subtitle={t(linked ? 'pair.linked' : 'auth.rename')} onPress={linked ? undefined : editName} />
+        <SettingsRow icon="phone-portrait-outline" title={t('pair.title')} subtitle={t(linked ? 'pair.linked' : 'pair.hint')} onPress={() => setPairing(true)} />
         {!device && <SettingsRow icon="log-out-outline" title={t('auth.signOut')} subtitle={name} onPress={signOut} />}
         <SettingsRow icon={appIcons.profile} onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
         <SettingsRow icon={appIcons.nutrition} onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />

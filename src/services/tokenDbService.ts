@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase';
-import { loadProfileId } from './sessionProfile';
+import { isLinkedProfile, loadProfileId } from './sessionProfile';
 
 export async function readWallet() {
   if (!supabase) return null;
@@ -15,15 +15,18 @@ export async function readWallet() {
   return {
     balance: wallet.data.balance as number,
     transactions: history.data,
-    tester: session.data.session?.user.app_metadata?.firstapp_tester === true,
+    tester: !isLinkedProfile(profile) && session.data.session?.user.app_metadata?.firstapp_tester === true,
   };
 }
 
 export async function changeWallet(action: string, key: string) {
-  if (!supabase || !(await loadProfileId())) return null;
+  const profile = await loadProfileId();
+  if (!supabase || !profile) return null;
+  const linked = isLinkedProfile(profile);
   // Reuse the key if the server committed but its first response was lost.
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { data, error, status } = await supabase.rpc('firstapp_token', {
+    const { data, error, status } = await supabase.rpc(linked ? 'cq_linked_token' : 'firstapp_token', {
+      ...(linked ? { p_profile: profile } : {}),
       p_action: action, p_key: key,
     });
     if (!error && Number.isInteger(data?.balance) && data?.transaction?.id) return data;

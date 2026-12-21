@@ -5,9 +5,9 @@ import { loadProfileId } from './sessionProfile';
 
 import { normalizeName, savePlayerName } from './player';
 
-export async function prepareAccount(userId: string, proposedName?: unknown) {
-  const store = storageFor(userId);
-  await importOwnGuestData(userId);
+export async function prepareAccount(userId: string, linked: string | null, proposedName?: unknown) {
+  const store = storageFor(linked ? userId + '/' + linked : userId);
+  if (!linked) await importOwnGuestData(userId);
   let local: NutritionProfile | null = null;
   try {
     local = JSON.parse((await store.getItem('nutritionProfile')) || 'null');
@@ -18,19 +18,19 @@ export async function prepareAccount(userId: string, proposedName?: unknown) {
   const cachedName = normalizeName(await store.getItem('playerName'));
   const id = await loadProfileId();
   if (!supabase || !id) {
-    if (cached && cachedName) return { name: cachedName, complete: true };
+    if (!linked && cached && cachedName) return { name: cachedName, complete: true };
     throw new Error('Profile unavailable');
   }
   const { data, error } = await supabase.from('profiles').select(
     'display_name,nutrition_goal,nutrition_style,age,sex,height_cm,weight_kg,activity_level,target_calories,target_protein,target_carbs,target_fat,nutrition_profile_updated_at'
-  ).eq('id', id).eq('auth_owner', userId).single();
+  ).eq('id', id).single();
   if (error || !data) {
-    if (cached && cachedName) return { name: cachedName, complete: true };
+    if (!linked && cached && cachedName) return { name: cachedName, complete: true };
     throw new Error('Profile unavailable');
   }
-  // The profile belongs to auth.uid(). Names are cosmetic and need not be unique.
+  if (linked && !data.display_name) throw new Error('Linked player unavailable');
   let name = normalizeName(data.display_name);
-  if (!name && normalizeName(proposedName)) name = await savePlayerName(userId, normalizeName(proposedName));
+  if (!linked && !name && normalizeName(proposedName)) name = await savePlayerName(userId, normalizeName(proposedName));
   if (name && name !== cachedName) await store.setItem('playerName', name);
   if (!data.nutrition_profile_updated_at || !data.target_calories) return { name, complete: false };
   if (cached && Date.parse(local!.updatedAt!) >= Date.parse(data.nutrition_profile_updated_at)) return { name, complete: true };

@@ -64,7 +64,6 @@ export function AccountScreen({ initialName, notice, onStart, onCancel }: Props)
         <View style={styles.panel}>
           <Text accessibilityRole="header" style={styles.title}>{t(onCancel ? 'auth.rename' : 'auth.choose')}</Text>
           <View style={[styles.field, focused && styles.focused]}>
-            <Ionicons name="game-controller" size={23} color="#277B69" />
             <TextInput autoCapitalize="words" autoCorrect={false} autoComplete="off" maxLength={24}
               onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} returnKeyType="go"
               style={styles.input} value={name} onChangeText={value => { setName(value); setMessage(''); }}

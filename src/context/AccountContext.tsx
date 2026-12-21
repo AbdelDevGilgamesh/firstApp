@@ -1,17 +1,18 @@
 import { savePlayerName, startPlayer } from '@/src/services/player';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { AccountScreen } from '@/src/components/AccountScreen';
 import { supabase } from '@/src/lib/supabase';
 import { handleCallback } from '@/src/services/accountAuth';
 import { prepareAccount } from '@/src/services/accountProfile';
-import { selectAccount } from '@/src/services/accountStorage';
-import { clearProfile } from '@/src/services/sessionProfile';
+import { selectAccount, storageFor } from '@/src/services/accountStorage';
+import { readLinkedProfile } from '@/src/services/deviceLink';
+import { clearProfile, setLinkedProfileForSession } from '@/src/services/sessionProfile';
 import { useLanguage } from './LanguageContext';
 
-type Account = { name: string; device: boolean; editName: () => void; onboarding: boolean; complete: () => void; signOut: () => Promise<void> };
+type Account = { linked: boolean; reloadAccount: () => void; name: string; device: boolean; editName: () => void; onboarding: boolean; complete: () => void; signOut: () => Promise<void> };
 const AccountContext = createContext<Account | null>(null);
 
 export function useAccount() {
@@ -28,6 +29,7 @@ export function AccountGate({ children }: PropsWithChildren) {
   const [notice, setNotice] = useState('');
   const user = session?.user;
   const id = user?.id;
+  const [linked, setLinked] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [editing, setEditing] = useState(false);
   const device = !!user?.is_anonymous;
@@ -43,6 +45,7 @@ export function AccountGate({ children }: PropsWithChildren) {
       if (nextId !== current) {
         clearProfile();
         setName('');
+        setLinked(null);
         setEditing(false);
         selectAccount(null);
         setStatus('loading');
@@ -70,14 +73,45 @@ export function AccountGate({ children }: PropsWithChildren) {
     let live = true;
     setStatus('loading');
     void (async () => {
-      const { name, complete } = await prepareAccount(id, user?.user_metadata?.caloris_name);
+      // Never silently switch an already linked device to its local player on a network error.
+      const store = storageFor(id);
+      const target = await readLinkedProfile().catch(async error => {
+        if (attempt > 0 || await store.getItem('linkedDevice')) throw error;
+        return null;
+      });
       if (!live) return;
-      selectAccount(id);
+      if (target) await store.setItem('linkedDevice', '1');
+      else await store.removeItem('linkedDevice');
+      if (!live) return;
+      setLinkedProfileForSession(id, target);
+      const { name, complete } = await prepareAccount(id, target, user?.user_metadata?.caloris_name);
+      if (!live) return;
+      setLinked(target);
+      selectAccount(target ? id + '/' + target : id);
       setName(name);
       setStatus(complete ? 'ready' : 'setup');
     })().catch(() => { if (live) setStatus('error'); });
     return () => { live = false; };
   }, [id, attempt, user?.user_metadata?.caloris_name]);
+
+  function reloadAccount() {
+    clearProfile();
+    setStatus('loading');
+    retry(x => x + 1);
+  }
+
+  useEffect(() => {
+    if (!linked || !id) return;
+    let live = true;
+    const check = () => {
+      void readLinkedProfile().then(next => {
+        if (live && next !== linked) reloadAccount();
+      }).catch(() => {});
+    };
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') check(); });
+    const timer = setInterval(check, 60000);
+    return () => { live = false; listener.remove(); clearInterval(timer); };
+  }, [linked, id]);
 
   async function signOut() {
     if (device) { setEditing(true); return; }
@@ -105,7 +139,7 @@ export function AccountGate({ children }: PropsWithChildren) {
   );
   return (
     <AccountContext.Provider key={id} value={{
-      name, device, editName: () => setEditing(true), onboarding: status === 'setup', complete: () => setStatus('ready'), signOut,
+      name, device, linked: !!linked, reloadAccount, editName: () => setEditing(true), onboarding: status === 'setup', complete: () => setStatus('ready'), signOut,
     }}>
       {children}
     </AccountContext.Provider>
