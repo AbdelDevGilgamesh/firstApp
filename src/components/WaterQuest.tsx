@@ -13,7 +13,7 @@ function SpringScene() {
     <Svg width="100%" height="100%" viewBox="0 0 360 204" preserveAspectRatio="xMidYMid slice">
       <Defs>
         <LinearGradient id="springSky" x2="0" y2="1">
-          <Stop stopColor="#102B72" /><Stop offset=".62" stopColor="#309BEB" /><Stop offset="1" stopColor="#98F5FE" />
+          <Stop stopColor="#102B72" /><Stop offset={0.62} stopColor="#309BEB" /><Stop offset="1" stopColor="#98F5FE" />
         </LinearGradient>
         <LinearGradient id="springWater" x2="0" y2="1">
           <Stop stopColor="#33F4FF" /><Stop offset="1" stopColor="#1447E4" />
