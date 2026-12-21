@@ -1324,7 +1324,14 @@ function SelectionOption({ icon, isSelected, onPress, subtitle, title }: {
         backgroundColor: isSelected ? (theme.isDark ? '#352951' : '#F2EDFF') : theme.card,
         borderColor: isSelected ? accent : theme.cardBorder,
       }]}>
-      <GameBadge icon={icon} tone="violet" soft={!isSelected} size={36} />
+      {/* Remount only the badge so Android redraws the glyph and shine after selection. */}
+      <GameBadge
+        key={isSelected ? 'selected' : 'idle'}
+        icon={icon}
+        tone="violet"
+        soft={!isSelected}
+        size={36}
+      />
       <View style={styles.rowText}>
         <Text style={[styles.optionTitle, { color: theme.text }]}>{title}</Text>
         <Text style={[styles.optionSubtitle, { color: theme.mutedText }]}>{subtitle}</Text>
