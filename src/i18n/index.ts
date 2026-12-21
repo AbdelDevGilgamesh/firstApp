@@ -13,6 +13,13 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'profile.open': 'Profile and badges',
+  'profile.badges': 'Streak badges',
+  'profile.best': 'Best streak',
+  'profile.next': 'Next badge',
+  'profile.earned': 'Earned',
+  'profile.locked': 'Locked',
+  'profile.details': 'Your details',
   'guest.expired': "Guest session expired",
   'guest.explain': "Your local meals will stay on this device. A new guest account starts with a separate wallet. Your old tokens and cloud history won’t transfer.",
   'guest.new': "Start new guest",
@@ -524,6 +531,13 @@ const en: TranslationMap = {
 };
 
 const fr: TranslationMap = {
+  'profile.open': 'Profil et badges',
+  'profile.badges': 'Badges de série',
+  'profile.best': 'Record',
+  'profile.next': 'Prochain badge',
+  'profile.earned': 'Obtenu',
+  'profile.locked': 'Verrouillé',
+  'profile.details': 'Vos informations',
   ...en,
   'guest.expired': "Session invité expirée",
   'guest.explain': "Vos repas restent sur cet appareil. Le nouveau compte invité aura un portefeuille distinct. Vos jetons et votre historique en ligne ne seront pas transférés.",
@@ -787,6 +801,13 @@ const fr: TranslationMap = {
 };
 
 const es: TranslationMap = {
+  'profile.open': 'Perfil e insignias',
+  'profile.badges': 'Insignias de racha',
+  'profile.best': 'Mejor racha',
+  'profile.next': 'Próxima insignia',
+  'profile.earned': 'Obtenida',
+  'profile.locked': 'Bloqueada',
+  'profile.details': 'Tus datos',
   ...en,
   'guest.expired': "Sesión de invitado caducada",
   'guest.explain': "Tus comidas locales se conservan. La nueva cuenta tendrá otra cartera. No se transferirán tus fichas ni tu historial en la nube.",
@@ -1033,6 +1054,13 @@ const es: TranslationMap = {
 };
 
 const ar: TranslationMap = {
+  'profile.open': 'الملف الشخصي والشارات',
+  'profile.badges': 'شارات الاستمرارية',
+  'profile.best': 'أفضل سلسلة',
+  'profile.next': 'الشارة التالية',
+  'profile.earned': 'مكتسبة',
+  'profile.locked': 'مقفلة',
+  'profile.details': 'معلوماتك',
   ...en,
   'guest.expired': "انتهت جلسة الضيف",
   'guest.explain': "ستبقى وجباتك المحلية على هذا الجهاز. للحساب الجديد محفظة منفصلة ولن ينتقل رصيدك أو سجلك السحابي إليه.",
@@ -1279,6 +1307,13 @@ const ar: TranslationMap = {
 };
 
 const zh: TranslationMap = {
+  'profile.open': '个人资料和徽章',
+  'profile.badges': '连续记录徽章',
+  'profile.best': '最长连续天数',
+  'profile.next': '下一枚徽章',
+  'profile.earned': '已获得',
+  'profile.locked': '未解锁',
+  'profile.details': '个人信息',
   ...en,
   'guest.expired': "访客会话已过期",
   'guest.explain': "本地餐食仍保留在此设备上。新访客账户使用独立钱包，原有代币和云端记录不会转移。",
@@ -1525,6 +1560,13 @@ const zh: TranslationMap = {
 };
 
 const pt: TranslationMap = {
+  'profile.open': 'Perfil e medalhas',
+  'profile.badges': 'Medalhas de sequência',
+  'profile.best': 'Recorde',
+  'profile.next': 'Próxima medalha',
+  'profile.earned': 'Conquistada',
+  'profile.locked': 'Bloqueada',
+  'profile.details': 'Seus dados',
   ...en,
   'guest.expired': "Sessão de convidado expirada",
   'guest.explain': "As refeições locais ficam no dispositivo. A nova conta terá outra carteira. As fichas e o histórico na nuvem não serão transferidos.",
@@ -1771,6 +1813,13 @@ const pt: TranslationMap = {
 };
 
 const de: TranslationMap = {
+  'profile.open': 'Profil und Abzeichen',
+  'profile.badges': 'Serienabzeichen',
+  'profile.best': 'Beste Serie',
+  'profile.next': 'Nächstes Abzeichen',
+  'profile.earned': 'Verdient',
+  'profile.locked': 'Gesperrt',
+  'profile.details': 'Deine Angaben',
   ...en,
   'guest.expired': "Gastsitzung abgelaufen",
   'guest.explain': "Lokale Mahlzeiten bleiben auf diesem Gerät. Das neue Gastkonto hat ein eigenes Guthaben. Alte Token und Cloud-Daten werden nicht übertragen.",

@@ -1,3 +1,4 @@
+import { ProfilePage } from '@/src/components/ProfilePage';
 import { ThemePicker, GoalControl } from '@/src/components/SettingsControls';
 import { WATER_UNLOCK_COST } from '@/src/components/WaterQuest';
 import { DeviceLink } from '@/src/components/DeviceLink';
@@ -45,6 +46,7 @@ import { validateNumberRange } from '@/src/utils/validation';
 
 type SettingsPanel =
   | 'main'
+  | 'profile'
   | 'appearance'
   | 'tokens'
   | 'dailyGoal'
@@ -54,7 +56,7 @@ type SettingsPanel =
   | 'about';
 type NutritionProfileStep = 'goal' | 'style' | 'bodyInfo' | 'targets';
 const panelIcons = {
-  main: appIcons.settingsActive, appearance: appIcons.appearance, language: appIcons.language,
+  main: appIcons.settingsActive, profile: appIcons.profile, appearance: appIcons.appearance, language: appIcons.language,
   dailyGoal: appIcons.goals, nutritionProfile: appIcons.profile, tokens: appIcons.wallet,
   sync: appIcons.sync, about: appIcons.info,
 } as const;
@@ -140,6 +142,7 @@ export default function SettingsScreen() {
   const [previewTokens, setPreviewTokens] = useState(0);
   const [isAddingTokens, setIsAddingTokens] = useState(false);
   const [isUnlockingWater, setIsUnlockingWater] = useState(false);
+  const [savedProfile, setSavedProfile] = useState<NutritionProfile | null>(null);
   const [nutritionProfile, setNutritionProfile] = useState<NutritionProfile>(DEFAULT_NUTRITION_PROFILE);
   const [manualTargets, setManualTargets] = useState({
     calories: String(dailyGoal),
@@ -182,6 +185,7 @@ export default function SettingsScreen() {
         },
       };
 
+      setSavedProfile(storedProfile ?? null);
       setNutritionProfile(nextProfile);
       setHasSavedNutritionTargets(Boolean(storedProfile?.targets?.calories || storedProfile?.updatedAt));
       setManualTargets({
@@ -409,6 +413,7 @@ export default function SettingsScreen() {
         throw new Error('Nutrition profile could not be saved');
       }
       await saveNutritionProfile(nextProfile);
+      setSavedProfile(nextProfile);
       await updateDailyGoal(nextTargets.calories);
       await updateMacroGoals({
         protein: nextTargets.protein,
@@ -530,6 +535,25 @@ export default function SettingsScreen() {
   }
 
   if (pairing) return <DeviceLink joinOnly={onboarding} onBack={() => setPairing(false)} />;
+
+  if (activePanel === 'profile') {
+    const activity = ACTIVITY_OPTIONS.find(option => option.value === savedProfile?.activityLevel);
+    const details: [string, string | number | undefined][] = [
+      [t('nutritionProfile.goal'), savedProfile ? t(`nutritionProfile.${goalKeyToTranslation(savedProfile.goal)}`) : undefined],
+      [t('nutritionProfile.style'), savedProfile ? t(`nutritionProfile.${styleKeyToTranslation(savedProfile.style)}`) : undefined],
+      [t('settings.dailyCalories'), `${dailyGoal} kcal`],
+      [t('nutritionProfile.activityLevel'), activity && t(activity.labelKey)],
+      [t('nutritionProfile.age'), savedProfile?.age],
+      [t('nutritionProfile.heightCm'), savedProfile?.heightCm],
+      [t('nutritionProfile.weightKg'), savedProfile?.weightKg],
+    ];
+    return (
+      <Screen key="profile">
+        {renderHeader(t('settings.yourProfile'))}
+        <ProfilePage details={details} />
+      </Screen>
+    );
+  }
 
   if (activePanel === 'appearance') {
     return (
@@ -1063,7 +1087,7 @@ export default function SettingsScreen() {
       </PressableScale>
 
       <SettingsSection title={t('settings.account')}>
-        <SettingsRow icon="person-outline" title={name} subtitle={t(linked ? 'pair.linked' : 'auth.rename')} onPress={linked ? undefined : editName} />
+        <SettingsRow icon="person-outline" title={name} subtitle={t('profile.open')} onPress={() => setActivePanel('profile')} />
         <SettingsRow icon="phone-portrait-outline" title={t('pair.title')} subtitle={t(linked ? 'pair.linked' : 'pair.hint')} onPress={() => setPairing(true)} />
         {!device && <SettingsRow icon="log-out-outline" title={t('auth.signOut')} subtitle={name} onPress={signOut} />}
         <SettingsRow icon="token" onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />
@@ -1076,7 +1100,7 @@ export default function SettingsScreen() {
 
       <SettingsSection title={t('settings.tracking')}>
         <SettingsRow icon={appIcons.goals} onPress={() => setActivePanel('dailyGoal')} subtitle={waterIntakeUnlocked ? dailyGoal + ' kcal · ' + waterGoalGlasses * 250 + ' ml' : t('settings.goalsSubtitle')} title={t('settings.goals')} />
-        <SettingsRow icon={appIcons.streak} subtitle={streakSummary} title={t('settings.dailyStreak')} />
+        <SettingsRow icon={appIcons.streak} onPress={() => setActivePanel('profile')} subtitle={streakSummary} title={t('settings.dailyStreak')} />
       </SettingsSection>
 
       <SettingsSection title={t('settings.supportAbout')}>
