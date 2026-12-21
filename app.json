@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "firstApp",
+    "name": "Caloris Quest",
     "slug": "firstApp",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -14,7 +14,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/foreground.png",
-        "backgroundColor": "#093D36"
+        "backgroundColor": "#FF956D"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
@@ -38,7 +38,7 @@
           "image": "./assets/brand/mark.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#093D36"
+          "backgroundColor": "#002338"
         }
       ]
     ],
