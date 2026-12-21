@@ -1,3 +1,4 @@
+import { HudButton, StreakFlame, WaterDrop } from "@/src/components/HudButton";
 import { GameBadge, GameScene, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { TokenPill } from "@/src/components/AppPrimitives";
@@ -6,7 +7,7 @@ import { designTypography } from '@/src/theme/designSystem';
 import { useReducedMotion } from 'react-native-reanimated';
 import { EmptyState } from '@/src/components/EmptyState';
 import { router } from "expo-router";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ComponentProps, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -290,8 +291,8 @@ export default function HomeScreen() {
       ]}
       edges={["top"]}
     >
-      <View style={[darkStyles.header, { flexWrap: "wrap" }]}>
-        <Text style={[darkStyles.headerLabel, { color: theme.text }]}>
+      <View style={[darkStyles.header, width < 360 && { paddingHorizontal: 12 }]}>
+        <Text style={[darkStyles.headerLabel, { color: theme.text }, width < 360 && { fontSize: 26 }]}>
           {t("today.title")}
         </Text>
         <View style={darkStyles.headerRight}>
@@ -301,23 +302,14 @@ export default function HomeScreen() {
               streak={loggingStreak}
             />
           ) : null}
-          <TokenPill />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t(pageIndex === 0 ? "today.waterIntake" : "common.back")}
+          <TokenPill dashboard />
+          <HudButton
+            tone="water"
+            label={t(pageIndex === 0 ? "today.waterIntake" : "common.back")}
             onPress={() => showPage(pageIndex === 0 ? 1 : 0)}
-            style={({ pressed }) => [
-              darkStyles.waterShortcut,
-              { backgroundColor: theme.today.blueTrack },
-              pressed && darkStyles.quickPressed,
-            ]}
-          >
-            <Ionicons
-              name={pageIndex === 0 ? appIcons.hydration : appIcons.arrowBack}
-              color={theme.today.accentBlue}
-              size={22}
-            />
-          </Pressable>
+            icon={pageIndex === 0 ? <WaterDrop /> :
+              <Ionicons name={appIcons.arrowBack} color={theme.today.accentBlue} size={23} />}
+          />
         </View>
       </View>
       {isLoading ? (
@@ -801,32 +793,20 @@ function CompactStreakPill({
   onPress: () => void;
   streak: LoggingStreak;
 }) {
-  const theme = useAppTheme();
-  const shouldHide = streak.currentStreak === 0 && !streak.isAtRiskToday && !streak.isActiveToday;
-
-  if (shouldHide) {
+  const { t } = useLanguage();
+  if (streak.currentStreak === 0 && !streak.isAtRiskToday && !streak.isActiveToday) {
     return null;
   }
 
+  const unit = t(streak.currentStreak === 1 ? "today.day" : "today.days");
   return (
-    <Pressable
-      accessibilityLabel="Show streak details"
-      accessibilityRole="button"
+    <HudButton
+      tone="streak"
+      label={t("today.streak", { count: streak.currentStreak, unit })}
       onPress={onPress}
-      style={({ pressed }) => [
-        darkStyles.compactStreakPill,
-        {
-          backgroundColor: headerPillColors.streakBg,
-          borderColor: headerPillColors.streakBorder,
-        },
-        pressed && darkStyles.quickPressed,
-      ]}
-    >
-      <MaterialCommunityIcons color={headerPillColors.streakIcon} name="fire" size={18} />
-      <Text style={[darkStyles.compactStreakText, { color: headerPillColors.streakText }]}>
-        {streak.currentStreak}
-      </Text>
-    </Pressable>
+      icon={<StreakFlame />}
+      count={streak.currentStreak}
+    />
   );
 }
 
@@ -1512,23 +1492,19 @@ const darkStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    paddingHorizontal: 20,
+    flexWrap: "wrap",
+    columnGap: 6,
+    paddingHorizontal: 16,
     paddingTop: 4,
     paddingBottom: 6,
-  },
-  waterShortcut: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
   },
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
-    gap: 8,
+    flexWrap: "wrap",
+    gap: 5,
+    maxWidth: "100%",
   },
   headerStatsRow: {
     gap: 0,
@@ -1698,20 +1674,6 @@ const darkStyles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-  },
-  compactStreakPill: {
-    minHeight: 38,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 11,
-  },
-  compactStreakText: {
-    fontSize: 14,
-    fontWeight: "900",
-    lineHeight: 16,
   },
   waterCard: {
     gap: 16,

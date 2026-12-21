@@ -1,3 +1,4 @@
+import { HudButton } from './HudButton';
 import { GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { StarCoin } from '@/src/components/StarCoin';
@@ -164,7 +165,7 @@ export function AppChip({ active = false, children, style, tone = 'neutral' }: A
   );
 }
 
-export function TokenPill() {
+export function TokenPill({ dashboard = false }: { dashboard?: boolean } = {}) {
   const { tokenBalance } = useTokens();
   const { t } = useLanguage();
   const theme = useAppTheme();
@@ -190,21 +191,33 @@ export function TokenPill() {
     };
   }, [pulse, reducedMotion, tokenBalance]);
 
+  const label = t('today.tokens', { count: tokenBalance });
+  const openTokens = () => router.push({ pathname: '/settings', params: { panel: 'tokens' } });
+  const coin = (
+    <Animated.View style={{ transform: [{ scale: pulse }] }}>
+      <StarCoin size={dashboard ? 25 : 28} />
+    </Animated.View>
+  );
+  const plus = (
+    <View style={styles.tokenPlus}>
+      <Ionicons color='#073D2D' name={appIcons.add} size={15} />
+    </View>
+  );
+  if (dashboard) {
+    return <HudButton tone="token" label={label} onPress={openTokens} icon={coin} count={tokenBalance} trailing={plus} />;
+  }
+
   return (
     <Pressable
-      accessibilityLabel={t('today.tokens', { count: tokenBalance })}
+      accessibilityLabel={label}
       accessibilityRole='button'
-      onPress={() => router.push({ pathname: '/settings', params: { panel: 'tokens' } })}
+      onPress={openTokens}
       style={({ pressed }) => [styles.tokenTarget, pressed && styles.tokenPressed]}
     >
       <View style={[styles.tokenBar, { backgroundColor: theme.token.background, borderColor: theme.token.border }]}>
-        <Animated.View style={{ transform: [{ scale: pulse }] }}>
-          <StarCoin />
-        </Animated.View>
+        {coin}
         <Text style={[styles.tokenText, { color: theme.token.text }]}>{tokenBalance}</Text>
-        <View style={styles.tokenPlus}>
-          <Ionicons color='#073D2D' name={appIcons.add} size={15} />
-        </View>
+        {plus}
       </View>
     </Pressable>
   );
