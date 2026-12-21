@@ -23,6 +23,9 @@ export function AccountScreen({ initialName, notice, onStart, onCancel }: Props)
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const firstVisit = initialName === undefined;
+  const normalized = normalizeName(name);
+  const unchanged = !!onCancel && normalized === normalizeName(initialName);
+  const disabled = busy || !supabase || unchanged;
   const size = height < 660 ? 104 : 150;
 
   useEffect(() => {
@@ -35,15 +38,14 @@ export function AccountScreen({ initialName, notice, onStart, onCancel }: Props)
   }, [firstVisit]);
 
   async function run(provider?: Provider) {
-    if (!supabase || inFlight.current) return;
-    const player = normalizeName(name);
-    if (!provider && !player) { setMessage('auth.nameError'); return; }
+    if (!supabase || inFlight.current || (!provider && unchanged)) return;
+    if (!provider && !normalized) { setMessage('auth.nameError'); return; }
     inFlight.current = true;
     setMessage('');
     setBusy(true);
     try {
       if (provider) await socialSignIn(provider);
-      else await onStart(player);
+      else await onStart(normalized);
     } catch (error) {
       setMessage(error instanceof Error && error.message === 'auth.unavailable' ? error.message : 'auth.failed');
     } finally {
@@ -69,24 +71,24 @@ export function AccountScreen({ initialName, notice, onStart, onCancel }: Props)
               style={styles.input} value={name} onChangeText={value => { setName(value); setMessage(''); }}
               accessibilityLabel={t('auth.player')} placeholder={t('auth.player')} placeholderTextColor="#617872"
               editable={!busy} onSubmitEditing={() => run()} />
-            {!!normalizeName(name) && <Ionicons name="checkmark-circle" size={21} color="#157659" />}
+            {!!normalized && !unchanged && <Ionicons name="checkmark-circle" size={21} color="#157659" />}
           </View>
           {!!(message || notice || !supabase) && <Text accessibilityLiveRegion="polite" style={styles.error}>
             {t(message || notice || 'auth.config')}
           </Text>}
-          <Pressable accessibilityRole="button" disabled={busy || !supabase} onPress={() => run()}
-            style={({ pressed }) => [styles.primary, pressed && styles.pressed, !supabase && { opacity: 0.5 }]}>
+          <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{ disabled }} onPress={() => run()}
+            style={({ pressed }) => [styles.primary, pressed && styles.pressed, (unchanged || !supabase) && styles.inactive]}>
             {busy ? <ActivityIndicator color="#422807" /> : <>
-              <Text style={styles.primaryText}>{t(onCancel ? 'auth.saveName' : firstVisit ? 'auth.start' : 'launch.continue')}</Text>
-              <Ionicons name={onCancel ? 'checkmark' : 'arrow-forward'} size={20} color="#422807" />
+              <Text style={[styles.primaryText, unchanged && styles.inactiveText]}>{t(onCancel ? 'auth.saveName' : firstVisit ? 'auth.start' : 'launch.continue')}</Text>
+              {!unchanged && <Ionicons name={onCancel ? 'checkmark' : 'arrow-forward'} size={20} color="#422807" />}
             </>}
           </Pressable>
           {firstVisit && <View style={styles.note}>
-            <Ionicons name="phone-portrait-outline" size={16} color="#49645F" />
+            <Ionicons name="phone-portrait-outline" size={16} color="#BCE3DB" />
             <Text style={styles.copy}>{t('auth.device')}</Text>
           </View>}
           {onCancel && <Pressable accessibilityRole="button" onPress={onCancel} disabled={busy} style={styles.cancel}>
-            <Text style={styles.socialLabel}>{t('common.cancel')}</Text>
+            <Text style={styles.cancelText}>{t('common.cancel')}</Text>
           </Pressable>}
           {providers.length > 0 && <View style={styles.socialRow}>
             {providers.map(provider => (
@@ -114,20 +116,23 @@ const styles = StyleSheet.create({
   ribbon: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rule: { height: 2, width: 28, borderRadius: 2, backgroundColor: '#E9AD42' },
   quest: { fontSize: 18, color: '#FFDC76', fontWeight: '900', letterSpacing: 5, paddingStart: 5 },
-  panel: { width: '100%', maxWidth: 388, padding: 18, gap: 13, borderRadius: 24, backgroundColor: '#FFFCF2',
-    borderWidth: 2, borderBottomWidth: 6, borderColor: '#E8DAB9' },
-  title: { fontSize: 21, fontWeight: '900', color: '#143630', textAlign: 'center' },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderColor: '#D4E1D9',
-    borderRadius: 14, paddingHorizontal: 13, backgroundColor: '#FFFFFF' },
-  focused: { borderColor: '#1D8F72' },
+  panel: { width: '100%', maxWidth: 388, padding: 18, gap: 13, borderRadius: 24, backgroundColor: '#063C43',
+    borderWidth: 2, borderBottomWidth: 6, borderColor: '#3D9489', borderBottomColor: '#022B35' },
+  title: { fontSize: 21, fontWeight: '900', color: '#F1FFF9', textAlign: 'center' },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderColor: '#89C7BB',
+    borderRadius: 14, paddingHorizontal: 13, backgroundColor: '#EDFCF7' },
+  focused: { borderColor: '#FFD56A' },
   input: { flex: 1, minWidth: 0, minHeight: 50, color: '#15312E', fontSize: 16, fontWeight: '600' },
   primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 54, gap: 10,
     borderRadius: 15, borderBottomWidth: 5, borderColor: '#CE7F1F', backgroundColor: '#FFCF59' },
   primaryText: { color: '#422807', fontWeight: '900', fontSize: 17, flexShrink: 1 },
   pressed: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
   note: { flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' },
-  copy: { fontSize: 13, lineHeight: 18, color: '#49645F', flexShrink: 1 },
-  error: { color: '#9F331D', fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  copy: { fontSize: 13, lineHeight: 18, color: '#BCE3DB', flexShrink: 1 },
+  error: { color: '#FFC4A8', fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  inactive: { backgroundColor: '#275A60', borderColor: '#103C42' },
+  inactiveText: { color: '#C5DDDB' },
+  cancelText: { color: '#E3FFF8', fontSize: 15, fontWeight: '800' },
   cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   socialRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   social: { flexGrow: 1, flexBasis: 110, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6,
