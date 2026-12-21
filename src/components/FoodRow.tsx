@@ -1,3 +1,4 @@
+import { MacroBar, macroStats } from "./MacroBar";
 import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useLanguage } from '@/src/context/LanguageContext';
@@ -48,13 +49,7 @@ export function FoodRow({
   const accent = entry.source === "barcode" ? "#4585E7"
     : entry.source === "meal_photo" ? "#1AA982"
     : entry.source === "custom" ? "#9765DA" : "#E6A13C";
-  // Compare energy from macros only. Keep the logged calorie total independent.
-  const nutrients = [
-    { label: "P", value: entry.protein, factor: 4, color: isDark ? "#97C8FF" : "#275FBE" },
-    { label: "C", value: entry.carbs, factor: 4, color: isDark ? "#79E7B6" : "#087454" },
-    { label: "F", value: entry.fat, factor: 9, color: isDark ? "#FFC483" : "#B85A12" },
-  ];
-  const segments = nutrients.filter(({ value }) => Number.isFinite(value) && (value ?? 0) > 0);
+  const nutrients = macroStats(entry, isDark);
   const canSwipeDelete = deleteMode === "swipe" && Boolean(onDelete);
   const canShowActions = deleteMode === "actions" && Boolean(onOpenActions);
   const translateX = useRef(new Animated.Value(0)).current;
@@ -191,13 +186,7 @@ export function FoodRow({
             </View>
             {canShowActions && <View style={styles.menuSpace} />}
           </View>
-          {segments.length > 0 && (
-            <View style={styles.macroBar} accessible={false} testID="food-macro-bar">
-              {segments.map(({ label, value, factor, color }) => (
-                <View key={label} style={{ flex: (value ?? 0) * factor, backgroundColor: color }} />
-              ))}
-            </View>
-          )}
+          <MacroBar nutrients={nutrients} />
           <View style={styles.stats}>
             {nutrients.map(({ label, value, color }) => (
               <Text key={label} style={[styles.statText, { color: theme.text }]}>
@@ -258,7 +247,6 @@ const styles = StyleSheet.create({
   energy: { flexDirection: "row", alignItems: "baseline", gap: 3 },
   calories: { fontSize: 20, fontWeight: "800", fontVariant: ["tabular-nums"] },
   unit: { fontSize: 11, fontWeight: "600" },
-  macroBar: { flexDirection: "row", height: 5, borderRadius: 3, overflow: "hidden", gap: 2 },
   stats: { flexDirection: "row", flexWrap: "wrap", rowGap: 4 },
   statText: { flexGrow: 1, flexBasis: "33%", textAlign: "center", fontSize: 12,
     fontWeight: "600", fontVariant: ["tabular-nums"] },

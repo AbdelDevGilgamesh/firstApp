@@ -1,3 +1,4 @@
+import { MacroBar, macroStats } from '@/src/components/MacroBar';
 import { GameBadge, GameScene, GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { StarCoin } from '@/src/components/StarCoin';
@@ -5095,91 +5096,73 @@ export default function AddFoodScreen() {
   }
 
   if (detailsOpen) {
+    const panel = { backgroundColor: theme.card, borderColor: theme.cardBorder };
+    const stats = macroStats({
+      protein: toNumber(protein), carbs: toNumber(carbs), fat: toNumber(fat),
+    }, theme.isDark);
+    const fields = [
+      ['protein', t('nutrition.protein'), protein, setProtein],
+      ['carbs', t('nutrition.carbs'), carbs, setCarbs],
+      ['fat', t('nutrition.fat'), fat, setFat],
+    ] as const;
+    const hasBase = !manualMode && selectedFood;
     return (
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen tint={activeMode === 'customAi' ? theme.purple : undefined}>
-          <View style={styles.detailsHeader}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={closeDetails}
-              style={({ pressed }) => [
-                styles.closeButton,
-                { backgroundColor: theme.card },
-                pressed && styles.buttonPressed,
-              ]}>
-              <Text style={[styles.closeButtonText, { color: theme.primary }]}>{isEditing ? t('common.cancel') : t('common.back')}</Text>
+        <Screen tint={activeMode === 'customAi' ? theme.purple : theme.primary}>
+          <View style={styles.scanHeaderTopRow}>
+            <Pressable accessibilityRole="button" onPress={closeDetails} style={styles.scanBackButton}>
+              <Ionicons name={appIcons.chevronBack} size={17} color={theme.primary} />
+              <Text style={[styles.scanBackText, { color: theme.primary }]}>
+                {isEditing ? t('common.cancel') : t('common.back')}
+              </Text>
             </Pressable>
+            <Text style={[styles.nutritionSectionTitle, textStyle]}>
+              {manualReviewSource === 'aiFoodEstimate' ? t('food.reviewName') : manualMode ? t('add.addCustom') : t('food.serving')}
+            </Text>
           </View>
 
-          <View style={[styles.card, surfaceStyle]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              {manualMode || manualReviewSource === 'aiFoodEstimate' ?
-                <GameBadge tone="violet" icon={appIcons.edit} size={42} /> :
-                <FoodThumbnail
-                name={name}
-                category={selectedFood?.category}
-                source={editingEntry?.source ?? (manualBarcode ? 'barcode' : selectedFood?.source)}
-                size={44}
-              />}
-              <Text style={[styles.title, textStyle, { flexShrink: 1 }]}>
-                {manualReviewSource === 'aiFoodEstimate' ? t('food.reviewName') : manualMode ? t('add.addCustom') : name}
-              </Text>
+          <View style={[styles.itemPanel, panel]}>
+            <View style={styles.itemLine}>
+              <View style={[styles.itemSlot, { borderColor: theme.primary + '55', backgroundColor: theme.primarySoft }]}>
+                <FoodThumbnail name={name} category={selectedFood?.category}
+                  source={editingEntry?.source ?? (manualBarcode ? 'barcode' : selectedFood?.source)} size={42} />
+              </View>
+              <View style={styles.flexField}>
+                <View style={[styles.itemLine, { borderBottomWidth: 1, borderColor: visibleError('name') ? theme.danger : theme.cardBorder }]}>
+                  <TextInput accessibilityLabel={t('add.foodName')} autoCapitalize="words"
+                    onBlur={() => markVisited('name')} onChangeText={setName}
+                    placeholder={t('add.foodName')} placeholderTextColor={theme.mutedText}
+                    style={[styles.recipeNameInput, textStyle]} value={name} />
+                  <Ionicons name={appIcons.pencil} size={16} color={theme.primary} />
+                </View>
+                {hasBase && (
+                  <Text style={[styles.itemBasis, mutedTextStyle]}>
+                    {selectedFood.baseCalories} kcal / {selectedFood.baseQuantity} {selectedFood.unit}
+                  </Text>
+                )}
+              </View>
             </View>
-            {!manualMode && selectedFood ? (
-              <Text style={[styles.subtitle, mutedTextStyle]}>
-                {selectedFood.baseCalories} cal · base serving {selectedFood.baseQuantity}
-                {selectedFood.unit}
-              </Text>
-            ) : manualReviewSource === 'aiFoodEstimate' ? (
-              <Text style={[styles.subtitle, mutedTextStyle]}>
-                Check and adjust the estimate before saving.
-              </Text>
-            ) : (
-              <Text style={[styles.subtitle, mutedTextStyle]}>{t('food.localHint')}</Text>
-            )}
-
-            <View style={styles.field}>
-              <Text style={[styles.label, textStyle]}>{t('add.foodName')}</Text>
-              <TextInput
-                autoCapitalize="words"
-                onBlur={() => markVisited('name')}
-                onChangeText={setName}
-                placeholder="Food name"
-                placeholderTextColor="#9A9FA6"
-                style={[styles.input, inputStyle, visibleError('name') && styles.inputError]}
-                value={name}
-              />
-              <FieldError message={visibleError('name')} />
-            </View>
-
-            {servingPresets.length > 0 ? (
+            <FieldError message={visibleError('name')} />
+            {manualMode && <Text style={mutedTextStyle}>
+              {manualReviewSource === 'aiFoodEstimate' ? 'Check and adjust the estimate before saving.' : t('food.localHint')}
+            </Text>}
+            {!!servingPresets.length && (
               <View style={styles.field}>
                 <Text style={[styles.label, textStyle]}>{t('add.servings')}</Text>
-                <View style={styles.presets}>
-                  {servingPresets.map((preset) => {
-                    const isSelected = toNumber(quantity) === preset.quantity && unit === preset.unit;
-
+                <View style={styles.itemPresets}>
+                  {servingPresets.map(preset => {
+                    const active = toNumber(quantity) === preset.quantity && unit === preset.unit;
                     return (
-                      <Pressable
-                        accessibilityRole="button"
-                        key={`${preset.label}-${preset.quantity}-${preset.unit}`}
-                        onPress={() => handleServingPreset(preset)}
+                      <Pressable key={preset.label + preset.quantity + preset.unit} accessibilityRole="button"
+                        accessibilityState={{ selected: active }} onPress={() => handleServingPreset(preset)}
                         style={({ pressed }) => [
-                          styles.presetButton,
-                          activeMode === 'customAi'
-                            ? { backgroundColor: isSelected ? theme.actionFill : theme.primarySoft }
-                            : isSelected && styles.presetButtonSelected,
-                          pressed && styles.buttonPressed,
+                          styles.itemPreset, { backgroundColor: active ? theme.actionFill : theme.primarySoft,
+                            borderColor: active ? '#104831' : theme.cardBorder }, pressed && styles.buttonPressed,
                         ]}>
-                        <Text
-                          style={[
-                            styles.presetButtonText,
-                            activeMode === 'customAi'
-                              ? { color: isSelected ? '#FFFFFF' : theme.primary }
-                              : isSelected && styles.presetButtonTextSelected,
-                          ]}>
+                        {active && <Ionicons name="checkmark" size={15} color="#fff" />}
+                        <Text style={[styles.customPresetText, { flexShrink: 1, color: active ? '#fff' : theme.primary }]}>
                           {preset.label}
                         </Text>
                       </Pressable>
@@ -5187,122 +5170,52 @@ export default function AddFoodScreen() {
                   })}
                 </View>
               </View>
-            ) : null}
-
-            <View style={styles.rowFields}>
+            )}
+            <View style={styles.itemLine}>
               <View style={[styles.field, styles.flexField]}>
                 <Text style={[styles.label, textStyle]}>{t('add.quantity')}</Text>
-                <TextInput
-                  inputMode="decimal"
-                  keyboardType="decimal-pad"
-                  onBlur={() => markVisited('quantity')}
-                  onChangeText={handleQuantityChange}
-                  placeholder="100"
-                  placeholderTextColor="#9A9FA6"
-                  style={[
-                    styles.input,
-                    inputStyle,
-                    visibleError('quantity') && styles.inputError,
-                  ]}
-                  value={quantity}
-                />
-                <FieldError message={visibleError('quantity')} />
+                <TextInput accessibilityLabel={t('add.quantity')} inputMode="decimal" keyboardType="decimal-pad"
+                  selectTextOnFocus onBlur={() => markVisited('quantity')}
+                  onChangeText={v => handleQuantityChange(v.replace(',', '.'))}
+                  style={[styles.itemInput, inputStyle, visibleError('quantity') && styles.inputError]} value={quantity} />
               </View>
-              <View style={[styles.field, styles.unitField]}>
+              <View style={[styles.field, styles.flexField]}>
                 <Text style={[styles.label, textStyle]}>{t('add.unit')}</Text>
-                <TextInput
-                  autoCapitalize="none"
-                  onBlur={() => markVisited('unit')}
-                  onChangeText={setUnit}
-                  placeholder="g"
-                  placeholderTextColor="#9A9FA6"
-                  style={[
-                    styles.input,
-                    inputStyle,
-                    visibleError('unit') && styles.inputError,
-                  ]}
-                  value={unit}
-                />
-                <FieldError message={visibleError('unit')} />
+                <TextInput accessibilityLabel={t('add.unit')} autoCapitalize="none" selectTextOnFocus
+                  onBlur={() => markVisited('unit')} onChangeText={setUnit}
+                  style={[styles.itemInput, inputStyle, visibleError('unit') && styles.inputError]} value={unit} />
               </View>
             </View>
+            <FieldError message={visibleError('quantity') ?? visibleError('unit')} />
+          </View>
 
-            <View style={styles.field}>
-                <Text style={[styles.label, textStyle]}>{t('add.calories')}</Text>
-              <TextInput
-                inputMode="numeric"
-                keyboardType="number-pad"
-                onBlur={() => markVisited('calories')}
-                onChangeText={handleCaloriesChange}
-                placeholder="250"
-                placeholderTextColor="#9A9FA6"
-                style={[
-                  styles.input,
-                  inputStyle,
-                  visibleError('calories') && styles.inputError,
-                ]}
-                value={calories}
-              />
-              <FieldError message={visibleError('calories')} />
+          <View style={[styles.itemPanel, panel]}>
+            <View style={styles.itemLine}>
+              <Ionicons name="flame" color={stats[2].color} size={20} />
+              <Text style={[styles.nutritionSectionTitle, styles.flexField, textStyle]}>{t('add.calories')}</Text>
+              <View style={[styles.itemValue, inputStyle, visibleError('calories') && styles.inputError]}>
+                <TextInput accessibilityLabel={t('add.calories')} inputMode="numeric" keyboardType="number-pad"
+                  selectTextOnFocus onBlur={() => markVisited('calories')} onChangeText={handleCaloriesChange}
+                  value={calories} style={[styles.itemEnergy, { color: theme.primary }]} />
+                <Text style={[styles.customPresetText, mutedTextStyle]}>kcal</Text>
+              </View>
             </View>
-
+            <FieldError message={visibleError('calories')} />
+            <MacroBar nutrients={stats} />
             <View style={styles.macroGrid}>
-              <View style={styles.macroField}>
-                <Text style={[styles.label, textStyle]}>{t('nutrition.protein')}</Text>
-                <TextInput
-                  inputMode="decimal"
-                  keyboardType="decimal-pad"
-                  onBlur={() => markVisited('protein')}
-                  onChangeText={setProtein}
-                  placeholder="0"
-                  placeholderTextColor="#9A9FA6"
-                  style={[
-                    styles.input,
-                    inputStyle,
-                    visibleError('protein') && styles.inputError,
-                  ]}
-                  value={protein}
-                />
-                <FieldError message={visibleError('protein')} />
-              </View>
-              <View style={styles.macroField}>
-                <Text style={[styles.label, textStyle]}>{t('nutrition.carbs')}</Text>
-                <TextInput
-                  inputMode="decimal"
-                  keyboardType="decimal-pad"
-                  onBlur={() => markVisited('carbs')}
-                  onChangeText={setCarbs}
-                  placeholder="0"
-                  placeholderTextColor="#9A9FA6"
-                  style={[
-                    styles.input,
-                    inputStyle,
-                    visibleError('carbs') && styles.inputError,
-                  ]}
-                  value={carbs}
-                />
-                <FieldError message={visibleError('carbs')} />
-              </View>
-              <View style={styles.macroField}>
-                <Text style={[styles.label, textStyle]}>{t('nutrition.fat')}</Text>
-                <TextInput
-                  inputMode="decimal"
-                  keyboardType="decimal-pad"
-                  onBlur={() => markVisited('fat')}
-                  onChangeText={setFat}
-                  placeholder="0"
-                  placeholderTextColor="#9A9FA6"
-                  style={[
-                    styles.input,
-                    inputStyle,
-                    visibleError('fat') && styles.inputError,
-                  ]}
-                  value={fat}
-                />
-                <FieldError message={visibleError('fat')} />
-              </View>
+              {fields.map(([field, label, value, update], i) => (
+                <View key={field} style={styles.fieldWithStat}>
+                  <Text style={[styles.customPresetText, { color: stats[i].color }]}>{label}</Text>
+                  <View style={[styles.itemValue, inputStyle, visibleError(field) && styles.inputError]}>
+                    <TextInput accessibilityLabel={label} inputMode="decimal" keyboardType="decimal-pad"
+                      selectTextOnFocus onBlur={() => markVisited(field)} value={value}
+                      onChangeText={v => update(v.replace(',', '.'))} style={[styles.itemStat, textStyle]} />
+                    <Text style={mutedTextStyle}>g</Text>
+                  </View>
+                  <FieldError message={visibleError(field)} />
+                </View>
+              ))}
             </View>
-
             {manualReviewSource === 'aiFoodEstimate' || sugar || salt || saturatedFat ? (
               <View style={styles.macroGrid}>
                 {manualReviewSource === 'aiFoodEstimate' || sugar ? (
@@ -5350,13 +5263,9 @@ export default function AddFoodScreen() {
               </View>
             ) : null}
 
-            <Text style={styles.macroSummary}>
-              P {round(toNumber(protein))}g / C {round(toNumber(carbs))}g / F{' '}
-              {round(toNumber(fat))}g
-            </Text>
-
-            {renderMealLabelSelector()}
-
+          </View>
+          {renderMealLabelSelector()}
+          <View style={styles.recipeSection}>
             {manualMode ? (
               <Pressable
                 accessibilityRole="button"
@@ -5377,7 +5286,7 @@ export default function AddFoodScreen() {
               onPress={handleSave}
               style={({ pressed }) => [
                 styles.button,
-                activeMode === 'customAi' && { backgroundColor: theme.actionFill },
+                { backgroundColor: theme.actionFill },
                 (!hasValidFood || isSaving) && styles.buttonDisabled,
                 pressed && hasValidFood ? styles.buttonPressed : null,
               ]}>
@@ -6998,6 +6907,18 @@ function ScanProductScreen({
 }
 
 const styles = StyleSheet.create({
+  itemPanel: { padding: 13, borderWidth: 1, borderBottomWidth: 3, borderRadius: 18, gap: 11 },
+  itemLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  itemSlot: { width: 54, height: 54, borderWidth: 1, borderBottomWidth: 3, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  itemBasis: { fontSize: 13, fontWeight: '500', marginTop: 4 },
+  itemPresets: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  itemPreset: { flexDirection: 'row', flexGrow: 1, minWidth: 72, minHeight: 44, borderWidth: 1, borderBottomWidth: 3,
+    borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 5 },
+  itemInput: { fontWeight: '600', fontSize: 16, paddingHorizontal: 12, minHeight: 44, borderWidth: 1, borderRadius: 12 },
+  itemValue: { flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderRadius: 12, paddingHorizontal: 8 },
+  itemEnergy: { minHeight: 44, padding: 0, width: 68, fontSize: 21, fontWeight: '800', textAlign: 'center' },
+  itemStat: { minHeight: 44, minWidth: 0, padding: 0, flex: 1, fontSize: 16, fontWeight: '700' },
+  fieldWithStat: { flex: 1, minWidth: 0, gap: 5 },
   customIdentity: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderRadius: 18 },
   customGlyph: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   customServing: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingVertical: 2 },
