@@ -4,7 +4,7 @@ import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '@/src/theme/appTheme';
 import { FoodEntry } from '@/src/types';
@@ -29,6 +29,8 @@ export function FoodActionSheet({
   const theme = useAppTheme();
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
+  const portion = entry?.quantity || (entry?.quantityValue ? [entry.quantityValue, entry.unit].join(' ') : '');
+  const summary = [portion, entry && entry.calories + ' kcal'].filter(Boolean).join(' · ');
 
   return (
     <Modal animationType="fade" transparent visible={visible} onRequestClose={onCancel}>
@@ -43,21 +45,27 @@ export function FoodActionSheet({
             },
           ]}>
           <View style={styles.handle} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <FoodIcon name={entry?.name ?? ''} source={entry?.source} size={36} />
-            <Text style={[styles.title, { color: theme.text, flexShrink: 1 }]} numberOfLines={1}>
-              {entry?.name ?? t('add.foodName')}
-            </Text>
-          </View>
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('food.options')}</Text>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <FoodIcon name={entry?.name ?? ''} source={entry?.source} size={46} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={[styles.title, { color: theme.text, flexShrink: 1 }]} numberOfLines={2}>
+                  {entry?.name ?? t('add.foodName')}
+                </Text>
+                <Text style={[styles.subtitle, { color: theme.mutedText }]}>
+                  {summary}
+                </Text>
+              </View>
+            </View>
 
-          <View style={styles.actions}>
-            <ActionRow icon={appIcons.edit} label={t('common.edit')} onPress={() => entry && onEdit(entry)} />
-            {onDuplicate ? (
-              <ActionRow icon={appIcons.duplicate} label={t('food.duplicate')} onPress={() => entry && onDuplicate(entry)} />
-            ) : null}
+            <View style={styles.actions}>
+              <ActionRow icon={appIcons.edit} label={t('common.edit')} onPress={() => entry && onEdit(entry)} />
+              {onDuplicate ? (
+                <ActionRow icon={appIcons.duplicate} label={t('food.duplicate')} onPress={() => entry && onDuplicate(entry)} />
+              ) : null}
+            </View>
             <ActionRow danger icon={appIcons.deleteItem} label={t('common.delete')} onPress={() => entry && onDelete(entry)} />
-          </View>
+          </ScrollView>
 
           <Pressable
             accessibilityRole="button"
@@ -84,7 +92,8 @@ function ActionRow({ danger, icon, label, onPress }: { icon: React.ComponentProp
       onPress={onPress}
       style={({ pressed }) => [
         styles.actionRow,
-        { borderColor: theme.cardBorder },
+        { borderColor: danger ? theme.danger + '44' : theme.cardBorder,
+          backgroundColor: danger ? (theme.isDark ? '#3D202B' : '#FFF2F3') : theme.background },
         pressed && styles.pressed,
       ]}>
       <GameBadge icon={icon} size={31} tone={danger ? "rose" : icon === appIcons.edit ? "blue" : "green"} />
@@ -100,6 +109,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.48)',
   },
   sheet: {
+    maxHeight: '90%',
     gap: 8,
     borderTopWidth: 1,
     borderTopLeftRadius: 24,
@@ -116,27 +126,27 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   title: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '700',
   },
   subtitle: {
     fontSize: 13,
     fontWeight: '700',
-    marginBottom: 8,
   },
   actions: {
-    overflow: 'hidden',
+    gap: 8,
     borderRadius: 14,
   },
   actionRow: {
-    minHeight: 52,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderBottomWidth: 1,
+    borderWidth: 1, borderBottomWidth: 3, borderRadius: 16, paddingVertical: 8,
     paddingHorizontal: 14,
   },
   actionText: {
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: '700',
   },

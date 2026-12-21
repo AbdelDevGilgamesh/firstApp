@@ -197,7 +197,7 @@ export function SearchFoodBottomSheet({
             style={[
               styles.sheet,
               {
-                backgroundColor: theme.card,
+                backgroundColor: theme.background,
                 borderColor: theme.cardBorder,
                 paddingBottom: Math.max(insets.bottom, 14) + 12,
                 transform: [{ translateY }],
@@ -279,15 +279,15 @@ export function SearchFoodBottomSheet({
                       onPress={() => setSelectedCategory(category)}
                       style={({ pressed }) => [
                         styles.categoryChip,
-                        { backgroundColor: isSelected ? theme.primary : theme.chipBackground },
+                        { backgroundColor: isSelected ? '#245ED2' : theme.isDark ? '#1A334B' : '#E7F0FF' },
                         pressed && styles.pressed,
                       ]}>
-                      <CategoryIcon category={category} color={isSelected ? theme.onPrimary : theme.primary} />
+                      <CategoryIcon category={category} color={isSelected ? '#FFFFFF' : theme.isDark ? '#98C6FF' : '#2058BD'} />
                       <Text
                         numberOfLines={1}
                         style={[
                           styles.categoryText,
-                          { color: isSelected ? theme.onPrimary : theme.mutedText },
+                          { color: isSelected ? '#FFFFFF' : theme.text },
                         ]}>
                         {category}
                       </Text>
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
   },
   dragHandleZone: {
-    minHeight: 40,
+    minHeight: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
   },
   categoryWrap: {
     flexShrink: 0,
-    marginBottom: 14,
+    marginBottom: 4,
   },
   categoryChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 24 },
   categoryText: designTypography.label,
@@ -400,6 +400,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   resultsContent: {
+    gap: 9,
     paddingTop: 2,
   },
   emptyState: {

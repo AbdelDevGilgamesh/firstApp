@@ -2,7 +2,6 @@ import { GameBadge } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { FoodThumbnail, MacroBadgeGroup } from '@/src/components/FoodVisuals';
 import { useLanguage } from '@/src/context/LanguageContext';
-import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -25,112 +24,54 @@ export function FoodBrowseCard({
 }: FoodBrowseCardProps) {
   const theme = useAppTheme();
   const { t } = useLanguage();
-  const calorieColor = theme.today.caloriesGreen;
+  const blue = theme.isDark ? '#94C3FF' : '#2058BD';
+  const tint = theme.isDark ? '#1A334B' : '#EEF5FF';
 
   return (
-    <PressableScale
-      accessibilityRole="button"
-      onPress={() => onPress(food)}
-      scaleTo={0.985}
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.card,
-          borderColor: theme.cardBorder,
-        },
-      ]}>
-      <FoodThumbnail name={food.name} source={food.source} category={food.category} size={48} />
-
-      <View style={styles.content}>
-        <Text ellipsizeMode="tail" numberOfLines={2} style={[styles.name, { color: theme.text }]}>
-          {food.name}
-        </Text>
-        <Text style={[styles.meta, { color: theme.mutedText }]}>
-          {food.category} · {food.baseQuantity}
-          {food.unit}
-        </Text>
-        <MacroBadgeGroup food={food} />
-      </View>
-
-      <View style={styles.trailing}>
-        <View style={styles.calorieBlock}>
-          <Text style={[styles.calories, { color: calorieColor }]}>{food.baseCalories}</Text>
-          <Text style={[styles.calorieLabel, { color: theme.mutedText }]}>cal</Text>
+    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+      <PressableScale accessibilityRole="button" onPress={() => onPress(food)} scaleTo={0.985}
+        style={styles.summary}>
+        <FoodThumbnail name={food.name} source={food.source} category={food.category} size={42} />
+        <View style={styles.content}>
+          <Text numberOfLines={2} style={[styles.name, { color: theme.text }]}>{food.name}</Text>
+          <Text numberOfLines={1} style={[styles.meta, { color: theme.mutedText }]}>
+            {food.baseQuantity} {food.unit}{food.category ? ' · ' + food.category : ''}
+          </Text>
         </View>
-
-        <View style={styles.actionRow}>
-          <PressableScale
-            accessibilityLabel={t(isFavorite ? 'food.unstar' : 'food.star')}
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={(event) => {
-              event.stopPropagation();
-              onToggleFavorite(food);
-            }}
-            scaleTo={0.9}
-            style={[
-              styles.favoriteButton,
-              {
-                backgroundColor: isFavorite ? theme.warningSoft : 'transparent',
-                borderColor: isFavorite ? theme.warning : theme.cardBorder,
-              },
-            ]}>
-            <Ionicons
-              color={isFavorite ? theme.warning : theme.mutedText}
-              name={isFavorite ? appIcons.saved : appIcons.saveFavorite}
-              size={20}
-            />
-          </PressableScale>
-
-          <GameBadge icon={appIcons.add} tone="blue" size={38} />
+        <View style={[styles.energy, { backgroundColor: tint }]}>
+          <Text style={[styles.calories, { color: blue }]}>{food.baseCalories}</Text>
+          <Text style={[styles.unit, { color: blue }]}>kcal</Text>
         </View>
+      </PressableScale>
+      <View style={styles.footer}>
+        <View style={{ flex: 1 }}><MacroBadgeGroup food={food} /></View>
+        <PressableScale accessibilityRole="button" accessibilityState={{ selected: isFavorite }}
+          accessibilityLabel={t(isFavorite ? 'food.unstar' : 'food.star')}
+          onPress={() => onToggleFavorite(food)} scaleTo={0.9} style={styles.control}>
+          <View style={[styles.star, { backgroundColor: isFavorite ? theme.warningSoft : theme.chipBackground }]}>
+            <Ionicons color={isFavorite ? theme.warning : theme.mutedText}
+              name={isFavorite ? appIcons.saved : appIcons.saveFavorite} size={20} />
+          </View>
+        </PressableScale>
+        <PressableScale accessibilityRole="button" accessibilityLabel={t('add.title') + ', ' + food.name}
+          onPress={() => onPress(food)} style={styles.control}>
+          <GameBadge icon={appIcons.add} tone="blue" size={36} />
+        </PressableScale>
       </View>
-    </PressableScale>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { ...softShadow, flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderWidth: 1, borderRadius: 20, padding: 12 },
-  content: {
-    flex: 1,
-    gap: 4,
-    minWidth: 0,
-  },
-  name: { ...designTypography.bodyStrong, fontWeight: '700' },
-  meta: designTypography.caption,
-  trailing: { minWidth: 92, alignItems: 'flex-end', gap: 4 },
-  calorieBlock: {
-    alignItems: 'flex-end',
-  },
-  calories: designTypography.metric,
-  calorieLabel: {
-    marginTop: -2,
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  favoriteButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: 21,
-  },
-  addButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 21,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 2,
-  },
+  card: { borderWidth: 1, borderBottomWidth: 3, borderRadius: 19, paddingHorizontal: 12, paddingBottom: 6 },
+  summary: { flexDirection: 'row', alignItems: 'center', paddingTop: 11, paddingBottom: 4, gap: 10 },
+  content: { flex: 1, gap: 3 },
+  name: { fontSize: 16, fontWeight: '800' },
+  meta: { fontSize: 13, fontWeight: '500' },
+  energy: { minWidth: 56, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 13, alignItems: 'center' },
+  calories: { fontSize: 19, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  unit: { fontSize: 11, fontWeight: '700' },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  control: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  star: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
 });

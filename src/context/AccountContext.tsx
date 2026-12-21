@@ -122,11 +122,10 @@ export function AccountGate({ children }: PropsWithChildren) {
   }
 
   if (session !== undefined && !id) return <AccountScreen notice={notice} onStart={startPlayer} />;
-  if (id && (status === 'ready' || status === 'setup') && (!name || editing)) {
+  if (id && (status === 'ready' || status === 'setup') && !name) {
     return <AccountScreen key={id} initialName={name} onStart={async value => {
       setName(await savePlayerName(id, value));
-      setEditing(false);
-    }} onCancel={name ? () => setEditing(false) : undefined} />;
+    }} />;
   }
   if (!id || status === 'loading' || status === 'error') return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, backgroundColor: '#002338' }}>
@@ -142,6 +141,12 @@ export function AccountGate({ children }: PropsWithChildren) {
       name, device, linked: !!linked, reloadAccount, editName: () => setEditing(true), onboarding: status === 'setup', complete: () => setStatus('ready'), signOut,
     }}>
       {children}
+      {editing && !linked && (
+        <AccountScreen initialName={name} onCancel={() => setEditing(false)} onStart={async value => {
+          setName(await savePlayerName(id, value));
+          setEditing(false);
+        }} />
+      )}
     </AccountContext.Provider>
   );
 }
