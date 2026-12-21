@@ -1,4 +1,3 @@
-import { GameBadge } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 import { FoodIcon } from '@/src/icons/FoodIcon';
 import { useLanguage } from '@/src/context/LanguageContext';
@@ -45,9 +44,9 @@ export function FoodActionSheet({
             },
           ]}>
           <View style={styles.handle} />
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <FoodIcon name={entry?.name ?? ''} source={entry?.source} size={46} />
+              <FoodIcon name={entry?.name ?? ''} source={entry?.source} size={50} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={[styles.title, { color: theme.text, flexShrink: 1 }]} numberOfLines={2}>
                   {entry?.name ?? t('add.foodName')}
@@ -59,45 +58,53 @@ export function FoodActionSheet({
             </View>
 
             <View style={styles.actions}>
-              <ActionRow icon={appIcons.edit} label={t('common.edit')} onPress={() => entry && onEdit(entry)} />
+              <ActionRow icon="pencil-outline" label={t('common.edit')} onPress={() => entry && onEdit(entry)} />
               {onDuplicate ? (
-                <ActionRow icon={appIcons.duplicate} label={t('food.duplicate')} onPress={() => entry && onDuplicate(entry)} />
+                <ActionRow icon="copy-outline" label={t('food.duplicate')} onPress={() => entry && onDuplicate(entry)} />
               ) : null}
             </View>
-            <ActionRow danger icon={appIcons.deleteItem} label={t('common.delete')} onPress={() => entry && onDelete(entry)} />
           </ScrollView>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={onCancel}
-            style={({ pressed }) => [
-              styles.cancelButton,
-              { backgroundColor: theme.chipBackground },
-              pressed && styles.pressed,
-            ]}>
-            <Text style={[styles.cancelText, { color: theme.text }]}>{t('common.cancel')}</Text>
-          </Pressable>
+          <View style={[styles.footer, { borderTopColor: theme.cardBorder }]}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => entry && onDelete(entry)}
+              style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}>
+              <Ionicons name="trash-outline" size={23} color={theme.danger} />
+              <Text style={[styles.actionText, { color: theme.danger }]}>{t('common.delete')}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onCancel}
+              style={({ pressed }) => [
+                styles.cancelButton,
+                { backgroundColor: theme.actionFill },
+                pressed && styles.pressed,
+              ]}>
+              <Text style={styles.cancelText}>{t('common.cancel')}</Text>
+            </Pressable>
+          </View>
         </Pressable>
       </Pressable>
     </Modal>
   );
 }
 
-function ActionRow({ danger, icon, label, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; danger?: boolean; label: string; onPress: () => void }) {
+function ActionRow({ icon, label, onPress }: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  onPress: () => void;
+}) {
   const theme = useAppTheme();
 
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.actionRow,
-        { borderColor: danger ? theme.danger + '44' : theme.cardBorder,
-          backgroundColor: danger ? (theme.isDark ? '#3D202B' : '#FFF2F3') : theme.background },
-        pressed && styles.pressed,
-      ]}>
-      <GameBadge icon={icon} size={31} tone={danger ? "rose" : icon === appIcons.edit ? "blue" : "green"} />
-      <Text style={[styles.actionText, { color: danger ? theme.danger : theme.text }]}>{label}</Text>
+      style={({ pressed }) => [styles.actionRow, pressed && { backgroundColor: theme.primarySoft }]}>
+      <Ionicons name={icon} size={23} color={theme.primary} />
+      <Text style={[styles.actionText, { flex: 1, color: theme.text }]}>{label}</Text>
+      <Ionicons name={appIcons.chevronForward} size={19} color={theme.mutedText} />
     </Pressable>
   );
 }
@@ -125,43 +132,28 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(148, 163, 184, 0.55)',
     marginBottom: 8,
   },
-  title: {
-    fontSize: 19,
-    fontWeight: '700',
-  },
-  subtitle: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  actions: {
-    gap: 8,
-    borderRadius: 14,
-  },
+  content: { gap: 14 },
+  title: { fontSize: 20, fontWeight: '800' },
+  subtitle: { fontSize: 14, fontWeight: '600' },
+  actions: { gap: 2 },
   actionRow: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderWidth: 1, borderBottomWidth: 3, borderRadius: 16, paddingVertical: 8,
-    paddingHorizontal: 14,
+    minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 14,
+    paddingVertical: 9, paddingHorizontal: 6, borderRadius: 12,
   },
-  actionText: {
-    flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '700',
+  actionText: { flexShrink: 1, fontSize: 17, fontWeight: '700' },
+  footer: {
+    borderTopWidth: 1, paddingTop: 14, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', gap: 12,
+  },
+  deleteButton: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48,
+    paddingHorizontal: 6, flexShrink: 1,
   },
   cancelButton: {
-    minHeight: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-    marginTop: 8,
+    minHeight: 46, minWidth: 100, maxWidth: '48%', paddingHorizontal: 18, paddingVertical: 8,
+    alignItems: 'center', justifyContent: 'center', borderRadius: 17,
+    borderBottomWidth: 3, borderBottomColor: '#0C5036',
   },
-  cancelText: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  cancelText: { fontSize: 16, fontWeight: '800', color: '#FFFFFF', textAlign: 'center' },
+  pressed: { opacity: 0.76 },
 });
