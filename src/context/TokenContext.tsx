@@ -11,11 +11,11 @@ import {
 } from 'react';
 
 import { isSupabaseConfigured } from '@/src/lib/supabase';
-import { changeWallet, readWallet } from '@/src/services/tokenDbService';
+import { changeWallet, readWallet, claimStreakReward } from '@/src/services/tokenDbService';
 
 export type TokenTransaction = {
   id: string;
-  type: 'initial' | 'spend' | 'purchase_test';
+  type: 'initial' | 'spend' | 'purchase_test' | 'badge_reward';
   amount: number;
   reason: string;
   createdAt: string;
@@ -31,6 +31,7 @@ type SpendReason =
   | 'internet_product_lookup';
 
 type TokenContextValue = {
+  claimBadge: (days: number) => Promise<number | null>;
   walletReady: boolean;
   guestLost: boolean;
   retryWallet: () => void;
@@ -223,6 +224,23 @@ export function TokenProvider({ children }: PropsWithChildren) {
     }
   }
 
+  // A zero reward means another request already collected this badge.
+  async function claimBadge(days: number): Promise<number | null> {
+    if (!ready || busy.current || isLoading) return null;
+    busy.current = true;
+    try {
+      const result = await claimStreakReward(days);
+      if (!result) return null;
+      const item = mapDbTransaction(result.transaction);
+      await commit(result.balance, [item, ...current.current.history.filter(t => t.id !== item.id)]);
+      return result.credited ? item.amount : 0;
+    } catch {
+      return null;
+    } finally {
+      busy.current = false;
+    }
+  }
+
   async function addTokens(amount: number) {
     if (!isSupabaseConfigured && (amount === 300 || amount === 600)) {
       if (!ready || busy.current) return false;
@@ -246,6 +264,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
 
   const value = useMemo(
     () => ({
+      claimBadge,
       walletReady: ready,
       guestLost,
       retryWallet: () => { setIsLoading(true); retry(n => n + 1); },

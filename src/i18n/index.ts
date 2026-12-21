@@ -13,6 +13,9 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'profile.claim': 'Claim',
+  'profile.claimed': 'Claimed',
+  'profile.failed': 'Couldn’t verify the reward. Sync your meals and try again.',
   'profile.open': 'Profile and badges',
   'profile.badges': 'Streak badges',
   'profile.best': 'Best streak',
@@ -531,6 +534,9 @@ const en: TranslationMap = {
 };
 
 const fr: TranslationMap = {
+  'profile.claim': 'Recevoir',
+  'profile.claimed': 'Reçu',
+  'profile.failed': 'Synchronisez vos repas et réessayez.',
   'profile.open': 'Profil et badges',
   'profile.badges': 'Badges de série',
   'profile.best': 'Record',
@@ -801,6 +807,9 @@ const fr: TranslationMap = {
 };
 
 const es: TranslationMap = {
+  'profile.claim': 'Recibir',
+  'profile.claimed': 'Recibido',
+  'profile.failed': 'Sincroniza tus comidas e inténtalo de nuevo.',
   'profile.open': 'Perfil e insignias',
   'profile.badges': 'Insignias de racha',
   'profile.best': 'Mejor racha',
@@ -1054,6 +1063,9 @@ const es: TranslationMap = {
 };
 
 const ar: TranslationMap = {
+  'profile.claim': 'استلم',
+  'profile.claimed': 'تم الاستلام',
+  'profile.failed': 'زامن وجباتك وحاول مرة أخرى.',
   'profile.open': 'الملف الشخصي والشارات',
   'profile.badges': 'شارات الاستمرارية',
   'profile.best': 'أفضل سلسلة',
@@ -1307,6 +1319,9 @@ const ar: TranslationMap = {
 };
 
 const zh: TranslationMap = {
+  'profile.claim': '领取',
+  'profile.claimed': '已领取',
+  'profile.failed': '请同步餐食后重试。',
   'profile.open': '个人资料和徽章',
   'profile.badges': '连续记录徽章',
   'profile.best': '最长连续天数',
@@ -1560,6 +1575,9 @@ const zh: TranslationMap = {
 };
 
 const pt: TranslationMap = {
+  'profile.claim': 'Receber',
+  'profile.claimed': 'Recebido',
+  'profile.failed': 'Sincronize suas refeições e tente novamente.',
   'profile.open': 'Perfil e medalhas',
   'profile.badges': 'Medalhas de sequência',
   'profile.best': 'Recorde',
@@ -1813,6 +1831,9 @@ const pt: TranslationMap = {
 };
 
 const de: TranslationMap = {
+  'profile.claim': 'Abholen',
+  'profile.claimed': 'Abgeholt',
+  'profile.failed': 'Synchronisiere deine Mahlzeiten und versuche es erneut.',
   'profile.open': 'Profil und Abzeichen',
   'profile.badges': 'Serienabzeichen',
   'profile.best': 'Beste Serie',

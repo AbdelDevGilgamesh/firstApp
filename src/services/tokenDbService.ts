@@ -34,3 +34,12 @@ export async function changeWallet(action: string, key: string) {
   }
   return null;
 }
+
+export async function claimStreakReward(days: number) {
+  const profile = await loadProfileId();
+  if (!supabase || !profile) return null;
+  const { data, error } = await supabase.rpc('cq_claim_badge', { p_profile: profile, p_days: days });
+  if (error || !Number.isSafeInteger(data?.balance) || data?.transaction?.type !== 'badge_reward'
+    || !data.transaction.id || typeof data.credited !== 'boolean') return null;
+  return data;
+}

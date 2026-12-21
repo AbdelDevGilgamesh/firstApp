@@ -1,5 +1,9 @@
+import { useState } from 'react';
+import { useTokens } from '@/src/context/TokenContext';
+import { useToast } from '@/src/context/ToastContext';
+import { StarCoin } from './StarCoin';
 import { Ionicons } from '@expo/vector-icons';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAccount } from '@/src/context/AccountContext';
 import { useCalories } from '@/src/context/CalorieContext';
@@ -8,15 +12,15 @@ import { useAppTheme } from '@/src/theme/appTheme';
 import { GameScene } from './GameKit';
 
 const milestones = [
-  [1, 'leaf', '#148360'],
-  [3, 'flame', '#D8591B'],
-  [7, 'star', '#2568C9'],
-  [14, 'flash', '#7142C1'],
-  [30, 'diamond', '#087993'],
-  [100, 'trophy', '#AE5D09'],
+  [1, 2, 'leaf', '#148360'],
+  [3, 3, 'flame', '#D8591B'],
+  [7, 5, 'star', '#2568C9'],
+  [14, 10, 'flash', '#7142C1'],
+  [30, 20, 'diamond', '#087993'],
+  [100, 50, 'trophy', '#AE5D09'],
 ] as const;
 
-function Medal({ item: [, icon, color], earned }: { item: typeof milestones[number]; earned: boolean }) {
+function Medal({ item: [, , icon, color], earned }: { item: typeof milestones[number]; earned: boolean }) {
   const { isDark } = useAppTheme();
   const rim = earned ? '#FFCC59' : isDark ? '#536174' : '#C6CDD0';
   return (
@@ -44,10 +48,27 @@ export function ProfilePage({ details }: { details: [string, string | number | u
   const card = [styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }];
   const ink = { color: theme.text };
   const muted = { color: theme.mutedText };
-  const next = milestones.find(([days]) => days > longestStreak)?.[0];
+  const { claimBadge, transactions, walletReady, retryWallet, isLoading, tokenBalance } = useTokens();
+  const { showToast } = useToast();
+  const [pending, setPending] = useState<number | null>(null);
+  const claimed = new Set(transactions.filter(tx => tx.type === 'badge_reward').map(tx => parseInt(tx.reason, 10)));
+  const best = Math.max(longestStreak, ...Array.from(claimed).filter(day => milestones.some(([d]) => d === day)));
+  const next = milestones.find(([days]) => days > best)?.[0];
+
+  async function collect(days: number) {
+    if (pending !== null) return;
+    setPending(days);
+    const amount = await claimBadge(days);
+    setPending(null);
+    if (amount === null) {
+      showToast({ title: t('profile.failed') });
+    } else {
+      showToast({ type: 'success', title: amount ? '+' + amount + ' ' + t('settings.tokens') : t('profile.claimed') });
+    }
+  }
   const stats = [
     [t('settings.dailyStreak'), currentStreak],
-    [t('profile.best'), longestStreak],
+    [t('profile.best'), best],
     [t('history.logged'), new Set(entries.map(e => e.date || e.createdAt.slice(0, 10))).size],
   ] as const;
   return (
@@ -78,23 +99,53 @@ export function ProfilePage({ details }: { details: [string, string | number | u
       <View style={[...card, styles.section]}>
         <View style={styles.row}>
           <Text accessibilityRole="header" style={[styles.title, ink]}>{t('profile.badges')}</Text>
+          <View style={{flexDirection: 'row', alignItems: 'center', gap: 5}}>
+            <StarCoin size={21} />
+            <Text style={[styles.value, ink]}>{tokenBalance}</Text>
+          </View>
+        </View>
+        <View style={styles.row}>
+          <Text style={[styles.caption, muted]}>{t('profile.earned')}</Text>
           <Text style={[styles.value, {color: theme.isDark ? '#CAB3FF' : '#6840AE'}]}>
-            {milestones.filter(([days]) => days <= longestStreak).length} / {milestones.length}
+            {milestones.filter(([days]) => days <= best).length} / {milestones.length}
           </Text>
         </View>
         <View style={styles.grid}>
           {milestones.map(item => {
-            const days = item[0];
-            const earned = days <= longestStreak;
+            const [days, reward] = item;
+            const done = claimed.has(days);
+            const earned = days <= best;
+            const available = earned && !done;
             const label = days + ' ' + t(days === 1 ? 'today.day' : 'today.days');
+            const status = t(done ? 'profile.claimed' : earned ? 'profile.claim' : 'profile.locked');
             return (
-              <View key={days} accessible accessibilityLabel={label + ', ' + t(earned ? 'profile.earned' : 'profile.locked')} style={styles.slot}>
+              <Pressable key={days} accessibilityRole={available ? 'button' : 'text'}
+                accessibilityLabel={[label, status, reward, t('settings.tokens')].join(', ')}
+                disabled={!available || pending !== null || !walletReady || isLoading}
+                onPress={() => collect(days)}
+                style={({pressed}) => [styles.slot, pressed && {opacity: 0.7}]}>
                 <Medal item={item} earned={earned} />
                 <Text style={[styles.caption, earned ? ink : muted]}>{label}</Text>
-              </View>
+                <View style={[styles.prize, available && styles.claim]}>
+                  {pending === days ? <ActivityIndicator size="small" color="#492A07" /> : done ?
+                    <Text style={[styles.caption, {color: theme.primary}]}>{status}</Text> :
+                    <>
+                      {available && <Text style={[styles.caption, {color: '#492A07'}]}>{status}</Text>}
+                      <View style={{flexDirection: 'row', alignItems: 'center', gap: 2}}>
+                        <StarCoin size={16} />
+                        <Text style={[styles.caption, available ? {color: '#492A07'} : muted]}>{reward}</Text>
+                      </View>
+                    </>}
+                </View>
+              </Pressable>
             );
           })}
         </View>
+        {!walletReady && !isLoading && (
+          <Pressable accessibilityRole="button" onPress={retryWallet} style={{padding: 10}}>
+            <Text style={[styles.caption, ink]}>{t('settings.tokens')} · {t('common.retry')}</Text>
+          </Pressable>
+        )}
         {next && <View style={{gap: 8}}>
           <View style={styles.row}>
             <Text style={[styles.value, ink]}>{t('profile.next')}</Text>
@@ -134,6 +185,9 @@ const styles = StyleSheet.create({
   row: {flexDirection: 'row', gap: 10, justifyContent: 'space-between', alignItems: 'center'},
   title: {fontSize: 19, fontWeight: '900', flexShrink: 1},
   grid: {flexDirection: 'row', flexWrap: 'wrap', rowGap: 14},
+  prize: {minHeight: 32, paddingHorizontal: 4, paddingVertical: 3, borderRadius: 12, flexDirection: 'row',
+    flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', maxWidth: '100%', gap: 3},
+  claim: {backgroundColor: '#FFDA71', borderBottomWidth: 3, borderBottomColor: '#CF861D'},
   slot: {width: '33.33%', alignItems: 'center', gap: 5},
   medal: {width: 60, height: 64, alignItems: 'center', justifyContent: 'center', paddingBottom: 6},
   indicator: {position: 'absolute', bottom: 3, right: 0, width: 19, height: 19,
