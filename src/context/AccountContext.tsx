@@ -1,6 +1,6 @@
 import { savePlayerName, startPlayer } from '@/src/services/player';
 import type { Session } from '@supabase/supabase-js';
-import { createContext, useContext, useEffect, useLayoutEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { AccountScreen } from '@/src/components/AccountScreen';
@@ -12,7 +12,7 @@ import { readLinkedProfile } from '@/src/services/deviceLink';
 import { clearProfile, setLinkedProfileForSession } from '@/src/services/sessionProfile';
 import { useLanguage } from './LanguageContext';
 
-type Account = { linked: boolean; reloadAccount: () => void; name: string; device: boolean; editName: () => void; onboarding: boolean; complete: () => void; signOut: () => Promise<void> };
+type Account = { nameEditor: ReactNode; linked: boolean; reloadAccount: () => void; name: string; device: boolean; editName: () => void; onboarding: boolean; complete: () => void; signOut: () => Promise<void> };
 const AccountContext = createContext<Account | null>(null);
 
 export function useAccount() {
@@ -141,15 +141,15 @@ export function AccountGate({ children, onLoadingChange }: PropsWithChildren<{ o
   );
   return (
     <AccountContext.Provider key={id} value={{
-      name, device, linked: !!linked, reloadAccount, editName: () => setEditing(true), onboarding: status === 'setup', complete: () => setStatus('ready'), signOut,
-    }}>
-      {children}
-      {editing && !linked && (
+      nameEditor: editing && !linked && (
         <AccountScreen initialName={name} onCancel={() => setEditing(false)} onStart={async value => {
           setName(await savePlayerName(id, value));
           setEditing(false);
         }} />
-      )}
+      ),
+      name, device, linked: !!linked, reloadAccount, editName: () => setEditing(true), onboarding: status === 'setup', complete: () => setStatus('ready'), signOut,
+    }}>
+      {children}
     </AccountContext.Provider>
   );
 }

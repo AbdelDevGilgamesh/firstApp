@@ -65,7 +65,7 @@ function RootLayoutNav() {
 }
 
 function ThemedStack() {
-  const { onboarding } = useAccount();
+  const { onboarding, nameEditor } = useAccount();
   const theme = useAppTheme();
   const base = theme.isDark ? DarkTheme : DefaultTheme;
   const colors = {
@@ -88,6 +88,7 @@ function ThemedStack() {
               <Stack.Screen name="setup" options={{ headerShown: false, gestureEnabled: false }} />
             </Stack.Protected>
           </Stack>
+          {nameEditor}
         </AppDialogProvider>
       </ToastProvider>
     </ThemeProvider>

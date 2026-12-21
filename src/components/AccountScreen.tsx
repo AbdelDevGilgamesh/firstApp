@@ -4,16 +4,23 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressa
 import { useLanguage } from '@/src/context/LanguageContext';
 import { supabase } from '@/src/lib/supabase';
 import { enabledProviders, socialSignIn, type Provider } from '@/src/services/accountAuth';
+import { useAppTheme } from '@/src/theme/appTheme';
+import { GameTitle } from './GameKit';
 import { normalizeName } from '@/src/services/player';
 
 type Props = {
   initialName?: string;
   notice?: string;
   onStart: (name: string) => Promise<void>;
-  onCancel?: () => void;
 };
 
-export function AccountScreen({ initialName, notice, onStart, onCancel }: Props) {
+type EditorProps = Props & { initialName: string; onCancel: () => void };
+
+export function AccountScreen(props: Props | EditorProps) {
+  return 'onCancel' in props ? <NameEditor {...props} /> : <SignIn {...props} />;
+}
+
+function SignIn({ initialName, notice, onStart }: Props) {
   const { t } = useLanguage();
   const { height } = useWindowDimensions();
   const [name, setName] = useState(initialName ?? '');
@@ -24,8 +31,7 @@ export function AccountScreen({ initialName, notice, onStart, onCancel }: Props)
   const inFlight = useRef(false);
   const firstVisit = initialName === undefined;
   const normalized = normalizeName(name);
-  const unchanged = !!onCancel && normalized === normalizeName(initialName);
-  const disabled = busy || !supabase || unchanged;
+  const disabled = busy || !supabase;
   const size = height < 660 ? 104 : 150;
 
   useEffect(() => {
@@ -38,7 +44,7 @@ export function AccountScreen({ initialName, notice, onStart, onCancel }: Props)
   }, [firstVisit]);
 
   async function run(provider?: Provider) {
-    if (!supabase || inFlight.current || (!provider && unchanged)) return;
+    if (!supabase || inFlight.current) return;
     if (!provider && !normalized) { setMessage('auth.nameError'); return; }
     inFlight.current = true;
     setMessage('');
@@ -55,31 +61,26 @@ export function AccountScreen({ initialName, notice, onStart, onCancel }: Props)
   }
 
   const form = (
-    <View style={[styles.panel, onCancel && styles.editor]}>
-      <Text accessibilityRole="header" style={[styles.title, onCancel && styles.editorTitle]}>{t(onCancel ? 'auth.rename' : 'auth.choose')}</Text>
+    <View style={styles.panel}>
+      <Text accessibilityRole="header" style={styles.title}>{t('auth.choose')}</Text>
       <View style={[styles.field, focused && styles.focused]}>
-        <TextInput autoFocus={!!onCancel} autoCapitalize="words" autoCorrect={false} autoComplete="off" maxLength={24}
+        <TextInput autoCapitalize="words" autoCorrect={false} autoComplete="off" maxLength={24}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} returnKeyType="go"
           style={styles.input} value={name} onChangeText={value => { setName(value); setMessage(''); }}
           accessibilityLabel={t('auth.player')} placeholder={t('auth.player')} placeholderTextColor="#617872"
           editable={!busy} onSubmitEditing={() => run()} />
-        {!!normalized && !onCancel && <Ionicons name="checkmark-circle" size={21} color="#157659" />}
+        {!!normalized && <Ionicons name="checkmark-circle" size={21} color="#157659" />}
       </View>
       {!!(message || notice || !supabase) && <Text accessibilityLiveRegion="polite" style={styles.error}>
         {t(message || notice || 'auth.config')}
       </Text>}
-      <View style={onCancel ? styles.actions : undefined}>
-        {onCancel && <Pressable accessibilityRole="button" onPress={onCancel} disabled={busy} style={styles.cancel}>
-          <Text style={styles.cancelText}>{t('common.cancel')}</Text>
-        </Pressable>}
-        <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{ disabled }} onPress={() => run()}
-          style={({ pressed }) => [styles.primary, onCancel && styles.save, pressed && !onCancel && styles.pressed, pressed && onCancel && { opacity: 0.8 }, (unchanged || !supabase) && styles.inactive]}>
-          {busy ? <ActivityIndicator color={onCancel ? "white" : "#422807"} /> : <>
-            <Text style={[styles.primaryText, onCancel && styles.saveLabel, unchanged && styles.inactiveText]}>{t(onCancel ? 'auth.saveName' : firstVisit ? 'auth.start' : 'launch.continue')}</Text>
-            {!onCancel && <Ionicons name="arrow-forward" size={20} color="#422807" />}
-          </>}
-        </Pressable>
-      </View>
+      <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{ disabled }} onPress={() => run()}
+        style={({ pressed }) => [styles.primary, pressed && styles.pressed, !supabase && styles.inactive]}>
+        {busy ? <ActivityIndicator color="#422807" /> : <>
+          <Text style={styles.primaryText}>{t(firstVisit ? 'auth.start' : 'launch.continue')}</Text>
+          <Ionicons name="arrow-forward" size={20} color="#422807" />
+        </>}
+      </Pressable>
       {firstVisit && <View style={styles.note}>
         <Ionicons name="phone-portrait-outline" size={16} color="#BCE3DB" />
         <Text style={styles.copy}>{t('auth.device')}</Text>
@@ -96,18 +97,6 @@ export function AccountScreen({ initialName, notice, onStart, onCancel }: Props)
       </View>}
     </View>
   );
-
-  if (onCancel) {
-    return (
-      <Modal transparent animationType="fade" onRequestClose={() => { if (!busy) onCancel(); }}>
-        <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.dialog} showsVerticalScrollIndicator={false}>
-            {form}
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </Modal>
-    );
-  }
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -150,17 +139,86 @@ const styles = StyleSheet.create({
   error: { color: '#FFC4A8', fontSize: 13, lineHeight: 18, textAlign: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(6, 20, 30, 0.48)' },
   dialog: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  editor: { backgroundColor: '#103B40', padding: 20, borderRadius: 20, gap: 16, borderWidth: 0, borderBottomWidth: 0 },
-  editorTitle: { textAlign: 'auto', fontSize: 20 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  save: { flex: 1.3, minHeight: 46, padding: 9, backgroundColor: '#8AF1CD', borderRadius: 12, borderBottomWidth: 0 },
-  saveLabel: { color: '#073F39', fontSize: 15, textAlign: 'center' },
   inactive: { backgroundColor: '#2A5458' },
-  inactiveText: { color: '#C5DDDB' },
-  cancelText: { color: '#E3FFF8', fontSize: 15, fontWeight: '800' },
-  cancel: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  editor: { width: '100%', maxWidth: 388, padding: 18, borderRadius: 24, gap: 18, borderWidth: 1, borderBottomWidth: 4 },
+  actions: { flexDirection: 'row', gap: 10 },
+  action: { minHeight: 48, padding: 8, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  actionText: { fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  save: { flex: 1.35, borderBottomWidth: 4, backgroundColor: '#7344CB', borderColor: '#4F2998' },
+  counter: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   socialRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   social: { flexGrow: 1, flexBasis: 110, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6,
     backgroundColor: 'white', borderWidth: 1, borderBottomWidth: 3, borderColor: '#DCE2DE', borderRadius: 14, minHeight: 48 },
   socialLabel: { color: '#142D28', fontSize: 14, fontWeight: '700' },
 });
+
+function NameEditor({ initialName, onCancel, onStart }: EditorProps) {
+  const theme = useAppTheme();
+  const { t } = useLanguage();
+  const [name, setName] = useState(initialName);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const inFlight = useRef(false);
+  const normalized = normalizeName(name);
+  const invalid = !normalized && name !== initialName;
+  const inactive = !supabase || !normalized || normalized === normalizeName(initialName);
+  const error = !supabase ? 'auth.config' : invalid ? 'auth.nameError' : failed ? 'auth.failed' : null;
+
+  async function save() {
+    if (inactive || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await onStart(normalized);
+    } catch {
+      setFailed(true);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal transparent animationType="fade" onRequestClose={() => { if (!inFlight.current) onCancel(); }}>
+      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.dialog} showsVerticalScrollIndicator={false}>
+          <View style={[styles.editor, {backgroundColor: theme.card, borderColor: theme.cardBorder}]}>
+            <GameTitle small tone="violet" icon="pencil">{t('auth.rename')}</GameTitle>
+            <View style={{gap: 6}}>
+              <View style={[styles.field, {
+                backgroundColor: theme.inputBackground,
+                borderColor: invalid ? theme.danger : focused ? theme.purple : theme.cardBorder,
+              }]}>
+                <TextInput autoFocus autoCapitalize="words" autoCorrect={false} autoComplete="off" maxLength={24}
+                  onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} returnKeyType="done"
+                  style={[styles.input, {color: theme.text}, Platform.OS === 'web' && {outlineStyle: 'solid', outlineColor: 'transparent', outlineWidth: 0}]} selectionColor={theme.purple}
+                  value={name} onChangeText={value => { setName(value); setFailed(false); }}
+                  accessibilityLabel={t('auth.player')} placeholder={t('auth.player')} placeholderTextColor={theme.mutedText}
+                  editable={!busy} onSubmitEditing={save} />
+                <Text style={[styles.counter, {color: theme.mutedText}]}>{name.length}/24</Text>
+              </View>
+              {error && <Text accessibilityLiveRegion="polite" style={{color: theme.danger}}>{t(error)}</Text>}
+            </View>
+            <View style={styles.actions}>
+              <Pressable accessibilityRole="button" onPress={onCancel} disabled={busy}
+                style={({pressed}) => [styles.action, {flex: 1, backgroundColor: theme.chipBackground, opacity: pressed ? 0.7 : 1}]}>
+                <Text style={[styles.actionText, {color: theme.text}]}>{t('common.cancel')}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('auth.saveName')} disabled={busy || inactive}
+                accessibilityState={{disabled: busy || inactive, busy}} onPress={save}
+                style={({pressed}) => [styles.action, styles.save, pressed && styles.pressed,
+                  inactive && {backgroundColor: theme.purpleSoft, borderBottomWidth: 0}]}>
+                {busy ? <ActivityIndicator color="white" /> :
+                  <Text style={[styles.actionText, {color: inactive ? (theme.isDark ? '#BCAAD8' : '#75638B') : 'white'}]}>
+                    {t('auth.saveName')}
+                  </Text>}
+              </Pressable>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
