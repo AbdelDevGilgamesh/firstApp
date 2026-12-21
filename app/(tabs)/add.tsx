@@ -1,3 +1,4 @@
+import { MealScanArt } from '@/src/components/MealScanArt';
 import { MacroBar, macroStats } from '@/src/components/MacroBar';
 import { GameBadge, GameScene, GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
@@ -704,6 +705,7 @@ export default function AddFoodScreen() {
   const [manualAddReturnContext, setManualAddReturnContext] = useState<ManualAddReturnContext | null>(null);
   const [scanFallbackRestore, setScanFallbackRestore] = useState<ScanFallbackRestore | null>(null);
   const { height: windowHeight } = useWindowDimensions();
+  const [showPhotoTips, setShowPhotoTips] = useState(false);
   const [mealPhotoUri, setMealPhotoUri] = useState<string | null>(null);
   const [mealPhotoEstimateVisible, setMealPhotoEstimateVisible] = useState(false);
   const [mealPhotoAiEstimate, setMealPhotoAiEstimate] = useState<MealPhotoEstimate | null>(null);
@@ -4389,14 +4391,9 @@ export default function AddFoodScreen() {
                 </Pressable>
                 <TokenPill />
               </View>
-              <View style={styles.scanHeaderTextBlock}>
+              {!!mealPhotoUri && (
                 <GameTitle icon={appIcons.camera} tone="green">{mealPhotoEstimateVisible ? t('meal.review') : t('add.scanMeal')}</GameTitle>
-                {!mealPhotoUri && (
-                  <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
-                    {t('scanMeal.headerSubtitle')}
-                  </Text>
-                )}
-              </View>
+              )}
             </View>
 
             <ScrollView
@@ -4405,37 +4402,12 @@ export default function AddFoodScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}>
               {!mealPhotoUri ? (
-                <>
-                  <View
-                    style={[
-                      styles.scanMealHeroPanel,
-                      {
-                        backgroundColor: theme.card,
-                        borderColor: theme.cardBorder,
-                        shadowColor: theme.shadow,
-                      },
-                    ]}>
-                    <View style={styles.scanMealHeroText}>
-                      <Text style={[styles.scanMealHeroTitle, { color: theme.text }]}>
-                        {t('scanMeal.estimateTitle')}
-                      </Text>
-                      <Text style={[styles.scanMealHeroDescription, { color: theme.mutedText }]}>
-                        {t('scanMeal.estimateSubtitle')}
-                      </Text>
-                    </View>
-                    <View style={styles.scanMealBadgeRow}>
-                      {[
-                        t('scanMeal.calories'),
-                        t('scanMeal.macros'),
-                        t('scanMeal.portionEstimate'),
-                      ].map((label) => (
-                        <View key={label} style={[styles.scanMealBadge, { backgroundColor: theme.successSoft }]}>
-                          <Text style={[styles.scanMealBadgeText, { color: theme.successDark }]}>{label}</Text>
-                        </View>
-                      ))}
-                    </View>
+                <View style={styles.scanPicker}>
+                  <View style={styles.scanIntro}>
+                    <MealScanArt height={Math.min(176, windowHeight * 0.21)} />
+                    <Text accessibilityRole="header" style={[styles.scanTitle, textStyle]}>{t('add.scanMeal')}</Text>
+                    <Text style={[styles.scanCopy, mutedTextStyle]}>{t('scanMeal.estimateSubtitle')}</Text>
                   </View>
-
                   <View style={styles.scanMealActionGroup}>
                     <Pressable
                       accessibilityRole="button"
@@ -4452,7 +4424,7 @@ export default function AddFoodScreen() {
                       accessibilityRole="button"
                       onPress={() => selectMealPhoto('library')}
                       style={({ pressed }) => [
-                        styles.scanMealSecondaryButton,
+                        styles.scanMealSecondaryButton, { borderBottomWidth: 3 },
                         { backgroundColor: theme.card, borderColor: theme.cardBorder },
                         pressed && styles.buttonPressed,
                       ]}>
@@ -4461,31 +4433,42 @@ export default function AddFoodScreen() {
                     </Pressable>
                   </View>
 
-                  <View style={styles.scanMealTipsSection}>
-                    <View style={styles.scanMealTipsHeader}>
-                      <Text style={[styles.scanMealTipsTitle, { color: theme.text }]}>{t('scanMeal.tipsTitle')}</Text>
-                      <Text style={[styles.scanMealTipsNote, { color: theme.mutedText }]}>{t('scanMeal.aiEstimateNote')}</Text>
-                    </View>
-                    <View style={[styles.scanMealTipsPanel, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-                      {[
-                        ['sunny-outline', t('scanMeal.goodLighting'), t('scanMeal.goodLightingSubtitle')],
-                        ['scan-outline', t('scanMeal.showWholePlate'), t('scanMeal.showWholePlateSubtitle')],
-                        ['phone-portrait-outline', t('scanMeal.avoidBlurry'), t('scanMeal.avoidBlurrySubtitle')],
-                        ['eye-outline', t('scanMeal.photoFromAbove'), t('scanMeal.photoFromAboveSubtitle')],
-                      ].map(([icon, label, subtitle]) => (
-                        <View key={label} style={styles.scanMealTipRow}>
-                          <View style={[styles.scanMealTipIcon, { backgroundColor: theme.successSoft }]}>
-                            <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={14} color={theme.success} />
-                          </View>
-                          <View style={styles.scanMealTipTextBlock}>
-                            <Text style={[styles.scanMealTipText, { color: theme.text }]}>{label}</Text>
-                            <Text style={[styles.scanMealTipSubtext, { color: theme.mutedText }]}>{subtitle}</Text>
-                          </View>
-                        </View>
-                      ))}
-                    </View>
+                  <View style={styles.scanCost}>
+                    <StarCoin size={19} />
+                    <Text style={[styles.scanCostLabel, textStyle]}>{t('scanMeal.cost')}</Text>
                   </View>
-                </>
+                  <Text style={[styles.scanNote, mutedTextStyle]}>{t('scanMeal.aiEstimateNote')}</Text>
+
+                  <View style={[styles.scanMealTipsSection, { borderColor: theme.cardBorder }]}>
+                    <Pressable accessibilityRole="button" accessibilityState={{ expanded: showPhotoTips }}
+                      onPress={() => setShowPhotoTips(open => !open)}
+                      style={({ pressed }) => [styles.scanMealTipsHeader, pressed && styles.buttonPressed]}>
+                      <Ionicons name="bulb-outline" size={19} color={theme.primary} />
+                      <Text style={[styles.scanMealTipsTitle, textStyle]}>{t('scanMeal.tipsTitle')}</Text>
+                      <Ionicons name={showPhotoTips ? 'chevron-up' : 'chevron-down'} size={18} color={theme.primary} />
+                    </Pressable>
+                    {showPhotoTips && (
+                      <View style={[styles.scanMealTipsPanel, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                        {[
+                          ['sunny-outline', t('scanMeal.goodLighting'), t('scanMeal.goodLightingSubtitle')],
+                          ['scan-outline', t('scanMeal.showWholePlate'), t('scanMeal.showWholePlateSubtitle')],
+                          ['phone-portrait-outline', t('scanMeal.avoidBlurry'), t('scanMeal.avoidBlurrySubtitle')],
+                          ['eye-outline', t('scanMeal.photoFromAbove'), t('scanMeal.photoFromAboveSubtitle')],
+                        ].map(([icon, label, subtitle]) => (
+                          <View key={label} style={styles.scanMealTipRow}>
+                            <View style={[styles.scanMealTipIcon, { backgroundColor: theme.successSoft }]}>
+                              <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={14} color={theme.success} />
+                            </View>
+                            <View style={styles.scanMealTipTextBlock}>
+                              <Text style={[styles.scanMealTipText, { color: theme.text }]}>{label}</Text>
+                              <Text style={[styles.scanMealTipSubtext, { color: theme.mutedText }]}>{subtitle}</Text>
+                            </View>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                </View>
               ) : null}
 
               {mealPhotoUri && previewing ? (
@@ -7989,35 +7972,13 @@ const styles = StyleSheet.create({
     gap: 18,
     paddingBottom: 36,
   },
-  scanMealHeroPanel: { ...softShadow, overflow: 'hidden', gap: 12, borderWidth: 1, borderRadius: 24, padding: 16 },
-  scanMealHeroAccent: {
-    position: 'absolute',
-    top: -38,
-    right: -26,
-    width: 142,
-    height: 142,
-    borderRadius: 71,
-    opacity: 0.65,
-  },
-  scanMealHeroText: {
-    gap: 7,
-  },
-  scanMealHeroTitle: designTypography.sectionTitle,
-  scanMealHeroDescription: designTypography.body,
-  scanMealBadgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  scanMealBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-  },
-  scanMealBadgeText: {
-    fontSize: 11,
-    fontWeight: '900',
-  },
+  scanPicker: { gap: 10, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  scanIntro: { alignItems: 'center', gap: 8, marginBottom: 12 },
+  scanTitle: { ...designTypography.screenTitle, textAlign: 'center' },
+  scanCopy: { fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 310 },
+  scanCost: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 6 },
+  scanCostLabel: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  scanNote: { fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 6 },
   scanMealActionGroup: {
     gap: 12,
   },
@@ -8108,21 +8069,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 18,
   },
-  scanMealTipsSection: {
-    gap: 12,
-  },
-  scanMealTipsHeader: {
-    gap: 4,
-  },
-  scanMealTipsTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-  },
-  scanMealTipsNote: {
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
-  },
+  scanMealTipsSection: { borderTopWidth: 1, gap: 2 },
+  scanMealTipsHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 50 },
+  scanMealTipsTitle: { flex: 1, fontSize: 15, fontWeight: '700' },
   scanMealTipsPanel: {
     gap: 12,
     borderWidth: 1,
