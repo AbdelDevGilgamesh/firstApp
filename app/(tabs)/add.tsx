@@ -1,3 +1,5 @@
+import { ProductScanArt } from '@/src/components/ProductScanArt';
+import { CustomFoodArt } from '@/src/components/CustomFoodArt';
 import { MealBuilderArt } from '@/src/components/MealBuilderArt';
 import { MealScanArt } from '@/src/components/MealScanArt';
 import { MacroBar, macroStats } from '@/src/components/MacroBar';
@@ -35,6 +37,7 @@ import {
   useWindowDimensions,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -1634,7 +1637,7 @@ export default function AddFoodScreen() {
         : await spendTokens(AI_AUTOFILL_TOKEN_COST, 'ai_food_autofill');
 
       if (!didSpend) {
-        showToast({ title: t('ai.notEnoughTokens'), type: 'warning' });
+        showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
         return;
       }
 
@@ -3229,7 +3232,7 @@ export default function AddFoodScreen() {
     const canGenerate = aiDescription.trim().length >= 5 && hasEnoughTokens && !isGeneratingAiAutofill;
     const placeholder = isMeal
       ? t('meal.sample')
-      : 'Example: homemade turkey sandwich with whole wheat bread';
+      : t('food.sample');
     const providerLabel = getAiProviderLabel(result);
     const foodNameMatch = aiFoodResult?.name.match(/^(.+?)\s*\((.+)\)\s*$/);
     const foodPrimaryName = foodNameMatch?.[1]?.trim() || aiFoodResult?.name;
@@ -3251,210 +3254,15 @@ export default function AddFoodScreen() {
     const voiceLevel = normalizeVoiceMetering(mealVoiceRecorderState.metering);
     const voiceLevelBars = getVoiceLevelBars(voiceLevel, voiceDurationMs);
 
-    if (isMeal) {
-      const lowBalance = walletReady && tokenBalance < AI_AUTOFILL_TOKEN_COST;
-      const voiceBusy = voiceInputState !== 'idle' && voiceInputState !== 'error';
-      const enabled = canGenerate && !voiceBusy;
-      return (
-        <KeyboardAvoidingView
-          behavior={Platform.select({ ios: 'padding', android: undefined })}
-          style={styles.keyboardView}>
-          <Screen scroll={false} tint={theme.warning}>
-            <View style={styles.scanProductScreen}>
-              <View style={styles.scanFixedHeader}>
-                <View style={styles.scanHeaderTopRow}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setActiveMode('find')}
-                    style={({ pressed }) => [styles.scanBackButton, pressed && styles.buttonPressed]}>
-                    <Ionicons name={appIcons.chevronBack} size={16} color={theme.primary} />
-                    <Text style={[styles.scanBackText, { color: theme.primary }]}>{t('common.back')}</Text>
-                  </Pressable>
-                  <TokenPill />
-                </View>
-              </View>
-
-              <ScrollView
-                contentContainerStyle={[styles.buildMealAiScrollContent, styles.buildMealAiScrollContentCompact]}
-                keyboardDismissMode="on-drag"
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}>
-                <View style={styles.scanIntro}>
-                  <MealBuilderArt height={Math.min(126, windowHeight * 0.15)} />
-                  <Text accessibilityRole="header" style={[styles.scanTitle, textStyle]}>{t('add.buildMeal')}</Text>
-                  <Text style={[styles.scanCopy, mutedTextStyle]}>{t('meal.descriptionHint')}</Text>
-                </View>
-                <View style={[styles.builderEditor, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-                  <View style={styles.mealComposerFooter}>
-                    <Text style={[styles.mealComposerLabel, textStyle, { flex: 1 }]}>{t('meal.prompt')}</Text>
-                    <Text style={[styles.mealComposerCount, mutedTextStyle]}>
-                      {aiDescription.length}/{MAX_AI_DESCRIPTION_LENGTH}
-                    </Text>
-                  </View>
-                  <TextInput
-                    multiline
-                    accessibilityLabel={t('meal.prompt')}
-                    maxLength={MAX_AI_DESCRIPTION_LENGTH}
-                    selectionColor={theme.primary}
-                    onChangeText={setAiDescription}
-                    placeholder={placeholder}
-                    placeholderTextColor={theme.mutedText}
-                    style={[styles.builderInput, textStyle]}
-                    value={aiDescription}
-                  />
-                  <View style={[styles.mealComposerFooter, styles.builderFooter, { borderColor: theme.cardBorder }]}>
-                    {!aiDescription.trim() && !voiceBusy ? (
-                      <Pressable accessibilityRole="button" onPress={() => setAiDescription(placeholder)}
-                        style={({ pressed }) => [styles.builderSample, pressed && styles.buttonPressed]}>
-                        <Ionicons name="add-circle-outline" size={17} color={theme.primary} />
-                        <Text style={[styles.customPresetText, { color: theme.primary, flexShrink: 1 }]}>{t('meal.useSample')}</Text>
-                      </Pressable>
-                    ) : <View style={styles.flexField} />}
-                    <Pressable
-                      accessibilityHint="Records your meal description"
-                      accessibilityLabel="Describe meal by voice"
-                      accessibilityRole="button"
-                      disabled={voiceInputState === 'requestingPermission' || voiceInputState === 'transcribing'}
-                      onPress={() => void handleStartVoiceRecording()}
-                      style={({ pressed }) => [
-                        styles.mealVoiceIconButton,
-                        {
-                          backgroundColor:
-                            voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission'
-                              ? theme.chipBackground
-                              : theme.primarySoft,
-                        },
-                        pressed && voiceInputState === 'idle' ? styles.buttonPressed : null,
-                      ]}>
-                      {voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission' ? (
-                        <ActivityIndicator color={theme.primary} size="small" />
-                      ) : (
-                        <Ionicons name={appIcons.voice} size={20} color={theme.primary} />
-                      )}
-                    </Pressable>
-                  </View>
-                  {voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission' ? (
-                    <Text
-                      accessibilityLiveRegion="polite"
-                      style={[styles.mealVoiceInlineStatus, { color: theme.primary }]}>
-                      {voiceInputState === 'transcribing' ? t('mealVoice.transcribing') : 'Preparing microphone...'}
-                    </Text>
-                  ) : null}
-                  {voiceInputState === 'recording' ? (
-                    <View style={[styles.mealVoiceRecordingBar, { backgroundColor: theme.dangerSoft }]}>
-                      <View style={styles.mealVoiceRecordingTopRow}>
-                        <View style={styles.mealVoiceRecordingInfo} accessibilityLiveRegion="polite">
-                          <View style={[styles.mealVoiceRecordingDot, { backgroundColor: theme.danger }]} />
-                          <Text style={[styles.mealVoiceRecordingText, { color: theme.danger }]}>
-                            Recording {formatVoiceDuration(voiceDurationMs)}
-                          </Text>
-                        </View>
-                        <View
-                          accessibilityElementsHidden
-                          importantForAccessibility="no"
-                          style={styles.mealVoiceLevelMeter}>
-                          {voiceLevelBars.map((height, index) => (
-                            <View
-                              key={`voice-level-${index}`}
-                              style={[
-                                styles.mealVoiceLevelBar,
-                                {
-                                  backgroundColor: theme.danger,
-                                  height,
-                                  opacity: 0.38 + Math.min(0.5, voiceLevel),
-                                },
-                              ]}
-                            />
-                          ))}
-                        </View>
-                      </View>
-                      <View style={styles.mealVoiceRecordingActions}>
-                        <Pressable
-                          accessibilityLabel="Cancel voice recording"
-                          accessibilityRole="button"
-                          onPress={() => void handleCancelVoiceRecording()}
-                          style={({ pressed }) => [
-                            styles.mealVoiceActionButton,
-                            { backgroundColor: 'transparent' },
-                            pressed && styles.buttonPressed,
-                          ]}>
-                          <Text style={[styles.mealVoiceActionText, { color: theme.mutedText }]}>
-                            {t('mealVoice.cancel')}
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityLabel="Stop voice recording"
-                          accessibilityRole="button"
-                          onPress={() => void handleStopVoiceRecording()}
-                          style={({ pressed }) => [
-                            styles.mealVoiceStopButton,
-                            { backgroundColor: theme.danger },
-                            pressed && styles.buttonPressed,
-                          ]}>
-                          <Text style={styles.mealVoiceStopText}>Stop</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  ) : null}
-                </View>
-
-                {walletLoading ? (
-                  <ActivityIndicator color={theme.primary} accessibilityLabel={t('common.loading')} />
-                ) : !walletReady || lowBalance ? (
-                  <View style={[styles.buildMealTokenNotice, { backgroundColor: theme.primarySoft }]}>
-                    <Text style={[styles.buildMealTokenText, { color: theme.primary }]}>
-                      {lowBalance ? t('ai.notEnoughTokens') : t('meal.walletOffline')}
-                    </Text>
-                    <Pressable accessibilityRole="button"
-                      onPress={lowBalance ? () => router.push({ pathname: '/settings', params: { panel: 'tokens' } }) : retryWallet}
-                      style={({ pressed }) => [styles.buildMealTokenButton, { backgroundColor: theme.actionFill }, pressed && styles.buttonPressed]}>
-                      <Text style={styles.buildMealTokenButtonText}>{lowBalance ? t('settings.tokens') : t('scanProduct.tryAgain')}</Text>
-                    </Pressable>
-                  </View>
-                ) : null}
-
-                <View style={styles.buildMealActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={!enabled}
-                    accessibilityState={{ disabled: !enabled }}
-                    onPress={handleGenerateAiMeal}
-                    style={({ pressed }) => [
-                      styles.buildMealGenerateButton,
-                      { backgroundColor: enabled ? theme.actionFill : theme.primarySoft, shadowColor: theme.primary },
-                      pressed && styles.buttonPressed,
-                    ]}>
-                    {isGeneratingAiAutofill ? <ActivityIndicator color={theme.primary} /> :
-                      <Ionicons name={appIcons.ai} size={19} color={enabled ? '#FFFFFF' : theme.primary} />}
-                    <Text style={[styles.buildMealGenerateText, { flexShrink: 1, color: enabled ? '#FFFFFF' : theme.primary }]}>
-                      {isGeneratingAiAutofill ? t('ai.creatingEstimate') : t('ai.generateIngredients')}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={openMealBuilderManually}
-                    style={({ pressed }) => [
-                      styles.buildMealManualButton, { borderBottomWidth: 3 },
-                      { backgroundColor: theme.card, borderColor: theme.cardBorder },
-                      pressed && styles.buttonPressed,
-                    ]}>
-                    <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
-                    <Text style={[styles.buildMealManualText, { color: theme.primary }]}>{t('ai.buildManually')}</Text>
-                  </Pressable>
-                </View>
-
-              </ScrollView>
-            </View>
-          </Screen>
-        </KeyboardAvoidingView>
-      );
-    }
-
+    const lowBalance = walletReady && tokenBalance < AI_AUTOFILL_TOKEN_COST;
+    const voiceBusy = voiceInputState !== 'idle' && voiceInputState !== 'error';
+    const enabled = canGenerate && !(isMeal && voiceBusy);
+    const BuilderArt = isMeal ? MealBuilderArt : CustomFoodArt;
     return (
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardView}>
-        <Screen scroll={false} tint={theme.purple}>
+        <Screen scroll={false} tint={isMeal ? theme.warning : theme.purple}>
           <View style={styles.scanProductScreen}>
             <View style={styles.scanFixedHeader}>
               <View style={styles.scanHeaderTopRow}>
@@ -3467,67 +3275,148 @@ export default function AddFoodScreen() {
                 </Pressable>
                 <TokenPill />
               </View>
-              <View style={styles.scanHeaderTextBlock}>
-                <GameTitle icon={appIcons.edit} tone="violet">{t('add.addCustom')}</GameTitle>
-                <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
-                  Create a reusable food and save it locally.
-                </Text>
-              </View>
             </View>
+
             <ScrollView
-              contentContainerStyle={styles.buildMealAiScrollContent}
+              contentContainerStyle={[styles.buildMealAiScrollContent, styles.buildMealAiScrollContentCompact]}
               keyboardDismissMode="on-drag"
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}>
-              <View style={styles.buildMealIntroRow}>
-                <View style={[styles.buildMealIntroIcon, { backgroundColor: theme.primary + '18' }]}>
-                  <Ionicons name={appIcons.ai} size={16} color={theme.primary} />
-                </View>
-                <View style={styles.buildMealIntroCopy}>
-                  <Text style={[styles.buildMealIntroTitle, { color: theme.text }]}>AI food builder</Text>
-                  <Text style={[styles.buildMealIntroSubtitle, { color: theme.mutedText }]}>
-                    Tell us what you ate and we will draft nutrition values you can review before saving.
+              <View style={styles.scanIntro}>
+                <BuilderArt height={Math.min(126, windowHeight * 0.15)} />
+                <Text accessibilityRole="header" style={[styles.scanTitle, textStyle]}>{t(isMeal ? 'add.buildMeal' : 'add.addCustom')}</Text>
+                <Text style={[styles.scanCopy, mutedTextStyle]}>{t(isMeal ? 'meal.descriptionHint' : 'food.descriptionHint')}</Text>
+              </View>
+              <View style={[styles.builderEditor, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                <View style={styles.mealComposerFooter}>
+                  <Text style={[styles.mealComposerLabel, textStyle, { flex: 1 }]}>{t('meal.prompt')}</Text>
+                  <Text style={[styles.mealComposerCount, mutedTextStyle]}>
+                    {aiDescription.length}/{MAX_AI_DESCRIPTION_LENGTH}
                   </Text>
                 </View>
-              </View>
-
-              <View style={[styles.mealComposerPanel, { backgroundColor: theme.card, shadowColor: theme.shadow }]}>
-                <Text style={[styles.mealComposerLabel, { color: theme.text }]}>What did you eat?</Text>
                 <TextInput
                   ref={aiDescriptionInputRef}
                   multiline
+                  accessibilityLabel={t('meal.prompt')}
+                  maxLength={MAX_AI_DESCRIPTION_LENGTH}
+                  selectionColor={theme.primary}
                   onChangeText={setAiDescription}
                   placeholder={placeholder}
                   placeholderTextColor={theme.mutedText}
-                  style={[styles.mealComposerInput, aiFoodResult && styles.mealComposerInputCompact, { color: theme.text }]}
-                  textAlignVertical="top"
+                  style={[styles.builderInput, textStyle]}
                   value={aiDescription}
                 />
-                <View style={styles.mealComposerFooter}>
-                  <View style={[styles.mealComposerPill, { backgroundColor: theme.primary + '10' }]}>
-                    <Ionicons name={appIcons.confirmed} size={15} color={theme.primary} />
-                    <Text style={[styles.mealComposerPillText, { color: theme.mutedText }]}>
-                      Editable before saving
-                    </Text>
+                {(isMeal || !aiDescription.trim()) && (
+                  <View style={[styles.mealComposerFooter, styles.builderFooter, { borderColor: theme.cardBorder }]}>
+                    {!aiDescription.trim() && (!isMeal || !voiceBusy) ? (
+                      <Pressable accessibilityRole="button" onPress={() => setAiDescription(placeholder)}
+                        style={({ pressed }) => [styles.builderSample, pressed && styles.buttonPressed]}>
+                        <Ionicons name="add-circle-outline" size={17} color={theme.primary} />
+                        <Text style={[styles.customPresetText, { color: theme.primary, flexShrink: 1 }]}>{t('meal.useSample')}</Text>
+                      </Pressable>
+                    ) : <View style={styles.flexField} />}
+                    {isMeal && (
+                      <Pressable
+                        accessibilityHint="Records your meal description"
+                        accessibilityLabel="Describe meal by voice"
+                        accessibilityRole="button"
+                        disabled={voiceInputState === 'requestingPermission' || voiceInputState === 'transcribing'}
+                        onPress={() => void handleStartVoiceRecording()}
+                        style={({ pressed }) => [
+                          styles.mealVoiceIconButton,
+                          {
+                            backgroundColor:
+                              voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission'
+                                ? theme.chipBackground
+                                : theme.primarySoft,
+                          },
+                          pressed && voiceInputState === 'idle' ? styles.buttonPressed : null,
+                        ]}>
+                        {voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission' ? (
+                          <ActivityIndicator color={theme.primary} size="small" />
+                        ) : (
+                          <Ionicons name={appIcons.voice} size={20} color={theme.primary} />
+                        )}
+                      </Pressable>
+                    )}
                   </View>
-                  <Text style={[styles.mealComposerCount, { color: theme.mutedText }]}>{aiDescription.length}/500</Text>
-                </View>
+                )}
+                {isMeal && (voiceInputState === 'transcribing' || voiceInputState === 'requestingPermission') ? (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={[styles.mealVoiceInlineStatus, { color: theme.primary }]}>
+                    {voiceInputState === 'transcribing' ? t('mealVoice.transcribing') : 'Preparing microphone...'}
+                  </Text>
+                ) : null}
+                {isMeal && voiceInputState === 'recording' ? (
+                  <View style={[styles.mealVoiceRecordingBar, { backgroundColor: theme.dangerSoft }]}>
+                    <View style={styles.mealVoiceRecordingTopRow}>
+                      <View style={styles.mealVoiceRecordingInfo} accessibilityLiveRegion="polite">
+                        <View style={[styles.mealVoiceRecordingDot, { backgroundColor: theme.danger }]} />
+                        <Text style={[styles.mealVoiceRecordingText, { color: theme.danger }]}>
+                          Recording {formatVoiceDuration(voiceDurationMs)}
+                        </Text>
+                      </View>
+                      <View
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                        style={styles.mealVoiceLevelMeter}>
+                        {voiceLevelBars.map((height, index) => (
+                          <View
+                            key={`voice-level-${index}`}
+                            style={[
+                              styles.mealVoiceLevelBar,
+                              {
+                                backgroundColor: theme.danger,
+                                height,
+                                opacity: 0.38 + Math.min(0.5, voiceLevel),
+                              },
+                            ]}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                    <View style={styles.mealVoiceRecordingActions}>
+                      <Pressable
+                        accessibilityLabel="Cancel voice recording"
+                        accessibilityRole="button"
+                        onPress={() => void handleCancelVoiceRecording()}
+                        style={({ pressed }) => [
+                          styles.mealVoiceActionButton,
+                          { backgroundColor: 'transparent' },
+                          pressed && styles.buttonPressed,
+                        ]}>
+                        <Text style={[styles.mealVoiceActionText, { color: theme.mutedText }]}>
+                          {t('mealVoice.cancel')}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel="Stop voice recording"
+                        accessibilityRole="button"
+                        onPress={() => void handleStopVoiceRecording()}
+                        style={({ pressed }) => [
+                          styles.mealVoiceStopButton,
+                          { backgroundColor: theme.danger },
+                          pressed && styles.buttonPressed,
+                        ]}>
+                        <Text style={styles.mealVoiceStopText}>Stop</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
               </View>
 
-              <Text style={[styles.customAiComposerHint, { color: theme.mutedText }]}>Include portions for better results.</Text>
-
-              {!hasEnoughTokens ? (
-                <View style={[styles.buildMealTokenNotice, { backgroundColor: theme.warning + '12' }]}>
-                  <Text style={[styles.buildMealTokenText, { color: theme.warning }]}>{t('ai.notEnoughTokens')}</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => router.push({ pathname: '/settings', params: { panel: 'tokens' } })}
-                    style={({ pressed }) => [
-                      styles.buildMealTokenButton,
-                      { backgroundColor: theme.actionFill },
-                      pressed && styles.buttonPressed,
-                    ]}>
-                    <Text style={styles.buildMealTokenButtonText}>{t('settings.tokens')}</Text>
+              {walletLoading ? (
+                <ActivityIndicator color={theme.primary} accessibilityLabel={t('common.loading')} />
+              ) : !walletReady || lowBalance ? (
+                <View style={[styles.buildMealTokenNotice, { backgroundColor: theme.primarySoft }]}>
+                  <Text style={[styles.buildMealTokenText, { color: theme.primary }]}>
+                    {lowBalance ? t('ai.notEnoughTokens') : t('meal.walletOffline')}
+                  </Text>
+                  <Pressable accessibilityRole="button"
+                    onPress={lowBalance ? () => router.push({ pathname: '/settings', params: { panel: 'tokens' } }) : retryWallet}
+                    style={({ pressed }) => [styles.buildMealTokenButton, { backgroundColor: theme.actionFill }, pressed && styles.buttonPressed]}>
+                    <Text style={styles.buildMealTokenButtonText}>{lowBalance ? t('settings.tokens') : t('scanProduct.tryAgain')}</Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -3535,58 +3424,34 @@ export default function AddFoodScreen() {
               <View style={styles.buildMealActions}>
                 <Pressable
                   accessibilityRole="button"
-                  disabled={!canGenerate}
-                  onPress={handleGenerateAiFood}
+                  disabled={!enabled}
+                  accessibilityState={{ disabled: !enabled }}
+                  onPress={isMeal ? handleGenerateAiMeal : handleGenerateAiFood}
                   style={({ pressed }) => [
                     styles.buildMealGenerateButton,
-                    {
-                      backgroundColor: canGenerate ? theme.actionFill : theme.chipBackground,
-                      shadowColor: theme.primary,
-                    },
-                    pressed && canGenerate ? styles.buttonPressed : null,
+                    { backgroundColor: enabled ? theme.actionFill : theme.primarySoft, shadowColor: theme.primary },
+                    pressed && styles.buttonPressed,
                   ]}>
-                  <Ionicons name={appIcons.ai} size={18} color={canGenerate ? '#FFFFFF' : theme.mutedText} />
-                  <Text style={[styles.buildMealGenerateText, { color: canGenerate ? '#FFFFFF' : theme.mutedText }]}>
-                    {isGeneratingAiAutofill
-                      ? t('ai.creatingEstimate')
-                      : aiDescription.trim().length < 5
-                        ? 'Describe your food first'
-                        : t('ai.generateFood')}
+                  {isGeneratingAiAutofill ? <ActivityIndicator color={theme.primary} /> :
+                    <Ionicons name={appIcons.ai} size={19} color={enabled ? '#FFFFFF' : theme.primary} />}
+                  <Text style={[styles.buildMealGenerateText, { flexShrink: 1, color: enabled ? '#FFFFFF' : theme.primary }]}>
+                    {isGeneratingAiAutofill ? t('ai.creatingEstimate') : t(isMeal ? 'ai.generateIngredients' : 'ai.generateFood')}
                   </Text>
                 </Pressable>
-
-                <View style={styles.buildMealOrRow}>
-                  <View style={[styles.buildMealOrLine, { backgroundColor: theme.cardBorder }]} />
-                  <Text style={[styles.buildMealOrText, { color: theme.mutedText }]}>or</Text>
-                  <View style={[styles.buildMealOrLine, { backgroundColor: theme.cardBorder }]} />
-                </View>
-
                 <Pressable
                   accessibilityRole="button"
-                  onPress={openCustomFoodManually}
+                  onPress={isMeal ? openMealBuilderManually : openCustomFoodManually}
                   style={({ pressed }) => [
-                    styles.buildMealManualButton,
+                    styles.buildMealManualButton, { borderBottomWidth: 3 },
                     { backgroundColor: theme.card, borderColor: theme.cardBorder },
                     pressed && styles.buttonPressed,
                   ]}>
                   <Ionicons name={appIcons.edit} size={18} color={theme.primary} />
-                  <Text style={[styles.buildMealManualText, { color: theme.primary }]}>{t('ai.addManually')}</Text>
+                  <Text style={[styles.buildMealManualText, { color: theme.primary }]}>{t(isMeal ? 'ai.buildManually' : 'ai.addManually')}</Text>
                 </Pressable>
               </View>
 
-              {!aiFoodResult ? (
-                <View style={styles.buildMealExamples}>
-                  <Text style={[styles.buildMealExamplesTitle, { color: theme.text }]}>Try examples</Text>
-                  {['Greek yogurt with banana', 'Chicken sandwich with salad', 'Rice bowl with tuna'].map((example) => (
-                    <View key={example} style={styles.buildMealExampleRow}>
-                      <View style={[styles.buildMealExampleDot, { backgroundColor: theme.actionFill }]} />
-                      <Text style={[styles.buildMealExampleText, { color: theme.mutedText }]}>{example}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-
-              {aiFoodResult ? (
+              {!isMeal && aiFoodResult ? (
                 <View style={[styles.aiFoodResultPanel, { backgroundColor: theme.card, shadowColor: theme.shadow }]}>
                   <View style={styles.aiFoodResultBadgeRow}>
                     <View style={[styles.aiFoodResultBadge, { backgroundColor: theme.primary + '12' }]}>
@@ -3672,65 +3537,6 @@ export default function AddFoodScreen() {
                 </View>
               ) : null}
 
-              {aiFoodResult ? (
-            <View style={[styles.card, surfaceStyle, styles.hiddenLegacyResult]}>
-              <Text style={[styles.resultsTitle, textStyle]}>{t('ai.reviewBeforeSaving')}</Text>
-              {providerLabel ? (
-                <View style={[styles.aiProviderBadge, { backgroundColor: theme.chipBackground }]}>
-                  <Text style={[styles.aiProviderBadgeText, { color: aiFoodResult.isDemo ? theme.warning : theme.primary }]}>
-                    {providerLabel}
-                  </Text>
-                </View>
-              ) : null}
-              <Text style={[styles.foodResultMeta, mutedTextStyle]}>
-                Review this editable estimate before saving. Confidence: {aiFoodResult.confidence}
-              </Text>
-              {isMeal && aiMealResult ? (
-                <View style={styles.aiResultList}>
-                  <Text style={[styles.foodResultName, textStyle]}>{aiMealResult.mealName}</Text>
-                  {aiMealResult.ingredients.map((ingredient) => (
-                    <View key={`${ingredient.name}-${ingredient.quantityValue}`} style={[styles.ingredientRow, softSurfaceStyle]}>
-                      <FoodThumbnail name={ingredient.name} size={30} />
-                      <View style={styles.flexField}>
-                        <Text style={[styles.foodResultName, textStyle]}>
-                          {ingredient.name} · {ingredient.quantityValue}
-                          {ingredient.unit}
-                        </Text>
-                        <Text style={[styles.foodResultMeta, mutedTextStyle]}>
-                          {ingredient.calories} cal · P {ingredient.protein}g / C {ingredient.carbs}g / F {ingredient.fat}g
-                        </Text>
-                      </View>
-                    </View>
-                  ))}
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => applyAiMealEstimate(aiMealResult)}
-                    style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
-                    <Text style={styles.buttonText}>Use this estimate</Text>
-                  </Pressable>
-                </View>
-              ) : aiFoodResult ? (
-                <View style={styles.aiResultList}>
-                  <Text style={[styles.foodResultName, textStyle]}>{aiFoodResult.name}</Text>
-                  <Text style={[styles.foodResultMeta, mutedTextStyle]}>
-                    {aiFoodResult.servingSize} · {aiFoodResult.calories} cal · P {aiFoodResult.protein}g / C {aiFoodResult.carbs}g / F {aiFoodResult.fat}g
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => applyAiFoodEstimate(aiFoodResult)}
-                    style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
-                    <Text style={styles.buttonText}>Use this estimate</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleEditAiFoodDescription}
-                style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.primarySoft }, pressed && styles.buttonPressed]}>
-                <Text style={[styles.secondaryButtonText, { color: theme.primary }]}>{t('meal.editDescription')}</Text>
-              </Pressable>
-            </View>
-          ) : null}
             </ScrollView>
           </View>
         </Screen>
@@ -5754,7 +5560,16 @@ function ScanProductScreen({
 }: ScanProductScreenProps) {
   const theme = addScreenTheme(useAppTheme(), 'scan');
   const { t } = useLanguage();
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission, refreshPermission] = useCameraPermissions();
+  const { height: screenHeight } = useWindowDimensions();
+  const needsSettings = Platform.OS !== 'web' && permission?.canAskAgain === false && !permission.granted;
+  useEffect(() => {
+    if (!needsSettings) return;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void refreshPermission();
+    });
+    return () => subscription.remove();
+  }, [needsSettings, refreshPermission]);
   const { canSpendTokens, spendTokens, walletReady } = useTokens();
   const isFocused = useIsFocused();
   const scanLocked = useRef(false);
@@ -5839,6 +5654,7 @@ function ScanProductScreen({
   const shouldShowNutritionReadSection = shouldShowNutritionReviewSection || shouldShowNutritionFallbackSection;
   const shouldShowCamera = isBarcodeScannerStep || isNutritionFactsScannerStep;
   const shouldShowBarcodeCamera = isBarcodeScannerStep;
+  const showBarcodeIntro = isBarcodeScannerStep && !permission?.granted;
   const shouldShowNutritionFactsCamera = isNutritionFactsScannerStep;
   const servingInput = (
     <TextInput
@@ -6245,12 +6061,14 @@ function ScanProductScreen({
               </Pressable>
               <TokenPill />
             </View>
-            <View style={styles.scanHeaderTextBlock}>
-              <GameTitle icon={appIcons.barcode} tone="blue">{scanProductHeader.title}</GameTitle>
-              <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
-                {scanProductHeader.subtitle}
-              </Text>
-            </View>
+            {!showBarcodeIntro && (
+              <View style={styles.scanHeaderTextBlock}>
+                <GameTitle icon={appIcons.barcode} tone="blue">{scanProductHeader.title}</GameTitle>
+                <Text style={[styles.scanHeaderSubtitle, { color: theme.mutedText }]}>
+                  {scanProductHeader.subtitle}
+                </Text>
+              </View>
+            )}
           </View>
 
           <ScrollView
@@ -6259,7 +6077,35 @@ function ScanProductScreen({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
-          {!shouldShowCamera ? null : !permission ? (
+          {showBarcodeIntro ? (
+            <View style={styles.scanPicker}>
+              <View style={styles.scanIntro}>
+                <ProductScanArt height={Math.min(192, screenHeight * 0.24)} />
+                <Text accessibilityRole="header" style={[styles.scanTitle, { color: theme.text }]}>{scanProductHeader.title}</Text>
+                <Text style={[styles.scanCopy, { color: theme.mutedText }]}>{t('scanProduct.cameraHint')}</Text>
+              </View>
+              {!permission ? (
+                <ActivityIndicator color={theme.primary} accessibilityLabel={t('scanProduct.checkingPermission')} />
+              ) : (
+                <Pressable accessibilityRole="button"
+                  onPress={() => needsSettings ? Linking.openSettings() : requestPermission()}
+                  style={({ pressed }) => [
+                    styles.scanMealPrimaryButton,
+                    { backgroundColor: theme.actionFill, shadowColor: theme.actionFill },
+                    pressed && styles.buttonPressed,
+                  ]}>
+                  <Ionicons name={needsSettings ? 'settings-outline' : appIcons.camera} size={20} color="#FFFFFF" />
+                  <Text style={[styles.scanMealPrimaryText, { flexShrink: 1 }]}>
+                    {t(needsSettings ? 'scanProduct.openSettings' : 'scanProduct.allowCamera')}
+                  </Text>
+                </Pressable>
+              )}
+              <View style={styles.scanCost}>
+                <StarCoin size={19} />
+                <Text style={[styles.scanCostLabel, { color: theme.text }]}>{scanProductHeader.subtitle}</Text>
+              </View>
+            </View>
+          ) : !shouldShowCamera ? null : !permission ? (
             <Text style={[styles.foodResultMeta, { color: theme.mutedText }]}>{t('scanProduct.checkingPermission')}</Text>
           ) : !permission.granted ? (
             <View style={[styles.manualPrompt, { backgroundColor: theme.cardAlt }]}>
@@ -7052,46 +6898,9 @@ const styles = StyleSheet.create({
   builderInput: { padding: 0, minHeight: 62, maxHeight: 154, fontSize: 16, lineHeight: 21, textAlignVertical: 'top' },
   builderFooter: { borderTopWidth: 1, paddingTop: 6 },
   builderSample: { flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 44 },
-  buildMealIntroRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingHorizontal: 2,
-  },
-  buildMealIntroIcon: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-  },
-  buildMealIntroCopy: {
-    flex: 1,
-    gap: 3,
-  },
-  buildMealIntroTitle: designTypography.sectionTitle,
-  buildMealIntroSubtitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
-  },
-  mealComposerPanel: {
-    ...softShadow,
-    gap: 12,
-    borderRadius: 20,
-    padding: 16,
-  },
   mealComposerLabel: {
     fontSize: 14,
     fontWeight: '900',
-  },
-  mealComposerInput: {
-    minHeight: 132,
-    padding: 0,
-    fontSize: 16,
-    fontWeight: '700',
-    lineHeight: 22,
-    textAlignVertical: 'top',
   },
   mealVoiceButton: {
     minHeight: 42,
@@ -7186,45 +6995,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '900',
   },
-  mealComposerInputCompact: {
-    minHeight: 72,
-  },
   mealComposerFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
   },
-  mealComposerMeta: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8,
-  },
-  mealComposerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  mealComposerPillText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
   mealComposerCount: {
     fontSize: 12,
     fontWeight: '800',
-  },
-  customAiComposerHint: {
-    marginTop: -8,
-    paddingHorizontal: 2,
-    fontSize: 12,
-    fontWeight: '800',
-    lineHeight: 18,
   },
   buildMealTokenNotice: {
     flexDirection: 'row',
@@ -7283,44 +7062,6 @@ const styles = StyleSheet.create({
   buildMealManualText: {
     fontSize: 15,
     fontWeight: '900',
-  },
-  buildMealOrRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 2,
-  },
-  buildMealOrLine: {
-    height: 1,
-    flex: 1,
-  },
-  buildMealOrText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  buildMealExamples: {
-    gap: 10,
-    paddingTop: 4,
-  },
-  buildMealExamplesTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  buildMealExampleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  buildMealExampleDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  buildMealExampleText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '800',
-    lineHeight: 18,
   },
   mealReviewScrollContent: {
     gap: 18,
@@ -7735,9 +7476,6 @@ const styles = StyleSheet.create({
   aiFoodEditButtonText: {
     fontSize: 14,
     fontWeight: '900',
-  },
-  hiddenLegacyResult: {
-    display: 'none',
   },
   secondaryActionRow: {
     flexDirection: 'row',

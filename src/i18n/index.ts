@@ -13,6 +13,10 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'scanProduct.cameraHint': "Allow camera access to scan the barcode on your product.",
+  'scanProduct.openSettings': "Open settings",
+  'food.sample': "1 turkey and cheese sandwich",
+  'food.descriptionHint': "Describe the food and portion. Check the nutrition before saving it for next time.",
   'meal.prompt': "What did you eat?",
   'meal.sample': "2 eggs, toast and coffee",
   'meal.useSample': "Use example",
@@ -458,6 +462,10 @@ const en: TranslationMap = {
 
 const fr: TranslationMap = {
   ...en,
+  'scanProduct.cameraHint': "Autorisez la caméra pour scanner le code-barres de votre produit.",
+  'scanProduct.openSettings': "Ouvrir les réglages",
+  'food.sample': "1 sandwich à la dinde et au fromage",
+  'food.descriptionHint': "Décrivez l’aliment et la portion. Vérifiez les valeurs nutritionnelles avant d’enregistrer.",
   'meal.prompt': "Qu’avez-vous mangé ?",
   'meal.sample': "2 œufs, du pain grillé et un café",
   'meal.useSample': "Utiliser l’exemple",
@@ -652,6 +660,10 @@ const fr: TranslationMap = {
 
 const es: TranslationMap = {
   ...en,
+  'scanProduct.cameraHint': "Permite el acceso a la cámara para leer el código de barras.",
+  'scanProduct.openSettings': "Abrir ajustes",
+  'food.sample': "1 sándwich de pavo y queso",
+  'food.descriptionHint': "Describe el alimento y la porción. Revisa los nutrientes antes de guardar.",
   'meal.prompt': "¿Qué comiste?",
   'meal.sample': "2 huevos, tostadas y café",
   'meal.useSample': "Usar ejemplo",
@@ -829,6 +841,10 @@ const es: TranslationMap = {
 
 const ar: TranslationMap = {
   ...en,
+  'scanProduct.cameraHint': "اسمح بالوصول إلى الكاميرا لمسح الرمز الشريطي للمنتج.",
+  'scanProduct.openSettings': "فتح الإعدادات",
+  'food.sample': "شطيرة ديك رومي وجبن",
+  'food.descriptionHint': "صِف الطعام والكمية. راجع القيم الغذائية قبل الحفظ.",
   'meal.prompt': "ماذا أكلت؟",
   'meal.sample': "بيضتان وخبز محمص وقهوة",
   'meal.useSample': "استخدم المثال",
@@ -1006,6 +1022,10 @@ const ar: TranslationMap = {
 
 const zh: TranslationMap = {
   ...en,
+  'scanProduct.cameraHint': "允许使用相机扫描商品条形码。",
+  'scanProduct.openSettings': "打开设置",
+  'food.sample': "1 个火鸡奶酪三明治",
+  'food.descriptionHint': "描述食物和分量，保存前核对营养信息。",
   'meal.prompt': "吃了什么？",
   'meal.sample': "两个鸡蛋、吐司和咖啡",
   'meal.useSample': "使用示例",
@@ -1183,6 +1203,10 @@ const zh: TranslationMap = {
 
 const pt: TranslationMap = {
   ...en,
+  'scanProduct.cameraHint': "Permita o acesso à câmera para ler o código de barras do produto.",
+  'scanProduct.openSettings': "Abrir configurações",
+  'food.sample': "1 sanduíche de peru e queijo",
+  'food.descriptionHint': "Descreva o alimento e a porção. Confira os nutrientes antes de salvar.",
   'meal.prompt': "O que você comeu?",
   'meal.sample': "2 ovos, torradas e café",
   'meal.useSample': "Usar exemplo",
@@ -1360,6 +1384,10 @@ const pt: TranslationMap = {
 
 const de: TranslationMap = {
   ...en,
+  'scanProduct.cameraHint': "Erlaube den Kamerazugriff, um den Barcode zu scannen.",
+  'scanProduct.openSettings': "Einstellungen öffnen",
+  'food.sample': "1 Sandwich mit Pute und Käse",
+  'food.descriptionHint': "Beschreibe das Essen und die Menge. Prüfe die Nährwerte vor dem Speichern.",
   'meal.prompt': "Was hast du gegessen?",
   'meal.sample': "2 Eier, Toast und Kaffee",
   'meal.useSample': "Beispiel nutzen",
