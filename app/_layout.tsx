@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
+import { LaunchScreen } from '@/src/components/LaunchScreen';
 
 import { useAppTheme } from '@/src/theme/appTheme';
 import { CalorieProvider } from '@/src/context/CalorieContext';
@@ -43,22 +44,21 @@ export default function RootLayout() {
     }
   }, [loaded]);
 
-  if (!loaded) {
-    return null;
-  }
-
-  return <RootLayoutNav />;
+  return (
+    <LanguageProvider>
+      {loaded && <RootLayoutNav />}
+      <LaunchScreen ready={loaded} />
+    </LanguageProvider>
+  );
 }
 
 function RootLayoutNav() {
   return (
-    <LanguageProvider>
       <TokenProvider>
         <CalorieProvider>
           <ThemedStack />
         </CalorieProvider>
       </TokenProvider>
-    </LanguageProvider>
   );
 }
 
