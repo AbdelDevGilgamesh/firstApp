@@ -1,23 +1,55 @@
 import Constants from 'expo-constants';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useLanguage } from '@/src/context/LanguageContext';
 import { checkRelease, type Release } from '@/src/services/appRelease';
 
-export function LaunchScreen({ ready }: { ready: boolean }) {
+function LoadingTrail({ label }: { label: string }) {
+  const reducedMotion = useReducedMotion();
+  const position = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    const sweep = (toValue: number) => Animated.timing(position, {
+      toValue, duration: 1150, easing: Easing.inOut(Easing.sin),
+      isInteraction: false, useNativeDriver: Platform.OS !== 'web',
+    });
+    const animation = Animated.loop(Animated.sequence([sweep(1), sweep(-1)]));
+    animation.start();
+    return () => animation.stop();
+  }, [position, reducedMotion]);
+
+  const translateX = position.interpolate({ inputRange: [-1, 1], outputRange: [-64, 64] });
+  return (
+    <View style={styles.status} accessible accessibilityRole="progressbar"
+      accessibilityLabel={label} accessibilityLiveRegion="polite">
+      <Text style={styles.text}>{label}</Text>
+      <View style={styles.track}>
+        <Animated.View style={[styles.beam, !reducedMotion && { transform: [{ translateX }] }]}>
+          <View style={styles.glow} />
+        </Animated.View>
+      </View>
+    </View>
+  );
+}
+
+export function LaunchScreen({ ready, accountLoading }: { ready: boolean; accountLoading: boolean }) {
   const { height, width } = useWindowDimensions();
   const { t } = useLanguage();
   const [release, setRelease] = useState<Release | null>();
   const [failed, setFailed] = useState(false);
   const installed = Constants.expoConfig?.version;
   const os = Platform.OS;
+  // Static web rendering has no viewport. Measure after hydration before sizing the artwork.
+  const [hasViewport, setHasViewport] = useState(os !== 'web');
   const enabled = (os === 'android' || os === 'ios') && !!installed &&
     !!process.env.EXPO_PUBLIC_SUPABASE_URL && !!process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
   useEffect(() => {
-    if (os === 'web') return;
+    if (os === 'web') { setHasViewport(true); return; }
     const controller = new AbortController();
     const timeout = setTimeout(() => {
       controller.abort();
@@ -39,7 +71,7 @@ export function LaunchScreen({ ready }: { ready: boolean }) {
     };
   }, [enabled, installed, os]);
 
-  if (os === 'web' || (ready && release === null)) return null;
+  if (!hasViewport || (ready && !accountLoading && (os === 'web' || release === null))) return null;
   const url = release?.storeUrl;
   const compact = height < 670 || (release && ready);
   const size = Math.min(compact ? 128 : 184, width * 0.48, height * 0.23);
@@ -74,10 +106,7 @@ export function LaunchScreen({ ready }: { ready: boolean }) {
             </Pressable>
           </View>
         ) : (
-          <View style={styles.status}>
-            <ActivityIndicator color="#FFE48B" />
-            {enabled && release === undefined && <Text style={styles.text}>{t('launch.check')}</Text>}
-          </View>
+          <LoadingTrail label={t(enabled && release === undefined ? 'launch.check' : 'launch.loading')} />
         )}
       </ScrollView>
     </View>
@@ -94,8 +123,12 @@ const styles = StyleSheet.create({
   ribbon: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rule: { height: 2, width: 28, borderRadius: 2, backgroundColor: '#E9AD42' },
   quest: { color: '#FFDC76', fontSize: 19, fontWeight: '900', letterSpacing: 5, paddingStart: 5 },
-  status: { marginTop: 24, flexDirection: 'row', gap: 10, alignItems: 'center',
-    backgroundColor: '#002338CA', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10 },
+  status: { marginTop: 24, gap: 11, alignItems: 'center', maxWidth: '100%',
+    backgroundColor: '#002338DB', borderRadius: 20, paddingHorizontal: 20, paddingVertical: 14 },
+  track: { width: 192, maxWidth: '100%', height: 8, borderRadius: 5, overflow: 'hidden',
+    alignItems: 'center', justifyContent: 'center', backgroundColor: '#245365' },
+  beam: { width: 64, height: 8, borderRadius: 5, backgroundColor: '#FFAD32', alignItems: 'center' },
+  glow: { width: 58, height: 4, borderRadius: 4, backgroundColor: '#FFE985' },
   text: { color: '#F6FFFA', fontSize: 14, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
   notice: { gap: 12, alignItems: 'center', marginTop: 20, padding: 18, borderRadius: 22,
     width: '100%', maxWidth: 340, backgroundColor: '#002338EF', borderColor: '#397265', borderWidth: 1 },

@@ -1,7 +1,7 @@
 import { savePlayerName, startPlayer } from '@/src/services/player';
 import type { Session } from '@supabase/supabase-js';
-import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
-import { ActivityIndicator, AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type PropsWithChildren } from 'react';
+import { AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { AccountScreen } from '@/src/components/AccountScreen';
 import { supabase } from '@/src/lib/supabase';
@@ -21,7 +21,7 @@ export function useAccount() {
   return account;
 }
 
-export function AccountGate({ children }: PropsWithChildren) {
+export function AccountGate({ children, onLoadingChange }: PropsWithChildren<{ onLoadingChange: (loading: boolean) => void }>) {
   const { t } = useLanguage();
   const [session, setSession] = useState<Session | null>();
   const [status, setStatus] = useState<'loading' | 'setup' | 'ready' | 'error'>('loading');
@@ -121,19 +121,22 @@ export function AccountGate({ children }: PropsWithChildren) {
     } catch { setStatus('error'); }
   }
 
-  if (session !== undefined && !id) return <AccountScreen notice={notice} onStart={startPlayer} />;
+  // Keep the launch scene mounted until the next screen can actually render.
+  const loading = session === undefined || (!!id && status === 'loading');
+  useLayoutEffect(() => { onLoadingChange(loading); }, [loading, onLoadingChange]);
+
+  if (loading) return null;
+  if (!id) return <AccountScreen notice={notice} onStart={startPlayer} />;
   if (id && (status === 'ready' || status === 'setup') && !name) {
     return <AccountScreen key={id} initialName={name} onStart={async value => {
       setName(await savePlayerName(id, value));
     }} />;
   }
-  if (!id || status === 'loading' || status === 'error') return (
+  if (status === 'error') return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, backgroundColor: '#002338' }}>
-      {status === 'error' ? <>
         <Text style={{ color: 'white' }}>{t('auth.profileError')}</Text>
         <Pressable onPress={() => retry(x => x + 1)}><Text style={{ color: '#FFE48B', padding: 12 }}>{t('scanProduct.tryAgain')}</Text></Pressable>
         {!device && <Pressable onPress={signOut}><Text style={{ color: 'white', padding: 12 }}>{t('auth.signOut')}</Text></Pressable>}
-      </> : <ActivityIndicator color="#FFE48B" />}
     </View>
   );
   return (
