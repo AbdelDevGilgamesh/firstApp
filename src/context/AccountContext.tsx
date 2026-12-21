@@ -1,17 +1,17 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { savePlayerName, startPlayer } from '@/src/services/player';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { AccountScreen } from '@/src/components/AccountScreen';
 import { supabase } from '@/src/lib/supabase';
-import { handleCallback, upgradeKey } from '@/src/services/accountAuth';
+import { handleCallback } from '@/src/services/accountAuth';
 import { prepareAccount } from '@/src/services/accountProfile';
 import { selectAccount } from '@/src/services/accountStorage';
 import { clearProfile } from '@/src/services/sessionProfile';
 import { useLanguage } from './LanguageContext';
 
-type Account = { email: string; onboarding: boolean; complete: () => void; signOut: () => Promise<void> };
+type Account = { name: string; device: boolean; editName: () => void; onboarding: boolean; complete: () => void; signOut: () => Promise<void> };
 const AccountContext = createContext<Account | null>(null);
 
 export function useAccount() {
@@ -23,11 +23,14 @@ export function useAccount() {
 export function AccountGate({ children }: PropsWithChildren) {
   const { t } = useLanguage();
   const [session, setSession] = useState<Session | null>();
-  const [status, setStatus] = useState<'loading' | 'setup' | 'ready' | 'password' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'setup' | 'ready' | 'error'>('loading');
   const [attempt, retry] = useState(0);
   const [notice, setNotice] = useState('');
   const user = session?.user;
-  const id = user && !user.is_anonymous ? user.id : null;
+  const id = user?.id;
+  const [name, setName] = useState('');
+  const [editing, setEditing] = useState(false);
+  const device = !!user?.is_anonymous;
 
   useEffect(() => {
     if (!supabase) { setSession(null); return; }
@@ -36,9 +39,11 @@ export function AccountGate({ children }: PropsWithChildren) {
     let current: string | null = null;
     function receive(next: Session | null) {
       if (!alive) return;
-      const nextId = next && !next.user.is_anonymous ? next.user.id : null;
+      const nextId = next?.user.id ?? null;
       if (nextId !== current) {
         clearProfile();
+        setName('');
+        setEditing(false);
         selectAccount(null);
         setStatus('loading');
         setNotice('');
@@ -65,42 +70,42 @@ export function AccountGate({ children }: PropsWithChildren) {
     let live = true;
     setStatus('loading');
     void (async () => {
-      if (await AsyncStorage.getItem(upgradeKey) === id) {
-        if (live) setStatus('password');
-        return;
-      }
-      const complete = await prepareAccount(id);
+      const { name, complete } = await prepareAccount(id, user?.user_metadata?.caloris_name);
       if (!live) return;
       selectAccount(id);
+      setName(name);
       setStatus(complete ? 'ready' : 'setup');
     })().catch(() => { if (live) setStatus('error'); });
     return () => { live = false; };
-  }, [id, attempt]);
+  }, [id, attempt, user?.user_metadata?.caloris_name]);
 
   async function signOut() {
+    if (device) { setEditing(true); return; }
     try {
       const result = await supabase?.auth.signOut({ scope: 'local' });
       if (result?.error) throw result.error;
     } catch { setStatus('error'); }
   }
 
-  if (session !== undefined && !id) return <AccountScreen guest={user?.id} notice={notice} />;
-  if (status === 'password' && id) return <AccountScreen key={id} finish={async () => {
-    await AsyncStorage.removeItem(upgradeKey);
-    retry(x => x + 1);
-  }} />;
+  if (session !== undefined && !id) return <AccountScreen notice={notice} onStart={startPlayer} />;
+  if (id && (status === 'ready' || status === 'setup') && (!name || editing)) {
+    return <AccountScreen key={id} initialName={name} onStart={async value => {
+      setName(await savePlayerName(id, value));
+      setEditing(false);
+    }} onCancel={name ? () => setEditing(false) : undefined} />;
+  }
   if (!id || status === 'loading' || status === 'error') return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, backgroundColor: '#002338' }}>
       {status === 'error' ? <>
         <Text style={{ color: 'white' }}>{t('auth.profileError')}</Text>
         <Pressable onPress={() => retry(x => x + 1)}><Text style={{ color: '#FFE48B', padding: 12 }}>{t('scanProduct.tryAgain')}</Text></Pressable>
-        <Pressable onPress={signOut}><Text style={{ color: 'white', padding: 12 }}>{t('auth.signOut')}</Text></Pressable>
+        {!device && <Pressable onPress={signOut}><Text style={{ color: 'white', padding: 12 }}>{t('auth.signOut')}</Text></Pressable>}
       </> : <ActivityIndicator color="#FFE48B" />}
     </View>
   );
   return (
     <AccountContext.Provider key={id} value={{
-      email: user?.email ?? '', onboarding: status === 'setup', complete: () => setStatus('ready'), signOut,
+      name, device, editName: () => setEditing(true), onboarding: status === 'setup', complete: () => setStatus('ready'), signOut,
     }}>
       {children}
     </AccountContext.Provider>

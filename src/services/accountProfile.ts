@@ -3,7 +3,9 @@ import type { NutritionProfile } from '@/src/utils/nutritionTargets';
 import { importOwnGuestData, storageFor } from './accountStorage';
 import { loadProfileId } from './sessionProfile';
 
-export async function prepareAccount(userId: string) {
+import { normalizeName, savePlayerName } from './player';
+
+export async function prepareAccount(userId: string, proposedName?: unknown) {
   const store = storageFor(userId);
   await importOwnGuestData(userId);
   let local: NutritionProfile | null = null;
@@ -13,20 +15,25 @@ export async function prepareAccount(userId: string) {
     // Recover from a damaged cache using the owner-scoped profile.
   }
   const cached = !!local?.targets?.calories && !!local.updatedAt;
+  const cachedName = normalizeName(await store.getItem('playerName'));
   const id = await loadProfileId();
   if (!supabase || !id) {
-    if (cached) return true;
+    if (cached && cachedName) return { name: cachedName, complete: true };
     throw new Error('Profile unavailable');
   }
   const { data, error } = await supabase.from('profiles').select(
-    'nutrition_goal,nutrition_style,age,sex,height_cm,weight_kg,activity_level,target_calories,target_protein,target_carbs,target_fat,nutrition_profile_updated_at'
+    'display_name,nutrition_goal,nutrition_style,age,sex,height_cm,weight_kg,activity_level,target_calories,target_protein,target_carbs,target_fat,nutrition_profile_updated_at'
   ).eq('id', id).eq('auth_owner', userId).single();
   if (error || !data) {
-    if (cached) return true;
+    if (cached && cachedName) return { name: cachedName, complete: true };
     throw new Error('Profile unavailable');
   }
-  if (!data.nutrition_profile_updated_at || !data.target_calories) return false;
-  if (cached && Date.parse(local!.updatedAt!) >= Date.parse(data.nutrition_profile_updated_at)) return true;
+  // The profile belongs to auth.uid(). Names are cosmetic and need not be unique.
+  let name = normalizeName(data.display_name);
+  if (!name && normalizeName(proposedName)) name = await savePlayerName(userId, normalizeName(proposedName));
+  if (name && name !== cachedName) await store.setItem('playerName', name);
+  if (!data.nutrition_profile_updated_at || !data.target_calories) return { name, complete: false };
+  if (cached && Date.parse(local!.updatedAt!) >= Date.parse(data.nutrition_profile_updated_at)) return { name, complete: true };
 
   const macros = { protein: Number(data.target_protein), carbs: Number(data.target_carbs), fat: Number(data.target_fat) };
   const profile: NutritionProfile = {
@@ -39,5 +46,5 @@ export async function prepareAccount(userId: string) {
   await store.setItem('calorie-tracker.daily-goal', String(profile.targets!.calories));
   await store.setItem('calorie-tracker.macro-goals', JSON.stringify(macros));
   await store.setItem('nutritionProfile', JSON.stringify(profile));
-  return true;
+  return { name, complete: true };
 }

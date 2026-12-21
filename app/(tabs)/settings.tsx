@@ -108,7 +108,7 @@ const PACE_OPTIONS: Array<{ value: TargetPace; labelKey: string }> = [
 
 
 export default function SettingsScreen() {
-  const { onboarding, complete, signOut, email } = useAccount();
+  const { onboarding, complete, signOut, name, device, editName } = useAccount();
   const theme = useAppTheme();
   const { language, setLanguage, t } = useLanguage();
   const { showDialog } = useAppDialog();
@@ -802,7 +802,7 @@ export default function SettingsScreen() {
 
     function goToPreviousNutritionStep() {
       if (isFirstStep) {
-        if (onboarding) { void signOut(); return; }
+        if (onboarding) { editName(); return; }
         setActivePanel('main');
         return;
       }
@@ -1099,7 +1099,7 @@ export default function SettingsScreen() {
               { backgroundColor: theme.chipBackground, borderColor: theme.cardBorder },
               pressed && styles.buttonPressed,
             ]}>
-            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t(onboarding && isFirstStep ? 'auth.signOut' : 'common.back')}</Text>
+            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>{t('common.back')}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -1213,7 +1213,8 @@ export default function SettingsScreen() {
       </PressableScale>
 
       <SettingsSection title={t('settings.account')}>
-        <SettingsRow icon="log-out-outline" title={t('auth.signOut')} subtitle={email} onPress={signOut} />
+        <SettingsRow icon="game-controller-outline" title={name} subtitle={t('auth.rename')} onPress={editName} />
+        {!device && <SettingsRow icon="log-out-outline" title={t('auth.signOut')} subtitle={name} onPress={signOut} />}
         <SettingsRow icon={appIcons.profile} onPress={handleOpenNutritionProfile} subtitle={nutritionStyleSummary} title={t('settings.manageProfile')} />
         <SettingsRow icon={appIcons.nutrition} onPress={handleOpenNutritionProfile} subtitle={nutritionProfileSummary} title={t('settings.nutritionProfile')} />
         <SettingsRow icon="token" onPress={() => setActivePanel('tokens')} subtitle={t('settings.tokensAvailable', { count: tokenBalance })} title={t('settings.tokens')} />

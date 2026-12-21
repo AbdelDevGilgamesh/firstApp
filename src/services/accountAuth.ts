@@ -1,10 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { supabase } from '@/src/lib/supabase';
 
-export const upgradeKey = 'caloris.pending-upgrade';
 const callback = 'firstapp://auth-callback';
 
 export function redirectUrl() {
@@ -32,14 +30,25 @@ export async function handleCallback(url: string | null) {
   return exchanging;
 }
 
-export async function socialSignIn(provider: 'google' | 'facebook') {
-  if (!supabase) throw new Error('auth.config');
+export type Provider = 'google' | 'facebook';
+
+export async function enabledProviders(signal: AbortSignal): Promise<Provider[]> {
+  if (!supabase || !redirectUrl()) return [];
+  try {
+    const response = await fetch(process.env.EXPO_PUBLIC_SUPABASE_URL + '/auth/v1/settings', {
+      headers: { apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY! }, signal,
+    });
+    if (!response.ok) return [];
+    const { external } = await response.json();
+    return (['google', 'facebook'] as const).filter(provider => external?.[provider] === true);
+  } catch {
+    return [];
+  }
+}
+
+export async function socialSignIn(provider: Provider) {
   const redirectTo = redirectUrl();
-  const settings = await fetch(process.env.EXPO_PUBLIC_SUPABASE_URL + '/auth/v1/settings', {
-    headers: { apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY! },
-  });
-  if (settings.ok && (await settings.json()).external?.[provider] === false) throw new Error('auth.provider');
-  if (!redirectTo) throw new Error('auth.build');
+  if (!supabase || !redirectTo) throw new Error('auth.failed');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider, options: { redirectTo, skipBrowserRedirect: true, scopes: 'email' },
   });
@@ -50,11 +59,4 @@ export async function socialSignIn(provider: 'google' | 'facebook') {
   }
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (result.type === 'success') await handleCallback(result.url);
-}
-
-export async function upgradeGuest(userId: string, email: string) {
-  if (!supabase) throw new Error('auth.config');
-  await AsyncStorage.setItem(upgradeKey, userId);
-  const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: redirectUrl() });
-  if (error) throw new Error('auth.failed');
 }

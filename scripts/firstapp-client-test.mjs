@@ -29,12 +29,13 @@ const deps={
 };
 const service=load('sessionProfile',deps);
 assert.equal(await service.loadProfileId(),null);
-session={user:{id:'guest',is_anonymous:true}};
-assert.equal(await service.loadProfileId(),null);
 assert.equal(profiles,0);
+session={user:{id:'guest',is_anonymous:true}};
+assert.equal(await service.loadProfileId(),'server-profile');
+assert.equal(profiles,1);
 session={user:{id:'member',is_anonymous:false}};
 assert.deepEqual(await Promise.all([service.loadProfileId(),service.loadProfileId()]),['server-profile','server-profile']);
-assert.equal(signIns,0);assert.equal(profiles,1);
+assert.equal(signIns,0);assert.equal(profiles,2);
 const keys=[];
 supabase.rpc=async (_,p)=>{keys.push(p.p_key);return keys.length===1?{status:0,error:true}:{status:200,data:{balance:48,transaction:{id:'txn'}}}};
 const wallet=load('tokenDbService',{...deps,'./sessionProfile':service});
@@ -54,3 +55,22 @@ assert.equal(await scoped.default.getItem('nutritionProfile'),'first');
 scoped.selectAccount(null);
 assert.throws(()=>scoped.default.getItem('nutritionProfile'));
 console.log('PASS: signed-in profiles only, account isolation, session loss and wallet retry');
+
+const player=load('player',{
+  ...deps,'./sessionProfile':service,'./accountStorage':scoped,
+});
+assert.equal(player.normalizeName('  Chef  42 '),'Chef 42');
+assert.equal(player.normalizeName('فارس'),'فارس');
+assert.equal(player.normalizeName('name@example.com'),'');
+assert.equal(player.normalizeName('a'),'');
+assert.equal(player.normalizeName('a'.repeat(25)),'');
+supabase.auth.signInAnonymously=async options=>{
+  assert.deepEqual(options,{options:{data:{caloris_name:'Chef 42'}}});
+  signIns++;
+  session={user:{is_anonymous:true,id:'device-1'}};
+  return {data:{session}};
+};
+await player.startPlayer('Chef 42');
+await assert.rejects(player.startPlayer('Chef 42'));
+assert.equal(signIns,1);
+console.log('PASS: valid player names and no replacement of an existing session');
