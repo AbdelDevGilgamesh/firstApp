@@ -24,7 +24,8 @@ import { useCalories } from '@/src/context/CalorieContext';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { TokenTransaction, useTokens } from '@/src/context/TokenContext';
 import { useToast } from '@/src/context/ToastContext';
-import { APP_LANGUAGES, AppLanguage } from '@/src/i18n';
+import { LanguagePicker } from '@/src/components/LanguagePicker';
+import { APP_LANGUAGES } from '@/src/i18n';
 import { updateProfileNutrition } from '@/src/services/nutritionProfileDbService';
 import { loadNutritionProfile, saveNutritionProfile } from '@/src/storage';
 import { useAppTheme } from '@/src/theme/appTheme';
@@ -113,7 +114,7 @@ const PACE_OPTIONS: Array<{ value: TargetPace; labelKey: string }> = [
 export default function SettingsScreen() {
   const { onboarding, complete, signOut, name, device, editName, linked } = useAccount();
   const theme = useAppTheme();
-  const { language, setLanguage, t } = useLanguage();
+  const { language, t } = useLanguage();
   const { showDialog } = useAppDialog();
   const { showToast } = useToast();
   const params = useLocalSearchParams<{ panel?: string }>();
@@ -508,14 +509,6 @@ export default function SettingsScreen() {
     }
   }
 
-  async function handleSelectLanguage(nextLanguage: AppLanguage) {
-    await setLanguage(nextLanguage);
-    showToast({
-      title: t('toast.languageUpdated'),
-      type: 'success',
-    });
-  }
-
   function renderHeader(title: string) {
     return (
       <View style={styles.headerRow}>
@@ -525,10 +518,10 @@ export default function SettingsScreen() {
             onPress={() => setActivePanel('main')}
             style={({ pressed }) => [
               styles.backButton,
-              { backgroundColor: theme.chipBackground },
+              { backgroundColor: activePanel === 'language' ? (theme.isDark ? '#223747' : '#DBEAFE') : theme.chipBackground },
               pressed && styles.buttonPressed,
             ]}>
-            <Text style={[styles.backButtonText, { color: theme.primary }]}>{t('common.back')}</Text>
+            <Text style={[styles.backButtonText, { color: activePanel === 'language' ? (theme.isDark ? '#8AC7FF' : '#245DC2') : theme.primary }]}>{t('common.back')}</Text>
           </Pressable>
         ) : null}
         <GameTitle small icon={panelIcons[activePanel]} tone={activePanel === 'dailyGoal' ? 'orange' : activePanel === 'language' || activePanel === 'sync' ? 'blue' : 'violet'}>{title}</GameTitle>
@@ -1028,40 +1021,11 @@ export default function SettingsScreen() {
 
   if (activePanel === 'language') {
     return (
-      <Screen>
-        {renderHeader(t('settings.language'))}
-        <SettingsCard>
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>
-            {t('settings.chooseLanguage')}
-          </Text>
-          <View style={styles.languageList}>
-            {APP_LANGUAGES.map((option) => {
-              const isSelected = language === option.code;
-
-              return (
-                <PressableScale
-                  accessibilityRole="button"
-                  key={option.code}
-                  onPress={() => handleSelectLanguage(option.code)}
-                  style={[
-                    styles.languageOption,
-                    {
-                      backgroundColor: isSelected ? theme.chipBackground : theme.cardAlt,
-                      borderColor: isSelected ? theme.purple : theme.cardBorder,
-                    },
-                  ]}>
-                  <Text style={[styles.languageName, { color: theme.text }]}>{option.label}</Text>
-                  <Text style={[styles.languageCheck, { color: isSelected ? theme.purple : theme.mutedText }]}>
-                    {isSelected ? '✓' : ''}
-                  </Text>
-                </PressableScale>
-              );
-            })}
-          </View>
-          <Text style={[styles.subtitle, { color: theme.mutedText }]}>
-            {t('settings.rtlTodo')}
-          </Text>
-        </SettingsCard>
+      <Screen tint="#508DFA">
+        <View style={{ direction: language === 'ar' ? 'rtl' : 'ltr', gap: 16 }}>
+          {renderHeader(t('settings.language'))}
+          <LanguagePicker />
+        </View>
       </Screen>
     );
   }
@@ -1570,28 +1534,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
-  },
-  languageList: {
-    gap: 10,
-  },
-  languageOption: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-  },
-  languageName: {
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  languageCheck: {
-    minWidth: 20,
-    textAlign: 'right',
-    fontSize: 18,
-    fontWeight: '900',
   },
   optionList: { gap: 8 },
   selectionOption: {
