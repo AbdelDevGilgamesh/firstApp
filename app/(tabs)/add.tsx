@@ -2863,13 +2863,23 @@ export default function AddFoodScreen() {
 
     showDialog({
       dismissOnBackdropPress: false,
-      helperText: 'You can keep it in your reusable foods, or add it to today now.',
-      message: 'Your meal was saved successfully.',
-      title: 'Meal saved',
+      title: t('meal.saved'),
       variant: 'success',
+      summary: (
+        <View style={[styles.savedSummary, { backgroundColor: theme.cardAlt }]}>
+          <FoodThumbnail name={mealNameForLog} size={40} />
+          <View style={styles.mealReviewIngredientMain}>
+            <Text numberOfLines={2} style={[styles.savedName, { color: theme.text }]}>{mealNameForLog}</Text>
+            <Text style={[styles.mealReviewIngredientMeta, { color: theme.mutedText }]}>
+              {Math.round(totals.calories)} kcal · {meal.ingredients.length} {t(meal.ingredients.length === 1 ? 'meal.ingredient' : 'meal.ingredients')}
+            </Text>
+          </View>
+        </View>
+      ),
       actions: [
         {
-          label: 'Add to today',
+          label: t('meal.addToday'),
+          icon: 'add-circle-outline',
           onPress: async () => {
             await addFood({
               name: mealNameForLog,
@@ -2899,8 +2909,8 @@ export default function AddFoodScreen() {
           variant: 'primary',
         },
         {
-          label: 'Done',
-          variant: 'secondary',
+          label: t('food.notNow'),
+          variant: 'ghost',
         },
       ],
     });
@@ -7124,6 +7134,11 @@ const styles = StyleSheet.create({
   reviewCount: { fontSize: 13, fontWeight: '800', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 3 },
   reviewList: { borderWidth: 1, borderRadius: 17, paddingHorizontal: 10 },
   reviewEntry: { paddingVertical: 12 },
+  savedSummary: {
+    width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12,
+    padding: 12, borderRadius: 16, marginTop: 16,
+  },
+  savedName: { fontSize: 16, fontWeight: '800', lineHeight: 21 },
   mealReviewIngredientMain: { flex: 1, gap: 3, minWidth: 0 },
   mealReviewIngredientRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   reviewName: { fontSize: 15, fontWeight: '700', textTransform: 'capitalize' },

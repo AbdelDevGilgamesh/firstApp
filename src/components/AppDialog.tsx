@@ -10,6 +10,7 @@ export type AppDialogVariant = 'success' | 'info' | 'warning' | 'danger';
 export type AppDialogActionVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 export type AppDialogAction = {
+  icon?: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress?: () => void | Promise<void>;
   variant?: AppDialogActionVariant;
@@ -18,6 +19,7 @@ export type AppDialogAction = {
 export type AppDialogState = {
   actions?: AppDialogAction[];
   dismissOnBackdropPress?: boolean;
+  summary?: React.ReactElement;
   helperText?: string;
   message?: string;
   title: string;
@@ -59,9 +61,12 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
         />
         {dialog ? (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <GameBadge icon={ICON_BY_VARIANT[variant]} size={46}
-              tone={variant === 'danger' ? 'rose' : variant === 'warning' ? 'orange' : variant === 'success' ? 'green' : 'blue'} />
-            <Text style={[styles.title, { color: theme.text }]}>{dialog.title}</Text>
+            <View style={dialog.summary ? styles.inlineHeader : styles.header}>
+              <GameBadge icon={dialog.summary && variant === 'success' ? 'checkmark' : ICON_BY_VARIANT[variant]} size={dialog.summary ? 34 : 46}
+                tone={variant === 'danger' ? 'rose' : variant === 'warning' ? 'orange' : variant === 'success' ? 'green' : 'blue'} />
+              <Text style={[styles.title, { color: theme.text }]}>{dialog.title}</Text>
+            </View>
+            {dialog.summary}
             {dialog.message ? (
               <Text style={[styles.message, { color: theme.mutedText }]}>{dialog.message}</Text>
             ) : null}
@@ -70,7 +75,7 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
                 <Text style={[styles.helperText, { color: theme.mutedText }]}>{dialog.helperText}</Text>
               </View>
             ) : null}
-            <View style={styles.actions}>
+            <View style={[styles.actions, dialog.summary && styles.compactActions]}>
               {(dialog.actions?.length
                 ? dialog.actions
                 : ([{ label: t('common.done'), variant: 'primary' }] satisfies AppDialogAction[])).map((action) => {
@@ -85,6 +90,7 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
                     onPress={() => onActionPress(action)}
                     style={({ pressed }) => [
                       styles.actionButton,
+                      dialog.summary && styles.compactButton,
                       (actionVariant === "primary" || actionVariant === "danger") && raised,
                       {
                         backgroundColor: actionColors.background,
@@ -95,6 +101,8 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
                     ]}>
                     {isActionPending && actionVariant === 'primary' ? (
                       <ActivityIndicator color={actionColors.text} size="small" />
+                    ) : action.icon ? (
+                      <Ionicons name={action.icon} color={actionColors.text} size={20} />
                     ) : null}
                     <Text style={[styles.actionText, { color: actionColors.text }]}>{action.label}</Text>
                   </Pressable>
@@ -152,7 +160,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(20, 23, 20, 0.42)',
   },
   card: { ...softShadow, width: '100%', maxWidth: 420, alignItems: 'center', borderWidth: 1, borderRadius: 24, padding: 20 },
-  title: { ...designTypography.sectionTitle, textAlign: 'center' },
+  header: { alignItems: 'center' },
+  inlineHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%' },
+  compactActions: { gap: 4, marginTop: 14, marginBottom: -10 },
+  compactButton: { minHeight: 48 },
+  title: { flexShrink: 1, ...designTypography.sectionTitle, textAlign: 'center' },
   message: { ...designTypography.body, marginTop: 8, textAlign: 'center' },
   helperBox: {
     width: '100%',
@@ -182,6 +194,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   actionText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 15,
     fontWeight: '900',
   },
