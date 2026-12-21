@@ -1,3 +1,4 @@
+import { isSupabaseConfigured } from '@/src/lib/supabase';
 import { GuestRecovery } from '@/src/components/GuestRecovery';
 import { GameScene, GameBadge, GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
@@ -129,6 +130,7 @@ export default function SettingsScreen() {
   const [goal, setGoal] = useState(String(dailyGoal));
   const [waterGoal, setWaterGoal] = useState(String(waterGoalGlasses));
   const [isSaving, setIsSaving] = useState(false);
+  const [previewTokens, setPreviewTokens] = useState(0);
   const [isAddingTokens, setIsAddingTokens] = useState(false);
   const [isUnlockingWater, setIsUnlockingWater] = useState(false);
   const [nutritionProfile, setNutritionProfile] = useState<NutritionProfile>(DEFAULT_NUTRITION_PROFILE);
@@ -485,6 +487,15 @@ export default function SettingsScreen() {
     }
   }
 
+  function previewPlan(amount: 300 | 600) {
+    if (isSupabaseConfigured) {
+      // Never credit a hosted wallet or include preview points in spending checks.
+      setPreviewTokens(current => current + amount);
+      return;
+    }
+    void handleAddTestTokens(amount);
+  }
+
   async function handleAddTestTokens(amount: number) {
     if (isAddingTokens || amount <= 0) {
       return;
@@ -557,14 +568,17 @@ export default function SettingsScreen() {
     return (
       <Screen>
         {renderHeader(t('settings.tokens'))}
-        <SettingsCard>
-          <View style={[styles.tokenBalanceHeader, { backgroundColor: theme.token.background }]}>
-            <StarCoin size={40} />
-            <View style={styles.tokenBalanceTextGroup}>
-              <Text style={[styles.walletBalance, { color: theme.text }]}>{walletReady ? t('today.tokens', { count: tokenBalance }) : '—'}</Text>
-              {canAddTestTokens && <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.testModeNoPayment')}</Text>}
-            </View>
+        <View style={styles.tokenBalanceHeader}>
+          <GameScene world="keep" />
+          <View style={{ zIndex: 1 }}><StarCoin size={44} /></View>
+          <View style={styles.tokenBalanceTextGroup} accessibilityLiveRegion="polite">
+            <Text style={styles.walletLabel}>{t(previewTokens ? 'wallet.preview' : 'wallet.balance')}</Text>
+            <Text style={styles.walletBalance}>{walletReady ? tokenBalance + previewTokens : '—'}</Text>
+            {previewTokens > 0 && walletReady && (
+              <Text style={styles.walletDetail}>{t('wallet.spendable', { count: tokenBalance })}</Text>
+            )}
           </View>
+        </View>
           {guestLost && !walletLoading && <GuestRecovery />}
           {!guestLost && !walletReady && !walletLoading && (
             <Pressable accessibilityRole="button" onPress={retryWallet}>
@@ -572,41 +586,73 @@ export default function SettingsScreen() {
               <Text style={[styles.sectionTitle, { color: theme.success }]}>{t('scanProduct.tryAgain')}</Text>
             </Pressable>
           )}
-          {canAddTestTokens && <View style={styles.planRow}>
-            <TokenPlan
-              amount={100}
-              disabled={isAddingTokens}
-              price="$3"
-              onPress={() => handleAddTestTokens(100)}
-            />
-            <TokenPlan
-              amount={200}
-              disabled={isAddingTokens}
-              price="$5"
-              onPress={() => handleAddTestTokens(200)}
-            />
-          </View>}
-        </SettingsCard>
-        <SettingsCard>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.recentTransactions')}</Text>
-          {transactions.slice(0, 8).map((transaction) => (
-            <View
-              key={transaction.id}
-              style={[styles.transactionRow, { backgroundColor: theme.cardAlt }]}>
-              <Text style={[styles.transactionReason, { color: theme.text }]}>
-                {formatTransactionReason(transaction)}
-              </Text>
-              <Text
-                style={[
-                  styles.transactionAmount,
-                  { color: transaction.amount > 0 ? theme.success : theme.warning },
-                ]}>
-                {transaction.amount > 0 ? '+' : ''}
-                {transaction.amount}
-              </Text>
+        <View style={styles.walletSection}>
+          <View style={styles.walletHeading}>
+            <Text style={[styles.walletTitle, { color: theme.text }]}>{t('wallet.plans')}</Text>
+            <Text style={[styles.previewTag, { color: theme.isDark ? '#D8BFFF' : violet,
+              backgroundColor: theme.isDark ? '#352951' : '#EFE8FF' }]}>{t('wallet.test')}</Text>
+          </View>
+          <View style={styles.planRow}>
+            {subscriptionPlans.map(({ amount, price }) => (
+              <TokenPlan key={amount} amount={amount} price={price}
+                disabled={!walletReady || isAddingTokens} onPress={() => previewPlan(amount)} />
+            ))}
+          </View>
+          <Text style={[styles.walletHint, { color: theme.mutedText }]}>
+            {t(isSupabaseConfigured ? 'wallet.previewHint' : 'wallet.localHint')}
+          </Text>
+          {previewTokens > 0 && (
+            <Pressable accessibilityRole="button" onPress={() => setPreviewTokens(0)} style={styles.resetPreview}>
+              <Text style={[styles.planTitle, { color: theme.primary }]}>{t('wallet.reset')}</Text>
+            </Pressable>
+          )}
+        </View>
+        <View style={styles.walletSection}>
+          <Text style={[styles.walletTitle, { color: theme.text }]}>{t('settings.recentTransactions')}</Text>
+          <View style={[styles.ledger, { borderColor: theme.cardBorder, backgroundColor: theme.card }]}>
+            {!transactions.length && walletReady && (
+              <Text style={[styles.walletHint, { paddingVertical: 16, color: theme.mutedText }]}>{t('wallet.empty')}</Text>
+            )}
+            {transactions.slice(0, 8).map((transaction, index) => {
+              const credit = transaction.amount > 0;
+              const reason = transaction.type === 'purchase_test' && transaction.reason === 'Subscription preview'
+                ? t('wallet.preview') : formatTransactionReason(transaction);
+              const date = new Date(transaction.createdAt);
+              return (
+                <View key={transaction.id} style={[styles.transactionRow,
+                  index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.cardBorder }]}>
+                  {credit ? <StarCoin size={30} /> : <GameBadge size={30} soft tone="violet"
+                    icon={activityIcons[reason] ?? 'sparkles-outline'} />}
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.transactionReason, { color: theme.text }]}>{reason}</Text>
+                    {Number.isFinite(date.getTime()) && (
+                      <Text style={[styles.transactionTime, { color: theme.mutedText }]}>
+                        {date.toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </Text>
+                    )}
+                  </View>
+                  <Text style={[styles.transactionAmount, { color: credit ? theme.success : theme.text }]}>
+                    {credit ? '+' : '−'}{Math.abs(transaction.amount)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+        {isSupabaseConfigured && canAddTestTokens && (
+          <View style={styles.walletSection}>
+            <Text style={[styles.walletHint, { color: theme.mutedText }]}>{t('settings.developerTestMode')}</Text>
+            <View style={styles.planRow}>
+              {[100, 200].map(amount => (
+                <Pressable key={amount} accessibilityRole="button" disabled={!walletReady || isAddingTokens}
+                  style={[styles.planButton, { flex: 1, backgroundColor: violet }]}
+                  onPress={() => handleAddTestTokens(amount)}>
+                  <Text style={styles.buttonText}>+{amount} · {t('settings.addTestTokens')}</Text>
+                </Pressable>
+              ))}
             </View>
-          ))}
-        </SettingsCard>
+          </View>
+        )}
       </Screen>
     );
   }
@@ -1513,40 +1559,48 @@ function DashboardStyleButton({
   );
 }
 
-function TokenPlan({
-  amount,
-  disabled,
-  onPress,
-  price,
-}: {
+const subscriptionPlans = [{ amount: 300, price: 15 }, { amount: 600, price: 25 }] as const;
+
+const activityIcons: Record<string, WizardIcon> = {
+  'Add meal': 'restaurant-outline',
+  'Scan food': 'barcode-outline',
+  'AI food autofill': 'sparkles-outline',
+  'AI meal autofill': 'nutrition-outline',
+  'Internet product lookup': 'search-outline',
+  'Meal photo estimate': 'camera-outline',
+  'Unlock water intake': 'water-outline',
+};
+
+function TokenPlan({ amount, disabled, onPress, price }: {
   amount: number;
-  disabled?: boolean;
+  disabled: boolean;
   onPress: () => void;
-  price: string;
+  price: number;
 }) {
   const theme = useAppTheme();
   const { t } = useLanguage();
-
+  const premium = amount === 600;
+  const name = t('today.tokens', { count: amount });
+  const monthly = t('wallet.monthly', { price });
   return (
-    <View style={[styles.planCard, { backgroundColor: theme.cardAlt }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <StarCoin size={23} />
-        <Text style={[styles.planTitle, { color: theme.text, flexShrink: 1 }]}>{t('today.tokens', { count: amount })}</Text>
+    <PressableScale accessibilityRole="button" accessibilityState={{ disabled }}
+      accessibilityLabel={name + ', ' + monthly + ', ' + t('settings.addTestTokens')}
+      disabled={disabled} onPress={onPress} wrapperStyle={styles.planSlot}
+      style={[styles.planCard, {
+        backgroundColor: premium ? (theme.isDark ? '#2B2342' : '#F3EFFF') : theme.card,
+        borderColor: premium ? (theme.isDark ? '#8763CA' : '#CCBBFF') : theme.cardBorder,
+      }]}>
+      <View style={styles.coinStack}>
+        {premium && <View style={{ position: 'absolute', left: 0 }}><StarCoin size={26} /></View>}
+        <View style={{ position: 'absolute', right: 0 }}><StarCoin size={26} /></View>
+        <View style={{ marginEnd: premium ? 0 : 13 }}><StarCoin size={34} /></View>
       </View>
-      <Text style={[styles.planPrice, { color: theme.success }]}>{price}</Text>
-      <Pressable
-        accessibilityRole="button"
-        disabled={disabled}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.planButton,
-          { backgroundColor: theme.actionFill },
-          disabled && styles.buttonDisabled,
-          pressed && !disabled ? styles.buttonPressed : null,
-        ]}>
-        <Text style={styles.buttonText}>{t('settings.addTestTokens')}</Text>
-      </Pressable>
-    </View>
+      <Text style={[styles.planTitle, { color: theme.text }]}>{name}</Text>
+      <Text style={[styles.planPrice, { color: theme.mutedText }]}>{monthly}</Text>
+      <View style={[styles.planButton, { backgroundColor: premium ? violet : '#235C9E' }]}>
+        <Text style={styles.planAction}>{t('settings.addTestTokens')}</Text>
+      </View>
+    </PressableScale>
   );
 }
 
@@ -1849,52 +1903,31 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
   },
-  planRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  tokenBalanceHeader: { padding: 12, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  walletBalance: { fontSize: 21, lineHeight: 27, fontWeight: '700' },
-  tokenBalanceTextGroup: { flex: 1, minWidth: 0, gap: 3 },
-  planCard: {
-    flexBasis: 145,
-    flexGrow: 1,
-    gap: 10,
-    borderRadius: 10,
-    padding: 14,
-  },
-  planTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  planPrice: {
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  planButton: { ...raised, paddingHorizontal: 6,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-  },
-  transactionRow: {
-    minHeight: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-  },
-  transactionReason: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  transactionAmount: {
-    fontSize: 14,
-    fontWeight: '900',
-  },
+  walletSection: { gap: 10 },
+  walletHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  walletTitle: { fontSize: 18, fontWeight: '900', flexShrink: 1 },
+  previewTag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, overflow: 'hidden', fontSize: 12, fontWeight: '800' },
+  tokenBalanceHeader: { minHeight: 110, padding: 16, borderRadius: 20, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tokenBalanceTextGroup: { flex: 1, marginEnd: '30%', gap: 2 },
+  walletLabel: { fontSize: 13, fontWeight: '800', color: '#FFE593' },
+  walletBalance: { fontSize: 32, fontWeight: '900', color: '#FFFFFF' },
+  walletDetail: { fontSize: 12, color: '#F1ECFF', fontWeight: '700' },
+  walletHint: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
+  resetPreview: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  planRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  planSlot: { flexBasis: 128, flexGrow: 1 },
+  planCard: { flexGrow: 1, alignItems: 'center', gap: 5, borderWidth: 1, borderBottomWidth: 3, borderRadius: 18, padding: 10 },
+  coinStack: { width: 56, height: 40, justifyContent: 'center', alignItems: 'center' },
+  planTitle: { fontSize: 17, fontWeight: '900', textAlign: 'center' },
+  planPrice: { fontSize: 14, fontWeight: '700', textAlign: 'center', marginBottom: 6 },
+  planButton: { ...raised, alignSelf: 'stretch', minHeight: 44, borderRadius: 12,
+    padding: 5, alignItems: 'center', justifyContent: 'center', marginTop: 'auto' },
+  planAction: { fontSize: 13, fontWeight: '800', color: 'white', textAlign: 'center' },
+  ledger: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 12 },
+  transactionRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  transactionReason: { fontSize: 14, fontWeight: '700' },
+  transactionTime: { fontSize: 12, marginTop: 2 },
+  transactionAmount: { fontSize: 15, fontWeight: '900', fontVariant: ['tabular-nums'] },
   field: {
     gap: 8,
   },

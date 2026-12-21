@@ -228,6 +228,17 @@ export function TokenProvider({ children }: PropsWithChildren) {
   }
 
   async function addTokens(amount: number) {
+    if (!isSupabaseConfigured && (amount === 300 || amount === 600)) {
+      if (!ready || busy.current) return false;
+      busy.current = true;
+      try {
+        const preview = createTransaction('purchase_test', amount, 'Subscription preview');
+        await commit(current.current.balance + amount, [preview, ...current.current.history]);
+        return true;
+      } finally {
+        busy.current = false;
+      }
+    }
     if (!canAddTestTokens || (amount !== 100 && amount !== 200)) return false;
     return mutate(amount, amount === 100 ? 'test_100' : 'test_200');
   }
