@@ -126,7 +126,7 @@ export default function HistoryScreen() {
         <>
           <WeeklyStatsSection stats={weeklyStats} />
           {!daySummaries.length ? (
-            <EmptyState title={t('history.empty')} message={t('history.hint')}
+            <EmptyState tone="orange" title={t('history.empty')} message={t('history.hint')}
               actionLabel={t('add.title')} onAction={() => router.push('/add')} />
           ) : (
             <>
@@ -157,7 +157,7 @@ export default function HistoryScreen() {
                     <Text style={[designTypography.cardTitle, { color: theme.text }]}>
                       {dateLabel.format(new Date(selectedDay.date + 'T12:00:00'))}
                     </Text>
-                    <Text style={[designTypography.cardTitle, { color: theme.primary }]}>{selectedDay.totalCalories} kcal</Text>
+                    <Text style={[designTypography.cardTitle, { color: theme.isDark ? "#FFB45F" : "#A63E08" }]}>{selectedDay.totalCalories} kcal</Text>
                   </View>
                   {selectedDay.entries.map(entry => (
                     <FoodRow key={entry.id} entry={entry} onDelete={handleDelete}
@@ -205,11 +205,11 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
               accessibilityLabel={day.label + ', ' + day.totalCalories + ' kcal'}
               onPress={() => setSelected(day.date)}
               style={({ pressed }) => [styles.column, { opacity: pressed ? 0.7 : 1 }]}>
-              <View style={[styles.track, { backgroundColor: theme.surfaceMuted }]}>
-                <View style={{ backgroundColor: focused ? "#F08A25" : theme.today.accentOrange, borderTopWidth: day.totalCalories > 0 ? 2 : 0, borderTopColor: "#FFCA70", borderRadius: 6,
+              <View style={[styles.track, { backgroundColor: focused ? (theme.isDark ? "#593219" : "#FFE1B8") : (theme.isDark ? "#332922" : "#F8F1EA") }]}>
+                <View style={{ backgroundColor: focused ? "#D55814" : theme.today.accentOrange, borderTopWidth: day.totalCalories > 0 ? 2 : 0, borderTopColor: "#FFCA70", borderRadius: 6,
                   opacity: focused ? 1 : 0.68, height: `${(day.totalCalories / peak) * 100}%` }} />
               </View>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={[designTypography.caption, { color: focused ? theme.warning : theme.mutedText }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[designTypography.caption, { color: focused ? (theme.isDark ? "#FFB45F" : "#A63E08") : theme.mutedText }]}>
                 {day.label}
               </Text>
               <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.amount, { color: theme.text }]}>{day.totalCalories}</Text>
@@ -218,7 +218,7 @@ function WeeklyStatsSection({ stats }: { stats: WeeklyStats }) {
         })}
       </ScrollView>
       {active && (
-        <Text accessibilityLiveRegion="polite" style={[designTypography.label, { color: theme.primary }]}>
+        <Text accessibilityLiveRegion="polite" style={[designTypography.label, { color: theme.isDark ? "#FFB45F" : "#A63E08" }]}>
           {active.label} · {active.totalCalories} kcal{active.totalCalories > 0 ? ' · ' + t(statusLabels[active.status]) : ''}
         </Text>
       )}

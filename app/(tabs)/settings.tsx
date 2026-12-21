@@ -1,3 +1,4 @@
+import { WATER_UNLOCK_COST } from '@/src/components/WaterQuest';
 import { DeviceLink } from '@/src/components/DeviceLink';
 import { useAccount } from '@/src/context/AccountContext';
 import { isSupabaseConfigured } from '@/src/lib/supabase';
@@ -55,7 +56,7 @@ const panelIcons = {
   dailyGoal: appIcons.goals, nutritionProfile: appIcons.profile, tokens: appIcons.wallet,
   sync: appIcons.sync, about: appIcons.info,
 } as const;
-const WATER_UNLOCK_COST = 20;
+
 
 type WizardIcon = React.ComponentProps<typeof Ionicons>['name'];
 const stages = {

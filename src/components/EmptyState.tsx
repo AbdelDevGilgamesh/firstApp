@@ -8,13 +8,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '@/src/theme/appTheme';
 
 type EmptyStateProps = {
+  tone?: 'orange' | 'blue';
   actionLabel?: string;
   onAction?: () => void;
   title: string;
   message: string;
 };
 
-export function EmptyState({ title, message, onAction, actionLabel }: EmptyStateProps) {
+export function EmptyState({ title, message, onAction, actionLabel, tone = 'blue' }: EmptyStateProps) {
   const theme = useAppTheme();
 
   return (
@@ -27,11 +28,12 @@ export function EmptyState({ title, message, onAction, actionLabel }: EmptyState
           borderRadius: theme.radii.xl,
         },
       ]}>
-      <GameBadge icon={appIcons.goals} tone="blue" size={48} />
+      <GameBadge icon={appIcons.goals} tone={tone} size={48} />
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.message, { color: theme.mutedText }]}>{message}</Text>
       {onAction && actionLabel ? (
-        <AppButton icon={appIcons.add} label={actionLabel} onPress={onAction} />
+        <AppButton style={tone === 'orange' ? { backgroundColor: theme.isDark ? '#FFB45F' : '#B94709' } : undefined}
+          icon={appIcons.add} label={actionLabel} onPress={onAction} />
       ) : null}
     </View>
   );

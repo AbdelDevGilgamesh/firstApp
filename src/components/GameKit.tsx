@@ -56,7 +56,7 @@ export function GameTitle({ icon, tone, children, small = false }: {
 
 const worlds = {
   camp: ['#123763', '#3771AF', '#153765'],
-  ruins: ['#592C29', '#AD5538', '#652E29'],
+  ruins: ['#A83D0B', '#ED7023', '#BE480F'],
   keep: ['#362060', '#674591', '#2B1B54'],
   lake: ['#083859', '#17779D', '#0A4B78'],
 } as const;
@@ -69,7 +69,7 @@ export function GameScene({ world }: { world: keyof typeof worlds }) {
       <Svg width={155} height={110} viewBox="0 0 155 110" style={{ position: 'absolute', right: 0, top: 0 }}>
         <Circle cx={109} cy={50} r={48} fill="#FFE7CC" opacity={0.06} />
         <Circle cx={109} cy={50} r={36} fill="#FFE7CC" opacity={0.12} />
-        <Circle cx={109} cy={50} r={26} fill={world === 'ruins' ? '#FFC560' : '#FFEDBC'} />
+        <Circle cx={109} cy={50} r={26} fill={world === 'ruins' ? '#FFE58C' : '#FFEDBC'} />
         <Path d="M5 88L58 47 75 63 106 46 123 62 155 36V110H5Z" fill={ridge} />
         <Path d="M0 100L60 67 90 85 155 58V110H0Z" fill={ground} />
         {world === 'camp' && <>
@@ -84,9 +84,9 @@ export function GameScene({ world }: { world: keyof typeof worlds }) {
           <Path d="M96 51V35L112 39 96 45" fill="#FF6751" stroke="#FF9265" />
         </>}
         {world === 'ruins' && <>
-          <Path d="M44 86L66 78 73 42H86L89 60 102 68 109 54 116 52 119 32H136L142 66 155 64V100H44Z" fill="#81382A" />
-          <Path d="M73 42H86L81 46 78 65 69 72Z M119 32H136L128 39 122 65 113 71Z" fill="#F18844" />
-          <Path d="M22 98L81 71 110 84 155 62V110H22Z" fill="#50252B" />
+          <Path d="M44 86L66 78 73 42H86L89 60 102 68 109 54 116 52 119 32H136L142 66 155 64V100H44Z" fill="#C44D0D" />
+          <Path d="M73 42H86L81 46 78 65 69 72Z M119 32H136L128 39 122 65 113 71Z" fill="#FFAC43" />
+          <Path d="M22 98L81 71 110 84 155 62V110H22Z" fill="#933309" />
           <Path d="M59 95Q114 85 126 79T155 73" stroke="#FFCC76" strokeWidth={2} strokeDasharray="2 5" fill="none" />
         </>}
         {world === 'keep' && <>

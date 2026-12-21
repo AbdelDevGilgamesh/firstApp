@@ -1,3 +1,4 @@
+import { WaterQuest } from '@/src/components/WaterQuest';
 import { HudButton, StreakFlame, WaterDrop } from "@/src/components/HudButton";
 import { GameBadge, GameScene, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
@@ -1162,40 +1163,7 @@ function WaterTracker({
   const hydrationTip = getHydrationTip(stats.progress);
 
   if (!isUnlocked) {
-    return (
-      <View
-        style={[
-          darkStyles.waterCard,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
-        ]}
-      >
-        <View style={darkStyles.cardHeaderRow}>
-          <GameBadge icon={appIcons.hydration} tone="blue" />
-          <Text style={[darkStyles.cardTitle, { color: theme.text, flexShrink: 1 }]}>
-            {t("today.waterIntake")}
-          </Text>
-          <Text style={[darkStyles.waterText, { color: theme.warning }]}>
-            {t("today.locked")}
-          </Text>
-        </View>
-        <Text style={[darkStyles.emptyMessage, { color: theme.mutedText }]}>
-          {t("today.unlockWaterDescription")}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: "/settings", params: { panel: "goals" } })
-          }
-          style={({ pressed }) => [
-            darkStyles.unlockButton,
-            { backgroundColor: theme.actionFill },
-            pressed && darkStyles.quickPressed,
-          ]}
-        >
-          <Text style={darkStyles.unlockButtonText}>{t("today.unlock")}</Text>
-        </Pressable>
-      </View>
-    );
+    return <WaterQuest goal={goal} onOpen={() => router.push({ pathname: "/settings", params: { panel: "goals" } })} />;
   }
 
   return (
@@ -1820,18 +1788,6 @@ const darkStyles = StyleSheet.create({
   quickButton: { flexBasis: "25%", alignItems: "center", gap: 7 },
   quickPressed: {
     opacity: 0.78,
-  },
-  unlockButton: { ...raised,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-  },
-  unlockButtonText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "900",
   },
   quickButtonText: { textAlign: "center", fontSize: 12, lineHeight: 16, fontWeight: "700" },
   foodsHeader: {
