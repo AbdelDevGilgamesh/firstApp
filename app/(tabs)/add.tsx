@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GuestRecovery } from '@/src/components/GuestRecovery';
 import { ProductScanArt } from '@/src/components/ProductScanArt';
 import { CustomFoodArt } from '@/src/components/CustomFoodArt';
@@ -709,6 +710,7 @@ export default function AddFoodScreen() {
   const [manualBarcode, setManualBarcode] = useState<string | null>(null);
   const [manualAddReturnContext, setManualAddReturnContext] = useState<ManualAddReturnContext | null>(null);
   const [scanFallbackRestore, setScanFallbackRestore] = useState<ScanFallbackRestore | null>(null);
+  const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const [showPhotoTips, setShowPhotoTips] = useState(false);
   const [mealPhotoUri, setMealPhotoUri] = useState<string | null>(null);
@@ -3792,172 +3794,155 @@ export default function AddFoodScreen() {
     return parsed !== null && parsed >= 0 ? null : 'Enter a valid number';
   }
 
-  function renderIngredientEditField({
-    field,
-    label,
-    unit,
-    keyboardType = 'default',
-    helper,
-  }: {
+  function renderIngredientEditField({ field, label, unit, color, keyboardType = 'default' }: {
     field: keyof IngredientEditDraft['fields'];
     label: string;
     unit?: string;
+    color?: string;
     keyboardType?: 'default' | 'decimal-pad';
-    helper?: string;
   }) {
-    if (!ingredientEditDraft) {
-      return null;
-    }
-
+    if (!ingredientEditDraft) return null;
     const value = ingredientEditDraft.fields[field];
     const error = getIngredientFieldError(field, value);
-    const showError = Boolean(error && (value.trim() || field === 'name' || field === 'quantity'));
-
+    const quantity = field === 'quantity';
+    const amount = parseDraftNumber(value);
+    const step = (delta: number) => {
+      const disabled = amount == null || amount + delta <= 0;
+      return (
+        <Pressable accessibilityRole="button" accessibilityLabel={label + (delta > 0 ? ' +1' : ' −1')}
+          disabled={disabled} accessibilityState={{ disabled }}
+          onPress={() => handleMealIngredientEditField(field, String(round((amount ?? 0) + delta, 3)))}
+          style={({ pressed }) => [styles.quantityStep, {opacity: disabled ? 0.35 : pressed ? 0.6 : 1}]}>
+          <View style={[styles.quantityIcon, {backgroundColor: theme.primarySoft}]}>
+            <Ionicons name={delta > 0 ? 'add' : 'remove'} size={19} color={theme.primary} />
+          </View>
+        </Pressable>
+      );
+    };
     return (
-      <View style={styles.ingredientSheetField}>
+      <View style={field === 'name' ? {gap: 5} : styles.ingredientSheetField}>
         <View style={styles.ingredientSheetLabelRow}>
-          <Text style={[styles.ingredientSheetLabel, { color: theme.mutedText }]}>{label}</Text>
-          {unit ? <Text style={[styles.ingredientSheetUnit, { color: theme.textTertiary }]}>{unit}</Text> : null}
+          {color && <View style={[styles.nutrientDot, {backgroundColor: color}]} />}
+          <Text style={[styles.ingredientSheetLabel, {color: theme.mutedText}]}>{label}</Text>
         </View>
-        <TextInput
-          keyboardType={keyboardType}
-          onChangeText={(nextValue) => handleMealIngredientEditField(field, nextValue)}
-          placeholder={label}
-          placeholderTextColor={theme.textTertiary}
-          style={[
-            styles.ingredientSheetInput,
-            {
-              backgroundColor: theme.inputBackground,
-              borderColor: showError ? theme.danger : theme.cardBorder,
-              color: theme.text,
-            },
-          ]}
-          value={value}
-        />
-        {helper ? (
-          <Text style={[styles.ingredientSheetHelper, { color: theme.textTertiary }]}>{helper}</Text>
-        ) : showError ? (
-          <Text style={[styles.ingredientSheetHelper, { color: theme.danger }]}>{error}</Text>
-        ) : null}
+        <View style={[styles.ingredientBox, {borderColor: error ? theme.danger : theme.cardBorder,
+          backgroundColor: theme.inputBackground, paddingHorizontal: quantity ? 0 : 12}]}>
+          {quantity && step(-1)}
+          <TextInput accessibilityLabel={unit ? label + ' ' + unit : label}
+            keyboardType={keyboardType}
+            onChangeText={next => handleMealIngredientEditField(field, next)}
+            placeholder={quantity ? '0' : label} placeholderTextColor={theme.textTertiary}
+            style={[styles.ingredientSheetInput, {color: theme.text}, quantity && {textAlign: 'center'}]}
+            value={value} />
+          {quantity && step(1)}
+          {unit && <Text style={[styles.ingredientSheetUnit, {color: theme.mutedText}]}>{unit}</Text>}
+        </View>
+        {error && <Text style={[styles.ingredientSheetHelper, {color: theme.danger}]}>{error}</Text>}
       </View>
     );
   }
 
   function renderIngredientEditorSheet() {
     const draft = ingredientEditDraft;
+    if (!draft) return null;
+    const [protein, carbs, fat] = macroStats(draft.baseline, theme.isDark);
 
     return (
       <Modal
         animationType="slide"
         onRequestClose={handleCancelMealIngredientEdit}
         transparent
-        visible={Boolean(draft)}>
+        visible>
         <KeyboardAvoidingView
           behavior={Platform.select({ ios: 'padding', android: undefined })}
           style={styles.ingredientSheetOverlay}>
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cancel ingredient editing"
+            accessible={false}
             onPress={handleCancelMealIngredientEdit}
             style={styles.ingredientSheetBackdrop}
           />
-          {draft ? (
-            <View style={[styles.ingredientSheet, { backgroundColor: theme.card }]}>
-              <View style={styles.ingredientSheetHandle} />
-              <View style={styles.ingredientSheetHeader}>
-                <View style={styles.ingredientSheetHeaderText}>
-                  <GameTitle small icon={appIcons.edit} tone="orange">{t('meal.edit')}</GameTitle>
-                  <Text style={[styles.ingredientSheetSubtitle, { color: theme.mutedText }]}>
-                    {t('meal.editHint')}
-                  </Text>
-                </View>
-                <Pressable
-                  accessibilityLabel={t('common.close')}
-                  accessibilityRole="button"
-                  onPress={handleCancelMealIngredientEdit}
-                  style={({ pressed }) => [
-                    styles.ingredientSheetCloseButton,
-                    { backgroundColor: theme.chipBackground },
-                    pressed && styles.buttonPressed,
-                  ]}>
-                  <Ionicons name={appIcons.close} size={20} color={theme.text} />
-                </Pressable>
+          <View style={[styles.ingredientSheet, { backgroundColor: theme.card }]}>
+            <View style={styles.ingredientSheetHandle} />
+            <View style={styles.ingredientSheetHeader}>
+              <View style={{flex: 1}}>
+                <GameTitle small icon={appIcons.edit} tone="orange">{t('meal.edit')}</GameTitle>
               </View>
-
-              <ScrollView
-                contentContainerStyle={styles.ingredientSheetContent}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}>
-                <View style={styles.ingredientSheetSection}>
-                  <Text style={[styles.ingredientSheetSectionTitle, { color: theme.text }]}>{t('meal.ingredient')}</Text>
-                  {renderIngredientEditField({ field: 'name', label: t('add.foodName') })}
-                </View>
-
-                <View style={styles.ingredientSheetSection}>
-                  <Text style={[styles.ingredientSheetSectionTitle, { color: theme.text }]}>{t('food.serving')}</Text>
-                  <View style={styles.ingredientSheetGrid}>
-                    {renderIngredientEditField({
-                      field: 'quantity',
-                      label: t('add.quantity'),
-                      keyboardType: 'decimal-pad',
-                      helper: t('meal.scale'),
-                    })}
-                    {renderIngredientEditField({ field: 'unit', label: t('add.unit') })}
-                  </View>
-                </View>
-
-                <View style={styles.ingredientSheetSection}>
-                  <Text style={[styles.ingredientSheetSectionTitle, { color: theme.text }]}>{t('food.nutrition')}</Text>
-                  <View style={styles.ingredientSheetGrid}>
-                    {renderIngredientEditField({ field: 'calories', label: t('nutrition.calories'), keyboardType: 'decimal-pad' })}
-                    {renderIngredientEditField({ field: 'protein', label: t('today.protein'), unit: 'g', keyboardType: 'decimal-pad' })}
-                    {renderIngredientEditField({ field: 'carbs', label: t('today.carbs'), unit: 'g', keyboardType: 'decimal-pad' })}
-                    {renderIngredientEditField({ field: 'fat', label: t('today.fat'), unit: 'g', keyboardType: 'decimal-pad' })}
-                    {draft.fields.sugar.trim()
-                      ? renderIngredientEditField({ field: 'sugar', label: t('nutrition.sugar'), unit: 'g', keyboardType: 'decimal-pad' })
-                      : null}
-                    {draft.fields.salt.trim()
-                      ? renderIngredientEditField({ field: 'salt', label: t('nutrition.salt'), unit: 'g', keyboardType: 'decimal-pad' })
-                      : null}
-                    {draft.fields.saturatedFat.trim()
-                      ? renderIngredientEditField({
-                          field: 'saturatedFat',
-                          label: t('nutrition.saturatedFat'),
-                          unit: 'g',
-                          keyboardType: 'decimal-pad',
-                        })
-                      : null}
-                    {draft.fields.fiber.trim()
-                      ? renderIngredientEditField({ field: 'fiber', label: t('dailyDetail.fiber'), unit: 'g', keyboardType: 'decimal-pad' })
-                      : null}
-                  </View>
-                </View>
-              </ScrollView>
-
-              <View style={[styles.ingredientSheetActions, { borderTopColor: theme.cardBorder }]}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={handleCancelMealIngredientEdit}
-                  style={({ pressed }) => [
-                    styles.ingredientSheetActionButton,
-                    { backgroundColor: theme.chipBackground },
-                    pressed && styles.buttonPressed,
-                  ]}>
-                  <Text style={[styles.ingredientSheetSecondaryText, { color: theme.text }]}>{t('common.cancel')}</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={handleSaveMealIngredientEdit}
-                  style={({ pressed }) => [
-                    styles.ingredientSheetActionButton,
-                    { backgroundColor: theme.actionFill },
-                    pressed && styles.buttonPressed,
-                  ]}>
-                  <Text style={styles.ingredientSheetPrimaryText}>{t('add.saveChanges')}</Text>
-                </Pressable>
-              </View>
+              <Pressable
+                accessibilityLabel={t('common.close')}
+                accessibilityRole="button"
+                onPress={handleCancelMealIngredientEdit}
+                style={({ pressed }) => [
+                  styles.ingredientSheetCloseButton,
+                  { backgroundColor: theme.chipBackground },
+                  pressed && styles.buttonPressed,
+                ]}>
+                <Ionicons name={appIcons.close} size={20} color={theme.text} />
+              </Pressable>
             </View>
-          ) : null}
+
+            <ScrollView style={{flexShrink: 1}}
+              contentContainerStyle={styles.ingredientSheetContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
+              {renderIngredientEditField({ field: 'name', label: t('add.foodName') })}
+              <View style={{gap: 7}}>
+                <View style={styles.ingredientSheetGrid}>
+                  {renderIngredientEditField({ field: 'quantity', label: t('add.quantity'), keyboardType: 'decimal-pad' })}
+                  {renderIngredientEditField({ field: 'unit', label: t('add.unit') })}
+                </View>
+                <Text style={[styles.ingredientSheetHelper, {color: theme.mutedText}]}>{t('meal.scale')}</Text>
+              </View>
+              <View style={[styles.ingredientSheetSection, {borderColor: theme.cardBorder}]}>
+                <Text style={[styles.ingredientSheetSectionTitle, { color: theme.text }]}>{t('food.nutrition')}</Text>
+                <View style={styles.ingredientSheetGrid}>
+                  {renderIngredientEditField({ field: 'calories', label: t('nutrition.calories'), unit: 'kcal', keyboardType: 'decimal-pad' })}
+                  {renderIngredientEditField({ field: 'protein', label: t('today.protein'), unit: 'g', color: protein.color, keyboardType: 'decimal-pad' })}
+                  {renderIngredientEditField({ field: 'carbs', label: t('today.carbs'), unit: 'g', color: carbs.color, keyboardType: 'decimal-pad' })}
+                  {renderIngredientEditField({ field: 'fat', label: t('today.fat'), unit: 'g', color: fat.color, keyboardType: 'decimal-pad' })}
+                  {draft.baseline.sugar != null
+                    ? renderIngredientEditField({ field: 'sugar', label: t('nutrition.sugar'), unit: 'g', keyboardType: 'decimal-pad' })
+                    : null}
+                  {draft.baseline.salt != null
+                    ? renderIngredientEditField({ field: 'salt', label: t('nutrition.salt'), unit: 'g', keyboardType: 'decimal-pad' })
+                    : null}
+                  {draft.baseline.saturatedFat != null
+                    ? renderIngredientEditField({
+                        field: 'saturatedFat',
+                        label: t('nutrition.saturatedFat'),
+                        unit: 'g',
+                        keyboardType: 'decimal-pad',
+                      })
+                    : null}
+                  {draft.baseline.fiber != null
+                    ? renderIngredientEditField({ field: 'fiber', label: t('dailyDetail.fiber'), unit: 'g', keyboardType: 'decimal-pad' })
+                    : null}
+                </View>
+              </View>
+            </ScrollView>
+
+            <View style={[styles.ingredientSheetActions, { borderTopColor: theme.cardBorder, paddingBottom: Math.max(14, insets.bottom) }]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleCancelMealIngredientEdit}
+                style={({ pressed }) => [
+                  styles.ingredientSheetActionButton,
+                  { backgroundColor: theme.chipBackground },
+                  pressed && styles.buttonPressed,
+                ]}>
+                <Text style={[styles.ingredientSheetSecondaryText, { color: theme.text }]}>{t('common.cancel')}</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleSaveMealIngredientEdit}
+                style={({ pressed }) => [
+                  styles.ingredientSheetActionButton,
+                  { backgroundColor: theme.actionFill, flex: 1.5 },
+                  pressed && styles.buttonPressed,
+                ]}>
+                <Text style={styles.ingredientSheetPrimaryText}>{t('add.saveChanges')}</Text>
+              </Pressable>
+            </View>
+          </View>
         </KeyboardAvoidingView>
       </Modal>
     );
@@ -7192,113 +7177,28 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(20, 23, 20, 0.42)',
   },
-  ingredientSheet: { ...softShadow, maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12 },
-  ingredientSheetHandle: {
-    alignSelf: 'center',
-    width: 42,
-    height: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(104, 110, 103, 0.28)',
-    marginBottom: 12,
-  },
-  ingredientSheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 14,
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-  },
-  ingredientSheetHeaderText: {
-    flex: 1,
-    gap: 4,
-  },
-  ingredientSheetTitle: designTypography.sectionTitle,
-  ingredientSheetSubtitle: designTypography.label,
-  ingredientSheetCloseButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
-  },
-  ingredientSheetContent: {
-    gap: 18,
-    paddingHorizontal: 20,
-    paddingBottom: 18,
-  },
-  ingredientSheetSection: {
-    gap: 10,
-  },
-  ingredientSheetSectionTitle: {
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  ingredientSheetGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  ingredientSheetField: {
-    flexGrow: 1,
-    flexBasis: '47%',
-    gap: 6,
-    minWidth: 132,
-  },
-  ingredientSheetLabelRow: {
-    minHeight: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  ingredientSheetLabel: {
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  ingredientSheetUnit: {
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  ingredientSheetInput: {
-    minHeight: 54,
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 13,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  ingredientSheetHelper: {
-    minHeight: 16,
-    fontSize: 11,
-    fontWeight: '800',
-    lineHeight: 15,
-  },
-  ingredientSheetActions: {
-    flexDirection: 'row',
-    gap: 10,
-    borderTopWidth: 1,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 22,
-  },
-  ingredientSheetActionButton: { ...raised,
-    minHeight: 52,
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-  },
-  ingredientSheetSecondaryText: {
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  ingredientSheetPrimaryText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '900',
-  },
+  ingredientSheet: { ...softShadow, maxHeight: '93%', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 10 },
+  ingredientSheetHandle: { alignSelf: 'center', width: 42, height: 5, borderRadius: 9, backgroundColor: 'rgba(126,128,134,0.4)', marginBottom: 8 },
+  ingredientSheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingBottom: 12 },
+  ingredientSheetCloseButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
+  ingredientSheetContent: { gap: 12, paddingHorizontal: 18, paddingBottom: 16 },
+  ingredientSheetSection: { gap: 10, borderTopWidth: 1, paddingTop: 12 },
+  ingredientSheetSectionTitle: { fontSize: 17, fontWeight: '900' },
+  ingredientSheetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  ingredientSheetField: { flexGrow: 1, flexBasis: '47%', gap: 5, minWidth: 128 },
+  ingredientSheetLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ingredientSheetLabel: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  ingredientSheetUnit: { fontSize: 13, fontWeight: '600', marginStart: 5 },
+  ingredientBox: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14 },
+  ingredientSheetInput: { minHeight: 46, minWidth: 0, flex: 1, fontSize: 16, fontWeight: '700', paddingHorizontal: 0 },
+  nutrientDot: { width: 7, height: 7, borderRadius: 4 },
+  quantityStep: { width: 42, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
+  quantityIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  ingredientSheetHelper: { fontSize: 12, lineHeight: 17, fontWeight: '500' },
+  ingredientSheetActions: { flexDirection: 'row', gap: 10, borderTopWidth: 1, paddingHorizontal: 18, paddingTop: 12 },
+  ingredientSheetActionButton: { ...raised, minHeight: 50, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 15, paddingHorizontal: 8 },
+  ingredientSheetSecondaryText: { fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  ingredientSheetPrimaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900', textAlign: 'center' },
   mealReviewActions: {
     gap: 10,
   },
