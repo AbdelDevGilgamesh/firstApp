@@ -1,3 +1,4 @@
+import { GuestRecovery } from '@/src/components/GuestRecovery';
 import { ProductScanArt } from '@/src/components/ProductScanArt';
 import { CustomFoodArt } from '@/src/components/CustomFoodArt';
 import { MealBuilderArt } from '@/src/components/MealBuilderArt';
@@ -607,7 +608,7 @@ export default function AddFoodScreen() {
     togglePinnedFood,
     updateFood,
   } = useCalories();
-  const { canSpendTokens, spendTokens, walletReady, retryWallet, isLoading: walletLoading, tokenBalance } = useTokens();
+  const { canSpendTokens, spendTokens, walletReady, guestLost, retryWallet, isLoading: walletLoading, tokenBalance } = useTokens();
   const surfaceStyle = {
     backgroundColor: theme.card,
     borderColor: theme.cardBorder,
@@ -3418,7 +3419,7 @@ export default function AddFoodScreen() {
 
               {walletLoading ? (
                 <ActivityIndicator color={theme.primary} accessibilityLabel={t('common.loading')} />
-              ) : !walletReady || lowBalance ? (
+              ) : guestLost ? <GuestRecovery /> : !walletReady || lowBalance ? (
                 <View style={[styles.buildMealTokenNotice, { backgroundColor: theme.primarySoft }]}>
                   <Text style={[styles.buildMealTokenText, { color: theme.primary }]}>
                     {lowBalance ? t('ai.notEnoughTokens') : t('meal.walletOffline')}
@@ -5577,7 +5578,7 @@ function ScanProductScreen({
     });
     return () => subscription.remove();
   }, [needsSettings, refreshPermission]);
-  const { canSpendTokens, spendTokens, walletReady, retryWallet, isLoading: walletLoading, tokenBalance } = useTokens();
+  const { canSpendTokens, spendTokens, walletReady, guestLost, retryWallet, isLoading: walletLoading, tokenBalance } = useTokens();
   const [typingCode, setTypingCode] = useState(false);
   const [typedCode, setTypedCode] = useState('');
   const [cameraFailed, setCameraFailed] = useState(false);
@@ -5673,10 +5674,10 @@ function ScanProductScreen({
 
   // A cached balance can appear before the server wallet is available.
   useEffect(() => {
-    if (!isFocused || !isBarcodeScannerStep || walletReady || walletLoading || retriedWallet.current) return;
+    if (!isFocused || !isBarcodeScannerStep || walletReady || walletLoading || guestLost || retriedWallet.current) return;
     retriedWallet.current = true;
     retryWallet();
-  }, [isFocused, isBarcodeScannerStep, walletReady, walletLoading, retryWallet]);
+  }, [isFocused, isBarcodeScannerStep, walletReady, walletLoading, guestLost, retryWallet]);
   const shouldShowNutritionFactsCamera = isNutritionFactsScannerStep;
   const servingInput = (
     <TextInput
@@ -6105,7 +6106,7 @@ function ScanProductScreen({
             showsVerticalScrollIndicator={false}>
 
           {isBarcodeScannerStep && (!isFocused || isLookingUp) ? null : isBarcodeScannerStep && blocked && !showBarcodeIntro ? (
-            <View style={[styles.manualPrompt, { backgroundColor: theme.card }]}>
+            guestLost && !walletLoading ? <GuestRecovery /> : <View style={[styles.manualPrompt, { backgroundColor: theme.card }]}>
               {walletLoading ? (
                 <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.primary} />
               ) : (

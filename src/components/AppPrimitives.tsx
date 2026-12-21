@@ -166,7 +166,7 @@ export function AppChip({ active = false, children, style, tone = 'neutral' }: A
 }
 
 export function TokenPill({ dashboard = false }: { dashboard?: boolean } = {}) {
-  const { tokenBalance } = useTokens();
+  const { tokenBalance, walletReady } = useTokens();
   const { t } = useLanguage();
   const theme = useAppTheme();
   const reducedMotion = useReducedMotion();
@@ -191,7 +191,7 @@ export function TokenPill({ dashboard = false }: { dashboard?: boolean } = {}) {
     };
   }, [pulse, reducedMotion, tokenBalance]);
 
-  const label = t('today.tokens', { count: tokenBalance });
+  const label = walletReady ? t('today.tokens', { count: tokenBalance }) : t('settings.tokens');
   const openTokens = () => router.push({ pathname: '/settings', params: { panel: 'tokens' } });
   const coin = (
     <Animated.View style={{ transform: [{ scale: pulse }] }}>
@@ -204,7 +204,7 @@ export function TokenPill({ dashboard = false }: { dashboard?: boolean } = {}) {
     </View>
   );
   if (dashboard) {
-    return <HudButton tone="token" label={label} onPress={openTokens} icon={coin} count={tokenBalance} trailing={plus} />;
+    return <HudButton tone="token" label={label} onPress={openTokens} icon={coin} count={walletReady ? tokenBalance : undefined} trailing={plus} />;
   }
 
   return (
@@ -216,7 +216,7 @@ export function TokenPill({ dashboard = false }: { dashboard?: boolean } = {}) {
     >
       <View style={[styles.tokenBar, { backgroundColor: theme.token.background, borderColor: theme.token.border }]}>
         {coin}
-        <Text style={[styles.tokenText, { color: theme.token.text }]}>{tokenBalance}</Text>
+        <Text style={[styles.tokenText, { color: theme.token.text }]}>{walletReady ? tokenBalance : '—'}</Text>
         {plus}
       </View>
     </Pressable>

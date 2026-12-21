@@ -13,6 +13,11 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'guest.expired': "Guest session expired",
+  'guest.explain': "Your local meals will stay on this device. A new guest account starts with a separate wallet. Your old tokens and cloud history won’t transfer.",
+  'guest.new': "Start new guest",
+  'guest.confirm': "Confirm new guest",
+  'guest.failed': "Couldn’t start a guest session. Check your connection and try again.",
   'scanProduct.enterCode': "Enter barcode",
   'scanProduct.lookupCost': "Look up · {count} tokens",
   'scanProduct.invalidCode': "Check the barcode digits.",
@@ -467,6 +472,11 @@ const en: TranslationMap = {
 
 const fr: TranslationMap = {
   ...en,
+  'guest.expired': "Session invité expirée",
+  'guest.explain': "Vos repas restent sur cet appareil. Le nouveau compte invité aura un portefeuille distinct. Vos jetons et votre historique en ligne ne seront pas transférés.",
+  'guest.new': "Nouveau compte invité",
+  'guest.confirm': "Confirmer le nouveau compte",
+  'guest.failed': "Connexion impossible. Vérifiez votre connexion et réessayez.",
   'scanProduct.enterCode': "Saisir le code-barres",
   'scanProduct.lookupCost': "Rechercher · {count} jetons",
   'scanProduct.invalidCode': "Vérifiez les chiffres du code-barres.",
@@ -670,6 +680,11 @@ const fr: TranslationMap = {
 
 const es: TranslationMap = {
   ...en,
+  'guest.expired': "Sesión de invitado caducada",
+  'guest.explain': "Tus comidas locales se conservan. La nueva cuenta tendrá otra cartera. No se transferirán tus fichas ni tu historial en la nube.",
+  'guest.new': "Nuevo invitado",
+  'guest.confirm': "Confirmar nuevo invitado",
+  'guest.failed': "No se pudo iniciar la sesión. Revisa tu conexión.",
   'scanProduct.enterCode': "Escribir código de barras",
   'scanProduct.lookupCost': "Buscar · {count} fichas",
   'scanProduct.invalidCode': "Revisa los dígitos del código.",
@@ -856,6 +871,11 @@ const es: TranslationMap = {
 
 const ar: TranslationMap = {
   ...en,
+  'guest.expired': "انتهت جلسة الضيف",
+  'guest.explain': "ستبقى وجباتك المحلية على هذا الجهاز. للحساب الجديد محفظة منفصلة ولن ينتقل رصيدك أو سجلك السحابي إليه.",
+  'guest.new': "إنشاء حساب ضيف جديد",
+  'guest.confirm': "تأكيد الحساب الجديد",
+  'guest.failed': "تعذّر بدء الجلسة. تحقق من الاتصال وحاول مجددًا.",
   'scanProduct.enterCode': "إدخال الباركود",
   'scanProduct.lookupCost': "بحث · {count} رموز",
   'scanProduct.invalidCode': "تحقق من أرقام الباركود.",
@@ -1042,6 +1062,11 @@ const ar: TranslationMap = {
 
 const zh: TranslationMap = {
   ...en,
+  'guest.expired': "访客会话已过期",
+  'guest.explain': "本地餐食仍保留在此设备上。新访客账户使用独立钱包，原有代币和云端记录不会转移。",
+  'guest.new': "新建访客账户",
+  'guest.confirm': "确认新建",
+  'guest.failed': "无法启动访客会话，请检查网络并重试。",
   'scanProduct.enterCode': "输入条形码",
   'scanProduct.lookupCost': "查询 · {count} 个代币",
   'scanProduct.invalidCode': "请检查条形码数字。",
@@ -1228,6 +1253,11 @@ const zh: TranslationMap = {
 
 const pt: TranslationMap = {
   ...en,
+  'guest.expired': "Sessão de convidado expirada",
+  'guest.explain': "As refeições locais ficam no dispositivo. A nova conta terá outra carteira. As fichas e o histórico na nuvem não serão transferidos.",
+  'guest.new': "Novo convidado",
+  'guest.confirm': "Confirmar novo convidado",
+  'guest.failed': "Não foi possível iniciar a sessão. Verifique a conexão.",
   'scanProduct.enterCode': "Digitar código de barras",
   'scanProduct.lookupCost': "Buscar · {count} fichas",
   'scanProduct.invalidCode': "Confira os dígitos do código.",
@@ -1414,6 +1444,11 @@ const pt: TranslationMap = {
 
 const de: TranslationMap = {
   ...en,
+  'guest.expired': "Gastsitzung abgelaufen",
+  'guest.explain': "Lokale Mahlzeiten bleiben auf diesem Gerät. Das neue Gastkonto hat ein eigenes Guthaben. Alte Token und Cloud-Daten werden nicht übertragen.",
+  'guest.new': "Neues Gastkonto",
+  'guest.confirm': "Neues Gastkonto bestätigen",
+  'guest.failed': "Sitzung fehlgeschlagen. Bitte prüfe die Verbindung.",
   'scanProduct.enterCode': "Barcode eingeben",
   'scanProduct.lookupCost': "Suchen · {count} Token",
   'scanProduct.invalidCode': "Prüfe die Ziffern des Barcodes.",

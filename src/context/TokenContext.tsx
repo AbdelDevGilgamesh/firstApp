@@ -1,3 +1,4 @@
+import { guestSessionLost, startNewGuest } from '@/src/services/sessionProfile';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createContext,
@@ -31,6 +32,9 @@ type SpendReason =
 
 type TokenContextValue = {
   walletReady: boolean;
+  guestLost: boolean;
+  recoveryFailed: boolean;
+  createGuest: () => Promise<void>;
   retryWallet: () => void;
   canAddTestTokens: boolean;
   addTokens: (amount: number) => Promise<boolean>;
@@ -135,6 +139,8 @@ export function TokenProvider({ children }: PropsWithChildren) {
   const [transactions, setTransactions] = useState<TokenTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [attempt, retry] = useState(0);
+  const [guestLost, setGuestLost] = useState(false);
+  const [recoveryFailed, setRecoveryFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [canAddTestTokens, setTester] = useState(!isSupabaseConfigured);
   const current = useRef({ balance: 0, history: [] as TokenTransaction[] });
@@ -150,6 +156,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let mounted = true;
     async function hydrate() {
+      let verified = false;
       try {
         const raw = await safeGetItem(TOKEN_BALANCE_KEY);
         const history = parseTransactions(await safeGetItem(TOKEN_TRANSACTIONS_KEY));
@@ -165,12 +172,23 @@ export function TokenProvider({ children }: PropsWithChildren) {
         }
         const remote = await readWallet();
         if (!mounted || !remote) return;
+        verified = true;
+        setGuestLost(false);
+        setRecoveryFailed(false);
         setTester(remote.tester);
         await commit(remote.balance, remote.transactions.map(mapDbTransaction));
         if (mounted) setReady(true);
       } catch {
         console.warn('Wallet unavailable. Cached balance is read-only.');
       } finally {
+        if (mounted && isSupabaseConfigured && !verified) {
+          const lost = await guestSessionLost().catch(() => false);
+          if (mounted) {
+            setReady(false);
+            setGuestLost(lost);
+            if (lost) setTransactions([]);
+          }
+        }
         if (mounted) setIsLoading(false);
       }
     }
@@ -222,6 +240,20 @@ export function TokenProvider({ children }: PropsWithChildren) {
   const value = useMemo(
     () => ({
       walletReady: ready,
+      guestLost,
+      recoveryFailed,
+      createGuest: async () => {
+        if (!guestLost || ready || busy.current || isLoading) return;
+        busy.current = true;
+        setIsLoading(true);
+        try {
+          const created = await startNewGuest().catch(() => false);
+          setRecoveryFailed(!created);
+        } finally {
+          busy.current = false;
+          retry(n => n + 1);
+        }
+      },
       retryWallet: () => { setIsLoading(true); retry(n => n + 1); },
       canAddTestTokens,
       addTokens,
@@ -233,7 +265,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
       tokenBalance,
       transactions,
     }),
-    [isLoading, ready, canAddTestTokens, tokenBalance, transactions],
+    [isLoading, ready, guestLost, recoveryFailed, canAddTestTokens, tokenBalance, transactions],
   );
 
   return <TokenContext.Provider value={value}>{children}</TokenContext.Provider>;

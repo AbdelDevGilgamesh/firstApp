@@ -1,3 +1,4 @@
+import { GuestRecovery } from '@/src/components/GuestRecovery';
 import { GameScene, GameBadge, GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
 
@@ -114,7 +115,7 @@ export default function SettingsScreen() {
     waterGoalGlasses,
     waterIntakeUnlocked,
   } = useCalories();
-  const { walletReady, retryWallet, isLoading: walletLoading, canAddTestTokens, addTokens, canSpendTokens, spendTokens, tokenBalance, transactions } = useTokens();
+  const { walletReady, guestLost, retryWallet, isLoading: walletLoading, canAddTestTokens, addTokens, canSpendTokens, spendTokens, tokenBalance, transactions } = useTokens();
   const [activePanel, setActivePanel] = useState<SettingsPanel>('main');
   const [goal, setGoal] = useState(String(dailyGoal));
   const [waterGoal, setWaterGoal] = useState(String(waterGoalGlasses));
@@ -551,11 +552,12 @@ export default function SettingsScreen() {
           <View style={[styles.tokenBalanceHeader, { backgroundColor: theme.token.background }]}>
             <StarCoin size={40} />
             <View style={styles.tokenBalanceTextGroup}>
-              <Text style={[styles.walletBalance, { color: theme.text }]}>{t('today.tokens', { count: tokenBalance })}</Text>
+              <Text style={[styles.walletBalance, { color: theme.text }]}>{walletReady ? t('today.tokens', { count: tokenBalance }) : '—'}</Text>
               {canAddTestTokens && <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.testModeNoPayment')}</Text>}
             </View>
           </View>
-          {!walletReady && !walletLoading && (
+          {guestLost && !walletLoading && <GuestRecovery />}
+          {!guestLost && !walletReady && !walletLoading && (
             <Pressable accessibilityRole="button" onPress={retryWallet}>
               <Text style={[styles.subtitle, { color: theme.mutedText }]}>{t('settings.walletUnavailable')}</Text>
               <Text style={[styles.sectionTitle, { color: theme.success }]}>{t('scanProduct.tryAgain')}</Text>

@@ -35,3 +35,32 @@ export function loadProfileId(): Promise<string | null> {
   }
   return pending;
 }
+
+// A failed wallet read alone is not evidence that the guest session is gone.
+export async function guestSessionLost(): Promise<boolean> {
+  if (!supabase) return false;
+  const owner = await AsyncStorage.getItem('firstapp.auth-owner.v1');
+  if (!owner) return false;
+  const { data, error } = await supabase.auth.getSession();
+  return !error && !data.session;
+}
+
+// Only invoked after explicit confirmation. No wallet or profile is reassigned.
+export async function startNewGuest() {
+  if (!supabase || pending || !(await guestSessionLost())) return false;
+  if (pending) return false;
+  const client = supabase;
+  const task = (async () => {
+    const { data, error } = await client.auth.signInAnonymously();
+    if (error || !data.session?.user.is_anonymous) return null;
+    active = null;
+    await AsyncStorage.setItem('firstapp.auth-owner.v1', data.session.user.id);
+    return resolveProfile();
+  })();
+  pending = task.catch(() => null);
+  try {
+    return Boolean(await pending);
+  } finally {
+    pending = null;
+  }
+}
