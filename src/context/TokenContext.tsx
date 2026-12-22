@@ -1,4 +1,4 @@
-import { kitchenHistory, kitchenOrder, type KitchenHistory, type Order, type Request } from '@/src/services/kitchen';
+import { kitchenHistory, kitchenOrder, SnackTargetError, type KitchenHistory, type Order, type Request } from '@/src/services/kitchen';
 import { guestSessionLost } from '@/src/services/sessionProfile';
 import AsyncStorage from '@/src/services/accountStorage';
 import {
@@ -253,7 +253,8 @@ export function TokenProvider({ children }: PropsWithChildren) {
       await commit(result.balance, [tx,...current.current.history.filter(t=>t.id!==tx.id)]);
       void refreshKitchen();
       return item;
-    } catch {
+    } catch (error) {
+      if (error instanceof SnackTargetError) throw error;
       return null;
     } finally {
       busy.current = false;

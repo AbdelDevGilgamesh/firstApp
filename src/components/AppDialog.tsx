@@ -2,11 +2,11 @@ import { GameBadge, raised } from '@/src/components/GameKit';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useAppTheme } from '@/src/theme/appTheme';
 
-export type AppDialogVariant = 'success' | 'info' | 'warning' | 'danger';
+export type AppDialogVariant = 'success' | 'info' | 'warning' | 'danger' | 'snack';
 export type AppDialogActionVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 export type AppDialogAction = {
@@ -34,6 +34,7 @@ type AppDialogProps = {
 };
 
 const ICON_BY_VARIANT: Record<AppDialogVariant, keyof typeof Ionicons.glyphMap> = {
+  snack: 'restaurant',
   danger: 'alert-circle-outline',
   info: 'information-circle-outline',
   success: 'checkmark-circle-outline',
@@ -44,6 +45,9 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
   const theme = useAppTheme();
   const { t } = useLanguage();
   const variant = dialog?.variant ?? 'info';
+  const { width, fontScale } = useWindowDimensions();
+  const snack = variant === 'snack';
+  const inline = snack && width >= 350 && fontScale <= 1.15;
 
 
   return (
@@ -63,8 +67,8 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
             <View style={dialog.summary ? styles.inlineHeader : styles.header}>
               <GameBadge icon={dialog.summary && variant === 'success' ? 'checkmark' : ICON_BY_VARIANT[variant]} size={dialog.summary ? 34 : 46}
-                tone={variant === 'danger' ? 'rose' : variant === 'warning' ? 'orange' : variant === 'success' ? 'green' : 'blue'} />
-              <Text style={[styles.title, { color: theme.text }]}>{dialog.title}</Text>
+                tone={snack ? 'violet' : variant === 'danger' ? 'rose' : variant === 'warning' ? 'orange' : variant === 'success' ? 'green' : 'blue'} />
+              <Text style={[styles.title, snack && {textAlign:'auto'}, { color: theme.text }]}>{dialog.title}</Text>
             </View>
             {dialog.summary}
             {dialog.message ? (
@@ -75,12 +79,14 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
                 <Text style={[styles.helperText, { color: theme.mutedText }]}>{dialog.helperText}</Text>
               </View>
             ) : null}
-            <View style={[styles.actions, dialog.summary && styles.compactActions]}>
+            <View style={[styles.actions, snack ? styles.snackActions : dialog.summary && styles.compactActions, inline && styles.inlineActions]}>
               {(dialog.actions?.length
                 ? dialog.actions
                 : ([{ label: t('common.done'), variant: 'primary' }] satisfies AppDialogAction[])).map((action) => {
                 const actionVariant = action.variant ?? 'primary';
-                const actionColors = getActionColors(actionVariant, theme);
+                const actionColors = snack && actionVariant === 'primary'
+                  ? { background: '#7043BD', border: '#472384', text: '#FFFFFF' }
+                  : getActionColors(actionVariant, theme);
 
                 return (
                   <Pressable
@@ -91,6 +97,8 @@ export function AppDialog({ dialog, isActionPending = false, onActionPress, onDi
                     style={({ pressed }) => [
                       styles.actionButton,
                       dialog.summary && styles.compactButton,
+                      snack && styles.snackButton,
+                      inline && { flex: actionVariant === 'primary' ? 1.6 : 1 },
                       (actionVariant === "primary" || actionVariant === "danger") && raised,
                       {
                         backgroundColor: actionColors.background,
@@ -162,6 +170,9 @@ const styles = StyleSheet.create({
   card: { ...softShadow, width: '100%', maxWidth: 420, alignItems: 'center', borderWidth: 1, borderRadius: 24, padding: 20 },
   header: { alignItems: 'center' },
   inlineHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%' },
+  snackActions: { gap: 10, marginTop: 18 },
+  inlineActions: { flexDirection: 'row' },
+  snackButton: { paddingHorizontal: 8, paddingVertical: 9 },
   compactActions: { gap: 4, marginTop: 14, marginBottom: -10 },
   compactButton: { minHeight: 48 },
   title: { flexShrink: 1, ...designTypography.sectionTitle, textAlign: 'center' },

@@ -22,6 +22,8 @@ export async function kitchenHistory():Promise<KitchenHistory | null> {
   return !error && Array.isArray(data?.items) && Array.isArray(data?.frozen) ? data : null;
 }
 
+export class SnackTargetError extends Error {}
+
 export async function kitchenOrder(request:Request) {
   const profile = await loadProfileId();
   if (!supabase || !profile) return null;
@@ -30,6 +32,10 @@ export async function kitchenOrder(request:Request) {
     const {data,error} = await supabase.functions.invoke('quest-kitchen',{body});
     if (!error && data?.item?.request_id===body.id && Number.isInteger(data.balance)
         && data.transaction?.amount===-prices[request.tool]) return data;
+    if (request.tool==='snack' && error?.context?.status===422) {
+      const detail = await error.context.json().catch(()=>null);
+      if (detail?.error==='snack_target') throw new SnackTargetError();
+    }
     if (error?.context?.status && error.context.status<500) break;
   }
   return null;

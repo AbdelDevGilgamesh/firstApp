@@ -15,7 +15,7 @@ import { useCalories } from '@/src/context/CalorieContext';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { getDateKey } from '@/src/date';
-import { prices, Tool, Order, Dish } from '@/src/services/kitchen';
+import { SnackTargetError, prices, Tool, Order, Dish } from '@/src/services/kitchen';
 import { loadNutritionProfile } from '@/src/storage';
 
 const tools: Record<Tool, [React.ComponentProps<typeof Ionicons>['name'],GameTone]> = {
@@ -111,14 +111,28 @@ export default function Kitchen() {
       if(!result)throw Error();
       if(tool==='snack' && snack) await rememberSnack(snack);
       show(tool,tool==='freeze'?undefined:result);
-    } catch {
+    } catch (error) {
+      if (error instanceof SnackTargetError) { setMessage(t('sn.targetError')); return; }
       setMessage(t('k.error'));
       await refreshKitchen();
       retryWallet();
     } finally {lock.current=false;setBusy(false);}
   }
   function log(dish:Dish) {
-    showDialog({title:t('meal.addToday'),message:dish.name+' · '+dish.calories+' kcal',actions:[
+    const preview = tool === 'snack' ? {
+      variant: 'snack' as const,
+      title: dish.name,
+      summary: (
+        <View style={s.snackPreview}>
+          <Text style={[s.heading,accent,{paddingStart:44}]}>+{dish.calories} kcal</Text>
+          <View style={[s.snackTotal,{borderColor:theme.cardBorder}]}>
+            <Text style={[s.bold,muted]}>{t('today.title')}</Text>
+            <Text style={[s.bold,ink]}>{days[6].calories} → {days[6].calories+dish.calories} kcal</Text>
+          </View>
+        </View>
+      ),
+    } : { title:t('meal.addToday'), message:dish.name+' · '+dish.calories+' kcal' };
+    showDialog({...preview,actions:[
       {label:t('common.cancel'),variant:'secondary'},
       {label:t('meal.addToday'),onPress:async()=>{
         if(lock.current)return;
@@ -246,6 +260,8 @@ export default function Kitchen() {
 }
 
 const s=StyleSheet.create({
+  snackPreview:{width:'100%',gap:14,marginTop:6},
+  snackTotal:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:6,borderTopWidth:1,paddingTop:14},
   content:{paddingHorizontal:18,gap:15,paddingBottom:36},
   line:{flexDirection:'row',gap:6,alignItems:'center'},
   hero:{borderRadius:22,overflow:'hidden',minHeight:108,justifyContent:'center',gap:6,padding:18},
