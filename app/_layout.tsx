@@ -1,8 +1,12 @@
+import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
+import { queueRecipe, recipeShare } from '@/src/services/recipeShare';
 import { AccountGate, useAccount } from '@/src/context/AccountContext';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
@@ -47,10 +51,13 @@ export default function RootLayout() {
   }, [loaded]);
 
   return (
+    <ShareIntentProvider options={{scheme:'firstapp',resetOnBackground:false,
+      disabled:Platform.OS==='web'||Constants.appOwnership==='expo'}}>
     <LanguageProvider>
       {loaded && <AccountGate onLoadingChange={setAccountLoading}><RootLayoutNav /></AccountGate>}
       <LaunchScreen ready={loaded} accountLoading={accountLoading} />
     </LanguageProvider>
+    </ShareIntentProvider>
   );
 }
 
@@ -62,6 +69,20 @@ function RootLayoutNav() {
         </CalorieProvider>
       </TokenProvider>
   );
+}
+
+function RecipeShareRouter(){
+  const {hasShareIntent,shareIntent,error,resetShareIntent}=useShareIntentContext();
+  const nav=useRootNavigationState();
+  const {onboarding}=useAccount();
+  useEffect(()=>{
+    if(!nav?.key||onboarding||(!hasShareIntent&&!error))return;
+    const incoming=hasShareIntent?recipeShare(shareIntent):{kind:'error' as const,message:'Choose the shared video from your library.'};
+    const share=queueRecipe(incoming);
+    resetShareIntent();
+    router.push({pathname:'/kitchen',params:{share}});
+  },[nav?.key,onboarding,shareIntent,error,hasShareIntent]);
+  return null;
 }
 
 function ThemedStack() {
@@ -89,6 +110,7 @@ function ThemedStack() {
               <Stack.Screen name="setup" options={{ headerShown: false, gestureEnabled: false }} />
             </Stack.Protected>
           </Stack>
+          <RecipeShareRouter />
           {nameEditor}
         </AppDialogProvider>
       </ToastProvider>

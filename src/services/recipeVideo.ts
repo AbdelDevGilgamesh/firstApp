@@ -1,4 +1,4 @@
-export type Clip={uri:string;name:string;mime:string;seconds:number;file?:File;size:number};
+export type Clip={uri:string;name:string;mime:string;seconds:number;file?:Pick<File,"arrayBuffer">;size:number};
 export type RecipeMode='photo'|'clip'|'youtube';
 export function youtubeID(link:string){
   const match=link.trim().match(/^(?:https?:\/\/)?(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[\w%-]+=[^&#]*&)*v=|shorts\/|embed\/)|(?:www\.)?youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[?&#][^\s]*)?$/i);

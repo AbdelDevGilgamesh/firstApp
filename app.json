@@ -9,9 +9,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
+      "bundleIdentifier": "com.calorisquest.app",
       "supportsTablet": true
     },
     "android": {
+      "package": "com.calorisquest.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/foreground.png",
         "backgroundColor": "#FF956D"
@@ -26,6 +28,16 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/withRecipeExtension",
+      ["expo-share-intent", {
+        "androidIntentFilters": ["text/plain", "video/*"],
+        "iosShareExtensionName": "Caloris Quest Recipes",
+        "iosActivationRules": {
+          "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+          "NSExtensionActivationSupportsText": true,
+          "NSExtensionActivationSupportsMovieWithMaxCount": 1
+        }
+      }],
       ["expo-image-picker", {
         "photosPermission": "Select a dish photo or cooking video to create a recipe.",
         "cameraPermission": "Capture a dish photo or cooking video to create a recipe.",

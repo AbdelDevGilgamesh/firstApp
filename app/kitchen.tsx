@@ -1,3 +1,4 @@
+import {takeRecipe} from '@/src/services/recipeShare';
 import {VideoRecipeInput} from '@/src/components/VideoRecipeInput';
 import {youtubeID,videoPrice,type Clip,type RecipeMode} from '@/src/services/recipeVideo';
 import { WeeklyCoach } from '@/src/components/WeeklyCoach';
@@ -12,7 +13,7 @@ import { KitchenProgress, SnackQuest, rememberSnack, type SnackInput } from '@/s
 import { useAppDialog } from '@/src/context/AppDialogContext';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Picker from 'expo-image-picker';
@@ -49,7 +50,8 @@ export default function Kitchen() {
   const {t,language}=useLanguage();
   const {kitchen,order,refreshKitchen,tokenBalance,walletReady,retryWallet}=useTokens();
   const {entries,addFood,dailyGoal,macroGoals,waterIntakeUnlocked,waterGoalGlasses}=useCalories();
-  const {freeze}=useLocalSearchParams<{freeze?:string}>();
+  const {freeze,share}=useLocalSearchParams<{freeze?:string;share?:string}>();
+  const [instagram,setInstagram]=useState<string>();
   const [tool,setTool]=useState<Tool|null>(freeze==='1'?'freeze':null);
   const [snack,setSnack]=useState<SnackInput>();
   const [week,setWeek]=useState<WeekSetup>();
@@ -93,10 +95,24 @@ export default function Kitchen() {
   const show=(next:Tool|null,result?:Order)=>{
     if(next!=='optimize'||tool!=='optimize')setNotes('');
     if(next==='day'&&tool!=='day')setPlan(initialPlan(labels));
-    setClip(undefined);setLink('');setMode('photo');
+    setInstagram(undefined);setClip(undefined);setLink('');setMode('photo');
     setVoiceBusy(false);setSnack(undefined);setTool(next);setItem(result);setDay(1);setPhoto(undefined);setMessage('');
     scroll.current?.scrollTo({y:0,animated:false});
   };
+  useEffect(()=>{
+    if(!share||busy||voiceBusy)return;
+    const incoming=takeRecipe(share);
+    if(!incoming)return;
+    show('recipe');
+    if(incoming.kind==='youtube'){
+      setMode('youtube');setLink(incoming.link);
+    }else{
+      setMode('clip');
+      if(incoming.kind==='instagram')setInstagram(incoming.link);
+      if(incoming.kind==='clip')setClip(incoming.clip);
+      if(incoming.kind==='error')setMessage(incoming.message);
+    }
+  },[share,busy,voiceBusy]);
   async function openWeek(){
     if(lock.current)return;
     lock.current=true;setBusy(true);setMessage('');
@@ -281,7 +297,7 @@ export default function Kitchen() {
               goal={{calories:dailyGoal,...macroGoals}} busy={busy} onBusy={setVoiceBusy}/> :
             tool==='recipe' ? <>
               <VideoRecipeInput mode={mode} change={next=>{setMode(next);setMessage('');}}
-                clip={clip} onClip={v=>{setClip(v);setMessage('');}} link={link} onLink={v=>{setLink(v);setMessage('');}}
+                instagram={instagram} clip={clip} onClip={v=>{setInstagram(undefined);setClip(v);setMessage('');}} link={link} onLink={v=>{setLink(v);setMessage('');}}
                 busy={busy} onOpen={saved=>show('recipe',saved)}/>
               {mode==='photo'&&<RecipePhoto uri={photo?.uri} busy={busy} onPick={pick}/>}
             </> :
