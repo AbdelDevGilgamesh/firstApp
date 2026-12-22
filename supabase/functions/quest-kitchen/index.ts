@@ -1,4 +1,4 @@
-import { dailyContext, dailyPrompt } from './day.ts';
+import { dailyContext, dailyPrompt, englishMeal, englishText } from './day.ts';
 import { readRecipe, recipePrompt } from './recipe.ts';
 import { checkChoices, type RecentSnack } from './snacks.ts';
 // Only service-side code can finalize a paid result.
@@ -91,6 +91,7 @@ function validate(tool: Exclude<Tool,'snack'|'optimize'|'recipe'>, raw: any) {
   if (!text(raw?.summary, 1200) || !Array.isArray(raw.meals) || raw.unusable) throw Error('invalid');
   const expected = { day: 3, week: 21, report: 0 }[tool];
   if (raw.meals.length < expected || raw.meals.length > expected + (tool === 'day' ? 1 : 0)) throw Error('incomplete');
+  if(tool==='day' && (!englishText(raw.summary)||raw.meals.some((m:any)=>!englishText(m?.name)||!englishText(m?.portion)))) throw Error('language');
   const meals = raw.meals.map((m:any,i:number)=>validateDish(tool,m,i));
   return { summary: raw.summary, inventory:[], meals };
 }
@@ -156,7 +157,7 @@ export async function handle(req: Request) {
     if (!user.ok) return reply({error:'auth'},401);
     const actor = (await user.json()).id;
     const {profile,id,tool,today,input,photo} = await req.json();
-    const context = JSON.stringify(input ?? {});
+    const context = JSON.stringify(tool==='day'?{...input,language:'en'}:input ?? {});
     if (!actor || !profile || !id || typeof tool !== 'string' || context.length > 6000
       || (tool !== 'freeze' && !Object.hasOwn(tasks,tool))
       || (tool === 'recipe' && (!text(photo,4500000) || !photo.startsWith('/9j/')))
@@ -243,11 +244,12 @@ export async function handle(req: Request) {
       let result;
       for(let attempt=0;attempt<2;attempt++){
         try {
-          const raw=await generate('day',JSON.stringify(context),undefined,undefined,'',dailyPrompt);
+          const raw=await generate('day',JSON.stringify(context),undefined,undefined,'',dailyPrompt+
+            (attempt?'\nRetry in English only. Check all labels, instructions and serving targets.':''));
           if(raw?.unusable)break;
-          if(!text(raw?.summary,500)||!Array.isArray(raw.meals)||raw.meals.length!==context.portions.length) continue;
+          if(!englishText(raw?.summary)||!text(raw?.summary,500)||!Array.isArray(raw.meals)||raw.meals.length!==context.portions.length) continue;
           const candidates=context.portions.map(({slot,calories},i)=>{
-            const m=raw.meals[i];
+            const m=englishMeal(raw.meals[i]);
             if(m?.slot!==slot||!Number.isInteger(m.minutes)||m.minutes<1||m.minutes>1440||
               (context.options.includes('quick') && m.minutes>30)) throw Error('slot');
             const dish=validateDish('day',m,i,calories);

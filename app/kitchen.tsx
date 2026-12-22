@@ -114,7 +114,7 @@ export default function Kitchen() {
     try {
       const profile=tool==='recipe'?null:await loadNutritionProfile();
       const input=tool==='freeze'?{}:tool==='recipe'?{language}:{
-        language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
+        language:tool==='day'?'en':language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
         targets:{calories:dailyGoal,...macroGoals},
         ...(tool==='snack' && snack ? {preferences:snack} : {}),
         ...(tool==='day'?{plan,consumedToday:days[6],loggedFoods:todayEntries.slice(-40).map(e=>e.name.slice(0,70))}:{}),

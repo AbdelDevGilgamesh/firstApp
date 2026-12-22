@@ -1,9 +1,11 @@
 import { useEffect, useState, useRef } from 'react';
 import { Animated, AccessibilityInfo, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { translate } from '@/src/i18n';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { loadNutritionProfile } from '@/src/storage';
+import { readPortion } from './dayPortion';
 import { GameScene } from './GameKit';
 import { MealDescription } from './MealDescription';
 import type { Dish } from '@/src/services/kitchen';
@@ -88,11 +90,14 @@ export function DailyQuest({plan,update,labels,used,goal,busy,onBusy}:{
 }
 
 export function DayResults({meals,summary,logged,onLog,onEdit}:{meals:Dish[];summary:string;logged:string[];onLog:(d:Dish)=>void;onEdit:()=>void}) {
-  const theme=useAppTheme(),{t}=useLanguage();
+  const theme=useAppTheme();
+  const t=(key:string,params?:Record<string,number>)=>translate('en',key,params);
   const [open,setOpen]=useState(0);
   const ink={color:theme.text}, accent={color:theme.isDark?'#CAB5FF':'#6036AB'};
   const done=(m:Dish)=>logged.includes(m.name.toLowerCase());
   const complete=meals.every(done);
+  const selected=meals[open];
+  const detail=readPortion(selected?.portion??'');
   const scale=useRef(new Animated.Value(1)).current;
   useEffect(()=>{
     if(!complete)return;
@@ -127,10 +132,31 @@ export function DayResults({meals,summary,logged,onLog,onEdit}:{meals:Dish[];sum
         <Ionicons name={open===i?'chevron-up':'chevron-down'} color={theme.mutedText} size={17}/>
       </Pressable>
       {i===open&&<>
-        <Text style={[ink,{lineHeight:22}]}>{m.portion}</Text>
-        <Text style={[s.small,accent]}>{macros.map(k=>t('today.'+k)+' '+m[k]+' g').join(' · ')}</Text>
-        <Pressable accessibilityRole="button" disabled={done(m)} onPress={()=>onLog(m)} style={s.add}>
-          <Text style={[s.bold,{color:theme.primary}]}>{done(m)?'✓ '+t('today.title'):'＋ '+t('meal.addToday')}</Text>
+        <View style={[s.macros,{backgroundColor:theme.isDark?'#28213D':'#F1EBFF'}]}>
+          {macros.map((k,index)=><View key={k} style={{flex:1,alignItems:'center',gap:3,borderLeftWidth:index?1:0,borderColor:theme.isDark?'#514366':'#DBD0F3'}}>
+            <Text style={[s.bold,accent]}>{m[k]} g</Text>
+            <Text style={[s.small,{color:theme.mutedText}]}>{t('today.'+k)}</Text>
+          </View>)}
+        </View>
+        {detail.parts.length>0&&<View>
+          <Text style={[s.section,ink]}>Ingredients</Text>
+          {detail.parts.map((part,index)=><View key={index} style={[s.line,s.part,{borderColor:theme.cardBorder}]}>
+            <View style={[s.dot,{backgroundColor:theme.primary}]}/>
+            <Text style={[s.body,ink,{flex:1}]}>{part.name}</Text>
+            <Text style={[s.small,ink,{fontVariant:['tabular-nums']}]}>{part.grams} g</Text>
+          </View>)}
+        </View>}
+        <View>
+          <Text style={[s.section,ink]}>{detail.parts.length?'How to make it':'Meal details'}</Text>
+          {detail.method.replace(/([.!?])\s+(?=[A-Z])/g,'$1\n').split('\n').map((step,index)=>
+            <View key={index} style={[s.line,{alignItems:'flex-start',paddingVertical:4}]}>
+              <View style={[s.number,{backgroundColor:theme.chipBackground}]}><Text style={[s.small,accent]}>{index+1}</Text></View>
+              <Text style={[s.body,ink,{flex:1}]}>{step}</Text>
+            </View>)}
+        </View>
+        <Pressable accessibilityRole="button" disabled={done(m)} onPress={()=>onLog({...m,portion:detail.portion})}
+          style={({pressed})=>[s.add,s.log,{backgroundColor:done(m)?theme.chipBackground:'#7043BD',opacity:pressed?0.8:1}]}>
+          <Text style={[s.bold,{color:done(m)?theme.primary:'white'}]}>{done(m)?'✓ Added to Today':'＋ Add to Today'}</Text>
         </Pressable>
       </>}
     </View>)}
@@ -139,6 +165,13 @@ export function DayResults({meals,summary,logged,onLog,onEdit}:{meals:Dish[];sum
   </>;
 }
 const s=StyleSheet.create({
+  macros:{flexDirection:'row',borderRadius:14,paddingVertical:12,marginTop:4},
+  section:{fontSize:16,fontWeight:'800',marginVertical:6},
+  body:{fontSize:15,lineHeight:22},
+  dot:{width:6,height:6,borderRadius:3},
+  part:{minHeight:34,paddingVertical:5,borderBottomWidth:StyleSheet.hairlineWidth},
+  number:{width:23,height:23,borderRadius:9,alignItems:'center',justifyContent:'center'},
+  log:{borderRadius:15,minHeight:50,marginTop:4},
   hero:{overflow:'hidden',borderRadius:20,padding:16,minHeight:116,justifyContent:'center'},
   knight:{position:'absolute',right:6,width:88,height:90,resizeMode:'contain'},
   amount:{fontSize:24,fontWeight:'900',color:'white'},gold:{fontSize:15,fontWeight:'800',color:'#FFE399'},
