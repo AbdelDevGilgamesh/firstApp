@@ -14,7 +14,7 @@ export type Recipe = {
 };
 export type Order = {
   request_id:string; tool:Tool; created_at:string; frozen?:string;
-  result:{recipe?:Recipe; stats?:{start:string;end:string;count:number;average:number};summary:string; inventory:string[]; meals:Dish[]};
+  result:{week?:import('./weekly').WeekData; recipe?:Recipe; stats?:{start:string;end:string;count:number;average:number};summary:string; inventory:string[]; meals:Dish[]};
 };
 export type KitchenHistory = {items:Order[]; frozen:string[]};
 export type Request = {tool:Tool; input:object; photo?:string};
@@ -27,7 +27,7 @@ export async function kitchenHistory():Promise<KitchenHistory | null> {
 }
 
 export class KitchenError extends Error {
-  constructor(readonly key:'sn.targetError'|'sn.choicesError'|'opt.error'|'recipe.unclear'|'recipe.failed'|'dp.failed') { super(key); }
+  constructor(readonly key:'sn.targetError'|'sn.choicesError'|'opt.error'|'recipe.unclear'|'recipe.failed'|'dp.failed'|'wp.failed') { super(key); }
 }
 
 export async function kitchenOrder(request:Request) {
@@ -38,8 +38,9 @@ export async function kitchenOrder(request:Request) {
     const {data,error} = await supabase.functions.invoke('quest-kitchen',{body});
     if (!error && data?.item?.request_id===body.id && Number.isInteger(data.balance)
         && data.transaction?.amount===-prices[request.tool]) return data;
-    if ((request.tool==='snack'||request.tool==='optimize'||request.tool==='recipe'||request.tool==='day') && error?.context?.status===422) {
+    if ((request.tool==='snack'||request.tool==='optimize'||request.tool==='recipe'||request.tool==='day'||request.tool==='week') && error?.context?.status===422) {
       const detail = await error.context.json().catch(()=>null);
+      if (detail?.error==='week_plan') throw new KitchenError('wp.failed');
       if (detail?.error==='day_plan') throw new KitchenError('dp.failed');
       if (detail?.error==='unclear_dish') throw new KitchenError('recipe.unclear');
       if (detail?.error==='recipe_incomplete') throw new KitchenError('recipe.failed');

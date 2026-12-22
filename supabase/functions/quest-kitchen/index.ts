@@ -1,4 +1,5 @@
-import { dailyContext, dailyPrompt, englishMeal, englishText } from './day.ts';
+import { makeDay, makeWeek, weekContext } from './plans.ts';
+import { dailyContext, englishText } from './day.ts';
 import { readRecipe, recipePrompt } from './recipe.ts';
 import { checkChoices, type RecentSnack } from './snacks.ts';
 // Only service-side code can finalize a paid result.
@@ -61,7 +62,7 @@ const text = (value: unknown, limit: number) =>
 // Scale a weighed recipe as a whole so the displayed portion matches the logged macros.
 function sizePortion(meal: any, target: number) {
   const ratio = target / meal.calories;
-  if (!text(meal.preparation,150)) throw Error('quality');
+  if (!text(meal.preparation,350)) throw Error('quality');
   if (ratio < 0.5 || ratio > 2 || !Array.isArray(meal.ingredients) ||
       !meal.ingredients.length || meal.ingredients.length > 12) throw Error('target');
   const grams = meal.ingredients.map((ingredient: any) => {
@@ -71,7 +72,7 @@ function sizePortion(meal: any, target: number) {
     if (!amount) throw Error('target');
     return amount + ' g ' + ingredient.name.trim();
   });
-  const portion = grams.join(', ') + (text(meal.preparation,150) ? '. ' + meal.preparation : '');
+  const portion = grams.join(', ') + (text(meal.preparation,350) ? '. ' + meal.preparation : '');
   const scale = (n:number) => Math.round(n * ratio * 10) / 10;
   return {...meal, portion, calories:target, protein:scale(meal.protein), carbs:scale(meal.carbs), fat:scale(meal.fat)};
 }
@@ -82,7 +83,7 @@ function validateDish(tool:Tool, m:any, i:number, target?:number) {
     [m.protein,m.carbs,m.fat].some(v => !Number.isFinite(v) || v < 0 || v > 1000)) throw Error('meal');
   if (tool==='optimize' && !text(m.change,200)) throw Error('quality');
   const dish = tool === 'snack' || tool==='optimize' || (tool==='day' && target!=null) ? sizePortion(m,target ?? m.calories) : m;
-  if (!text(dish.portion, 500) || Math.max(dish.protein,dish.carbs,dish.fat)>1000) throw Error('meal');
+  if (!text(dish.portion, tool==='day'?850:500) || Math.max(dish.protein,dish.carbs,dish.fat)>1000) throw Error('meal');
   return { ...(tool==='optimize'?{change:m.change}:{}), name: dish.name, portion: dish.portion, calories: dish.calories, protein: dish.protein,
     carbs: dish.carbs, fat: dish.fat, day: tool === 'week' ? Math.floor(i / 3) + 1 : 1 };
 }
@@ -193,6 +194,10 @@ export async function handle(req: Request) {
       try { daily=dailyContext(input); }
       catch { return reply({error:'day_plan'},422); }
     }
+    let week:ReturnType<typeof weekContext>|undefined;
+    if(tool==='week'&&input?.week){
+      try{week=weekContext(input,today);}catch{return reply({error:'week_plan'},422);}
+    }
     const check = await order(null);
     if (check.item) return reply(check);
     if (!check.ready || tool === 'freeze') throw Error('order');
@@ -239,33 +244,10 @@ export async function handle(req: Request) {
       console.warn('Kitchen options incomplete', {tool,accepted:selected.length,reasons:[...rejected]});
       return reply({error:tool==='optimize'?'meal_choices':target && rejected.has('target')?'snack_target':'snack_choices'},422);
     }
-    if(daily) {
-      const context=daily;
-      let result;
-      for(let attempt=0;attempt<2;attempt++){
-        try {
-          const raw=await generate('day',JSON.stringify(context),undefined,undefined,'',dailyPrompt+
-            (attempt?'\nRetry in English only. Check all labels, instructions and serving targets.':''));
-          if(raw?.unusable)break;
-          if(!englishText(raw?.summary)||!text(raw?.summary,500)||!Array.isArray(raw.meals)||raw.meals.length!==context.portions.length) continue;
-          const candidates=context.portions.map(({slot,calories},i)=>{
-            const m=englishMeal(raw.meals[i]);
-            if(m?.slot!==slot||!Number.isInteger(m.minutes)||m.minutes<1||m.minutes>1440||
-              (context.options.includes('quick') && m.minutes>30)) throw Error('slot');
-            const dish=validateDish('day',m,i,calories);
-            if(context.loggedFoods.some((v:string)=>v.trim().toLowerCase()===dish.name.trim().toLowerCase()))throw Error('repeat');
-            return {...dish,slot,minutes:m.minutes,ingredients:m.ingredients};
-          });
-          const avoid=[context.avoid,context.style==='vegetarian'?'meat, beef, pork, chicken, turkey, lamb, fish, seafood, shrimp, bacon, ham':''].filter(Boolean).join(',');
-          checkChoices(candidates,{avoid},[],context.language);
-          if(context.likes.trim()) checkChoices([{...candidates[0],ingredients:candidates.flatMap(m=>m.ingredients)}],{likes:context.likes},[],context.language);
-          result={summary:raw.summary,inventory:[],meals:candidates.map(({ingredients,...dish})=>dish)};
-          break;
-        } catch(error) {
-          if(error instanceof Error && error.message==='provider')break;
-        }
-      }
-      if(!result)return reply({error:'day_plan'},422);
+    if(daily||week){
+      const request=(data:unknown,prompt:string)=>generate(week?'week':'day',JSON.stringify(data),undefined,undefined,'',prompt);
+      const result=week?await makeWeek(week,request,validateDish).catch(()=>null):await makeDay(daily!,request,validateDish);
+      if(!result)return reply({error:week?'week_plan':'day_plan'},422);
       return reply(await order(result));
     }
     if (tool==='recipe') {

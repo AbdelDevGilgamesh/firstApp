@@ -71,7 +71,7 @@ potato ramen tortilla burger steak polenta millet buckwheat farro sardine hallou
 const extras = new Set((`water cinnamon spice cardamom nutmeg paprika chili cumin turmeric garlic onion ginger parsley coriander
 cilantro basil oregano mint thyme chive dill zaatar lemon lime vinegar salt oil pepper honey syrup
 cocoa cacao vanilla sugar butter cream jam mustard mayonnaise sauce powder flour extract seasoning
-sesame flax zest coconut yeast baking dressing pesto salsa guacamole pickle caper agave stock broth oregano curry vinegar ginger cumin basil parsley mustard spice harissa paste bouillon`).split(/\s+/));
+clove scallion shallot rosemary bay saffron hanout jalapeno bicarbonate baking vanilla maple sesame flax zest coconut yeast baking dressing pesto salsa guacamole pickle caper agave stock broth oregano curry vinegar ginger cumin basil parsley mustard spice harissa paste bouillon`).split(/\s+/));
 function known(line:string, vocabulary:Set<string>) {
   return line.split(' ').some(word=>vocabulary.has(word) || vocabulary.has(word.replace(/ies$/,'y').replace(/s$/,'')) ||
     vocabulary.has(word.replace(/es$/,'')));

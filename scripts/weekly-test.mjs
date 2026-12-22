@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+globalThis.Deno={serve(){},env:{get:()=> 'fixture'}};
+const {handle}=await import('../supabase/functions/quest-kitchen/index.ts');
+let charges=0, mode='ok', tries=0;
+globalThis.fetch=async(url,{body})=>{
+  if(url.endsWith('/user'))return Response.json({id:'user'});
+  const data=JSON.parse(body);
+  if(url.endsWith('/cq_kitchen_order')){
+    if(!data.p_result)return Response.json({ready:true});
+    charges++;
+    return Response.json(data.p_result);
+  }
+  tries++;
+  if(mode==='down')return new Response(null,{status:503});
+  const {portions}=JSON.parse(data.contents[0].parts[0].text);
+  const meals=portions.map(({slot,calories},i)=>{
+    const label=slot==='Lunch'?'Chicken':'Rice';
+    return {slot,name:slot+' '+label+' '+i,calories,minutes:15,protein:calories/8,carbs:calories/8,fat:0,
+      ingredients:[{english:label,grams:100}],preparation:'Serve.'};
+  });
+  if(mode==='partial')meals[tries===1?0:1].minutes=0;
+  const text=JSON.stringify({summary:'Sample plan',meals:meals.reverse()});
+  return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]});
+};
+const plan={start:'2026-12-22',count:3,leftovers:false,remainingOnly:true,slots:['Breakfast','Lunch','Dinner','Snack'],style:'',options:['budget'],likes:'',avoid:'',notes:'Chicken'};
+async function request(tool){
+  const input={[tool==='week'?'week':'plan']:plan,style:'balanced',loggedFoods:[],targets:{calories:3350,protein:167,carbs:437,fat:104},
+    consumedToday:{calories:830,protein:40,carbs:100,fat:30}};
+  const res=await handle(new Request('https://test.invalid',{method:'POST',headers:{authorization:'test'},
+    body:JSON.stringify({id:'one',profile:'p',tool,today:plan.start,input})}));
+  return res.json();
+}
+mode='partial';
+const day=await request('day');
+assert.equal(tries,2);
+assert.equal(day.meals.length,4);
+assert.equal(day.meals[0].name,'Breakfast Rice 0');
+mode='down';
+const backup=await request('day');
+assert.equal(backup.meals.reduce((n,m)=>n+m.calories,0),2520);
+assert.ok(backup.meals[1].portion.includes('chicken'));
+plan.avoid='Chicken';
+assert.equal((await request('day')).error,'day_plan');
+mode='ok';
+assert.equal((await request('week')).error,'week_plan');
+assert.equal(charges,2);
+plan.avoid='Dairy';
+plan.likes='Chicken';
+for(const count of [2,3,4]){
+  plan.count=count;plan.leftovers=count===4;
+  const {meals,week}=await request('week');
+  assert.equal(meals.length,7*count);
+  for(let n=1;n<=7;n++)assert.equal(meals.filter(m=>m.day===n).reduce((v,m)=>v+m.calories,0),3350);
+  assert.equal(meals[0].name===meals[count].name,plan.leftovers);
+  for(const m of meals)assert.ok(week.reserve[m.slot].length===3 && week.reserve[m.slot].every(r=>r.calories===m.calories));
+}
+assert.equal(charges,5);
+console.log('PASS daily chicken, partial retry, exclusions, weekly budgets, leftovers and swaps');

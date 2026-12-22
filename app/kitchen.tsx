@@ -1,3 +1,5 @@
+import { WeeklySetup, WeeklyResults } from '@/src/components/WeeklyQuest';
+import { weeklyKey, type WeekSetup, type WeeklyOrder } from '@/src/services/weekly';
 import { DailyQuest, DayResults, initialPlan } from '@/src/components/DailyQuest';
 import { RecipePhoto, RecipeResult } from '@/src/components/PhotoRecipe';
 import { MealDescription } from '@/src/components/MealDescription';
@@ -46,6 +48,7 @@ export default function Kitchen() {
   const {freeze}=useLocalSearchParams<{freeze?:string}>();
   const [tool,setTool]=useState<Tool|null>(freeze==='1'?'freeze':null);
   const [snack,setSnack]=useState<SnackInput>();
+  const [week,setWeek]=useState<WeekSetup>();
   const [voiceBusy,setVoiceBusy]=useState(false);
   const [notes,setNotes]=useState('');
   const [photo,setPhoto]=useState<{uri:string;base64:string}>();
@@ -74,7 +77,7 @@ export default function Kitchen() {
   const priceLabel=(n:number)=>n===1?t('meal.saveCost'):t('today.tokens',{count:n});
   const price=tool?prices[tool]:0;
   const personalized=tool==='snack'||tool==='optimize';
-  const missing=tool==='day'?(voiceBusy||!plan.slots.length||(plan.remainingOnly&&days[6].calories>=dailyGoal)):tool==='snack'?!snack:tool==='optimize'?(voiceBusy||!notes.trim()):tool==='freeze'?!eligible:tool==='recipe'?!photo:tool==='report'&&!logged.length;
+  const missing=tool==='week'?(!week||voiceBusy):tool==='day'?(voiceBusy||!plan.slots.length||(plan.remainingOnly&&days[6].calories>=dailyGoal)):tool==='snack'?!snack:tool==='optimize'?(voiceBusy||!notes.trim()):tool==='freeze'?!eligible:tool==='recipe'?!photo:tool==='report'&&!logged.length;
   const dishes=item?.result.meals.filter(m=>m.day===day)??[];
   const total=dishes.reduce((n,d)=>n+d.calories,0);
   const show=(next:Tool|null,result?:Order)=>{
@@ -107,16 +110,17 @@ export default function Kitchen() {
   }
   async function run(){
     if(!tool||lock.current||missing)return;
-    if(tool==='day' && dateAt(0)!==days[6].date){setMessage(t('common.retry'));return;}
+    if((tool==='day'||tool==='week') && dateAt(0)!==days[6].date){setMessage(t('common.retry'));return;}
     if(!walletReady){retryWallet();return;}
     if(tokenBalance<price){router.push('/settings?panel=tokens');return;}
     lock.current=true;setBusy(true);setMessage('');
     try {
       const profile=tool==='recipe'?null:await loadNutritionProfile();
       const input=tool==='freeze'?{}:tool==='recipe'?{language}:{
-        language:tool==='day'?'en':language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
+        language:tool==='day'||tool==='week'?'en':language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
         targets:{calories:dailyGoal,...macroGoals},
         ...(tool==='snack' && snack ? {preferences:snack} : {}),
+        ...(tool==='week'?{week}:{}),
         ...(tool==='day'?{plan,consumedToday:days[6],loggedFoods:todayEntries.slice(-40).map(e=>e.name.slice(0,70))}:{}),
         ...(personalized ? {remaining:{
           calories:dailyGoal-days[6].calories, protein:macroGoals.protein-days[6].protein,
@@ -136,7 +140,7 @@ export default function Kitchen() {
     } finally {lock.current=false;setBusy(false);}
   }
   function log(dish:Dish) {
-    const preview = personalized || tool==='recipe'||tool==='day' ? {
+    const preview = personalized || tool==='recipe'||tool==='day'||tool==='week' ? {
       variant: 'snack' as const,
       title: dish.name,
       summary: (
@@ -156,7 +160,7 @@ export default function Kitchen() {
         lock.current=true;
         try{
           const {name,calories,protein,carbs,fat}=dish;
-          await addFood({name,calories,protein,carbs,fat,quantity:dish.portion,source:'meal',...(dish.slot?{mealLabel:dish.slot}:tool==='snack'?{mealLabel:'Snack'}:{})});
+          await addFood({...(item?.result.week && dish.slot?{foodKey:weeklyKey(item.request_id,dish.day,dish.slot)}:{}),name,calories,protein,carbs,fat,quantity:dish.portion,source:'meal',...(dish.slot?{mealLabel:dish.slot}:tool==='snack'?{mealLabel:'Snack'}:{})});
           if(!dish.slot)router.replace('/');
         }catch{setMessage(t('k.logError'));}
         finally{lock.current=false;}
@@ -172,8 +176,8 @@ export default function Kitchen() {
       </View>:<Text style={s.white}>{title}</Text>}
     </Pressable>
   );
-  const mealForm=(tool==='optimize'||tool==='day') && !item;
-  const actionLabel=!walletReady?t('common.retry'):tokenBalance<price?t('ai.notEnoughTokens'):
+  const mealForm=(tool==='optimize'||tool==='day'||tool==='week') && !item;
+  const actionLabel=!walletReady?t('common.retry'):tokenBalance<price?t(tool==='week'?'wp.get':'ai.notEnoughTokens'):tool==='week'?t('wp.generate')+' · '+priceLabel(price):
     tool==='snack'?t('sn.generate'):t(tool==='day'?'dp.generate':tool==='recipe'?'recipe.generate':tool==='optimize'?'opt.generate':tool==='freeze'?'k.freeze':'k.generate')+' · '+priceLabel(price);
   const feedback=message?<Text accessibilityLiveRegion="polite" style={[s.body,{color:theme.danger}]}>{message}</Text>:null;
   const latest=tool && !item ? kitchen.items.find(o=>o.tool===tool) : undefined;
@@ -217,7 +221,8 @@ export default function Kitchen() {
             onLog={log} onEdit={()=>show(tool)}/> : <>
           <View style={s.line}><GameBadge icon={tools[tool][0]} tone={tools[tool][1]} size={39}/>
             <Text style={[s.title,ink,{flex:1}]}>{title}</Text></View>
-          {item && tool==='day' && dishes[0]?.slot ? <DayResults meals={dishes} summary={item.result.summary}
+          {item?.result.week && tool==='week'?<WeeklyResults key={item.request_id} item={item as WeeklyOrder} onChange={setItem} onLog={log} onNew={()=>show('week')}/> :
+          item && tool==='day' && dishes[0]?.slot ? <DayResults meals={dishes} summary={item.result.summary}
             logged={todayEntries.map(e=>e.name.toLowerCase())} onLog={log} onEdit={()=>show('day')}/> :
           item?.result.recipe && tool==='recipe' ? <RecipeResult key={item.request_id}
             dish={dishes[0]} recipe={item.result.recipe} tip={item.result.summary} onLog={log} onNew={()=>show('recipe')}/>
@@ -247,11 +252,12 @@ export default function Kitchen() {
             <Text style={muted}>{t('k.caution')}</Text>
             {button(t('common.done'),back)}
           </> : <>
-            {latest && <Pressable accessibilityRole="button" disabled={busy||voiceBusy} style={s.latest} onPress={()=>show(tool,latest)}>
+            {latest && (tool!=='week'||!latest.result.week) && <Pressable accessibilityRole="button" disabled={busy||voiceBusy} style={s.latest} onPress={()=>show(tool,latest)}>
               <Ionicons name="time-outline" color={accent.color} size={18}/>
               <Text style={[s.bold,accent,{flexShrink:1}]}>{t('k.latest')}</Text>
             </Pressable>}
-            {tool==='day' ? <DailyQuest plan={plan} labels={labels} update={v=>{setPlan(v);setMessage('');}} used={days[6]}
+            {tool==='week'?<WeeklySetup busy={busy} onBusy={setVoiceBusy} update={setWeek} onOpen={result=>show('week',result)}/> :
+            tool==='day' ? <DailyQuest plan={plan} labels={labels} update={v=>{setPlan(v);setMessage('');}} used={days[6]}
               goal={{calories:dailyGoal,...macroGoals}} busy={busy} onBusy={setVoiceBusy}/> :
             tool==='recipe' ? <RecipePhoto uri={photo?.uri} busy={busy} onPick={pick}/> :
             tool==='optimize' ? <>
@@ -281,6 +287,11 @@ export default function Kitchen() {
         {!mealForm && feedback}
       </ScrollView>
       {mealForm && <View style={{paddingHorizontal:18,paddingVertical:10,gap:8,borderTopWidth:1,borderColor:theme.cardBorder}}>
+        {tool==='week'&&walletReady&&tokenBalance<price&&<>
+          <View style={s.line}><StarCoin size={24}/><Text style={[s.bold,ink]}>{tokenBalance} / {price} {t('settings.tokens')}</Text>
+          <Text style={[muted,{flex:1,textAlign:'right'}]}>{t('wp.needed',{n:price-tokenBalance})}</Text></View>
+          <View style={{backgroundColor:theme.cardBorder,height:6,borderRadius:5}}><View style={{width:`${100*tokenBalance/price}%`,height:6,borderRadius:5,backgroundColor:'#8256DC'}}/></View>
+        </>}
         {feedback}
         {button(actionLabel,run,busy||missing)}
       </View>}

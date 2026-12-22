@@ -97,6 +97,11 @@ export function ProfilePage({ details }: { details: [string, string | number | u
           ))}
         </View>
       </View>
+      {transactions.some(tx=>tx.type==='badge_reward'&&tx.reason?.startsWith('Weekly quest · 7 days ·'))&&
+        <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+          <Medal item={milestones[5]} earned/>
+          <Text style={[ink,{fontSize:17,fontWeight:'800'}]}>{t('wp.badge')}</Text>
+        </View>}
       <View style={[...card, styles.section]}>
         <View style={styles.row}>
           <Text accessibilityRole="header" style={[styles.title, ink]}>{t('profile.badges')}</Text>

@@ -132,7 +132,8 @@ function mapDbTransaction(transaction: {
     type: transaction.type,
     amount: transaction.amount,
     reason: Object.prototype.hasOwnProperty.call(SPEND_REASON_LABELS, transaction.reason)
-      ? SPEND_REASON_LABELS[transaction.reason as SpendReason] : transaction.reason,
+      ? SPEND_REASON_LABELS[transaction.reason as SpendReason] :
+        transaction.reason?.startsWith('Weekly quest ·') ? transaction.reason.split(' · ').slice(0,3).join(' · ') : transaction.reason,
     createdAt: transaction.created_at,
   };
 }
