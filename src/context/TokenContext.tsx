@@ -1,4 +1,4 @@
-import { kitchenHistory, kitchenOrder, SnackSuggestionError, type KitchenHistory, type Order, type Request } from '@/src/services/kitchen';
+import { kitchenHistory, kitchenOrder, KitchenError, type KitchenHistory, type Order, type Request } from '@/src/services/kitchen';
 import { guestSessionLost } from '@/src/services/sessionProfile';
 import AsyncStorage from '@/src/services/accountStorage';
 import {
@@ -254,7 +254,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
       void refreshKitchen();
       return item;
     } catch (error) {
-      if (error instanceof SnackSuggestionError) throw error;
+      if (error instanceof KitchenError) throw error;
       return null;
     } finally {
       busy.current = false;

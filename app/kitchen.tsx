@@ -1,3 +1,4 @@
+import { RecipePhoto, RecipeResult } from '@/src/components/PhotoRecipe';
 import { MealDescription } from '@/src/components/MealDescription';
 import { SnackChoices } from '@/src/components/SnackChoices';
 import { KitchenProgress, SnackQuest, rememberSnack, type SnackInput } from '@/src/components/SnackQuest';
@@ -5,7 +6,7 @@ import { useAppDialog } from '@/src/context/AppDialogContext';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Picker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
@@ -16,16 +17,16 @@ import { useCalories } from '@/src/context/CalorieContext';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { getDateKey } from '@/src/date';
-import { SnackSuggestionError, prices, Tool, Order, Dish } from '@/src/services/kitchen';
+import { KitchenError, prices, Tool, Order, Dish } from '@/src/services/kitchen';
 import { loadNutritionProfile } from '@/src/storage';
 
 const tools: Record<Tool, [React.ComponentProps<typeof Ionicons>['name'],GameTone]> = {
-  snack:['nutrition','green'], optimize:['options','orange'], swap:['swap-horizontal','blue'],
-  fridge:['camera','green'], day:['sunny','orange'], week:['calendar','violet'],
+  snack:['nutrition','green'], optimize:['options','orange'],
+  recipe:['scan','blue'], day:['sunny','orange'], week:['calendar','violet'],
   report:['stats-chart','blue'], freeze:['snow','blue'],
 };
 const sections = [
-  ['ideas',['snack','optimize','swap','fridge']],
+  ['ideas',['snack','optimize','recipe']],
   ['plans',['day','week']],
   ['progress',['report','freeze']],
 ] as const;
@@ -69,8 +70,7 @@ export default function Kitchen() {
   const priceLabel=(n:number)=>n===1?t('meal.saveCost'):t('today.tokens',{count:n});
   const price=tool?prices[tool]:0;
   const personalized=tool==='snack'||tool==='optimize';
-  const missing=tool==='snack'?!snack:tool==='optimize'?(voiceBusy||!notes.trim()):tool==='freeze'?!eligible:tool==='fridge'?!photo:tool==='report'?!logged.length:
-    tool==='swap'&&!notes.trim();
+  const missing=tool==='snack'?!snack:tool==='optimize'?(voiceBusy||!notes.trim()):tool==='freeze'?!eligible:tool==='recipe'?!photo:tool==='report'&&!logged.length;
   const dishes=item?.result.meals.filter(m=>m.day===day)??[];
   const total=dishes.reduce((n,d)=>n+d.calories,0);
   const show=(next:Tool|null,result?:Order)=>{
@@ -88,8 +88,8 @@ export default function Kitchen() {
     lock.current=true;
     setMessage('');
     try {
-      if(camera && !(await Picker.requestCameraPermissionsAsync()).granted) throw Error();
-      const options:Picker.ImagePickerOptions={mediaTypes:['images'],quality:0.85};
+      if(camera && Platform.OS!=='web' && !(await Picker.requestCameraPermissionsAsync()).granted) throw Error();
+      const options:Picker.ImagePickerOptions={mediaTypes:['images'],quality:0.85,cameraType:Picker.CameraType.back};
       const result=await (camera?Picker.launchCameraAsync(options):Picker.launchImageLibraryAsync(options));
       if(result.canceled)return;
       const asset=result.assets[0];
@@ -106,8 +106,8 @@ export default function Kitchen() {
     if(tokenBalance<price){router.push('/settings?panel=tokens');return;}
     lock.current=true;setBusy(true);setMessage('');
     try {
-      const profile=await loadNutritionProfile();
-      const input=tool==='freeze'?{}:{
+      const profile=tool==='recipe'?null:await loadNutritionProfile();
+      const input=tool==='freeze'?{}:tool==='recipe'?{language}:{
         language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
         targets:{calories:dailyGoal,...macroGoals},
         ...(tool==='snack' && snack ? {preferences:snack} : {}),
@@ -117,19 +117,19 @@ export default function Kitchen() {
         }}:{}),
         ...(tool==='report'?{days}:tool==='snack'||tool==='optimize'?{consumedToday:days[6]}:{}),
       };
-      const result=await order({tool,input,photo:photo?.base64});
+      const result=await order({tool,input,photo:tool==='recipe'?photo?.base64:undefined});
       if(!result)throw Error();
       if(tool==='snack' && snack) await rememberSnack(snack);
       show(tool,tool==='freeze'?undefined:result);
     } catch (error) {
-      if (error instanceof SnackSuggestionError) { setMessage(t(error.key)); return; }
+      if (error instanceof KitchenError) { setMessage(t(error.key)); return; }
       setMessage(t('k.error'));
       await refreshKitchen();
       retryWallet();
     } finally {lock.current=false;setBusy(false);}
   }
   function log(dish:Dish) {
-    const preview = personalized ? {
+    const preview = personalized || tool==='recipe' ? {
       variant: 'snack' as const,
       title: dish.name,
       summary: (
@@ -165,7 +165,7 @@ export default function Kitchen() {
   );
   const mealForm=tool==='optimize' && !item;
   const actionLabel=!walletReady?t('common.retry'):tokenBalance<price?t('ai.notEnoughTokens'):
-    tool==='snack'?t('sn.generate'):t(tool==='optimize'?'opt.generate':tool==='freeze'?'k.freeze':'k.generate')+' · '+priceLabel(price);
+    tool==='snack'?t('sn.generate'):t(tool==='recipe'?'recipe.generate':tool==='optimize'?'opt.generate':tool==='freeze'?'k.freeze':'k.generate')+' · '+priceLabel(price);
   const feedback=message?<Text accessibilityLiveRegion="polite" style={[s.body,{color:theme.danger}]}>{message}</Text>:null;
   const latest=tool && !item ? kitchen.items.find(o=>o.tool===tool) : undefined;
   const title=t(tool?'k.'+tool:'k.title');
@@ -208,7 +208,9 @@ export default function Kitchen() {
             onLog={log} onEdit={()=>show(tool)}/> : <>
           <View style={s.line}><GameBadge icon={tools[tool][0]} tone={tools[tool][1]} size={39}/>
             <Text style={[s.title,ink,{flex:1}]}>{title}</Text></View>
-          {item ? <>
+          {item?.result.recipe && tool==='recipe' ? <RecipeResult key={item.request_id}
+            dish={dishes[0]} recipe={item.result.recipe} tip={item.result.summary} onLog={log} onNew={()=>show('recipe')}/>
+          : item ? <>
             {item.result.stats && (
               <View style={[s.dish,box]}>
                 <Text style={[s.bold,ink]}>{item.result.stats.start} – {item.result.stats.end}</Text>
@@ -218,7 +220,6 @@ export default function Kitchen() {
               </View>
             )}
             <Text style={[s.body,ink]}>{item.result.summary}</Text>
-            {!!item.result.inventory.length && <Text style={[s.bold,accent]}>{item.result.inventory.join(' · ')}</Text>}
             {tool==='week' && <View style={[s.line,{justifyContent:'space-between'}]}>
               {[1,2,3,4,5,6,7].map(n=><Pressable key={n} accessibilityRole="button" accessibilityState={{selected:n===day}}
                 onPress={()=>setDay(n)} style={[s.tab,{backgroundColor:day===n?'#7043BD':theme.chipBackground}]}>
@@ -239,7 +240,8 @@ export default function Kitchen() {
               <Ionicons name="time-outline" color={accent.color} size={18}/>
               <Text style={[s.bold,accent,{flexShrink:1}]}>{t('k.latest')}</Text>
             </Pressable>}
-            {tool==='optimize' ? <>
+            {tool==='recipe' ? <RecipePhoto uri={photo?.uri} busy={busy} onPick={pick}/> :
+            tool==='optimize' ? <>
               <KitchenProgress consumed={days[6].calories} meal/>
               <MealDescription value={notes} onChange={setNotes} disabled={busy} onBusy={setVoiceBusy}/>
             </> : tool==='snack' ? <SnackQuest consumed={days[6].calories} onChange={setSnack} busy={busy}/> : <>
@@ -253,21 +255,13 @@ export default function Kitchen() {
                 <Text style={muted}>P {macroGoals.protein}g · C {macroGoals.carbs}g · F {macroGoals.fat}g</Text>
                 {tool==='report' && <Text style={[s.bold,accent]}>{days[0].date} – {days[6].date} · {logged.length}/7</Text>}
               </View>
-              {tool==='fridge' && <>
-                {photo && <Image source={{uri:photo.uri}} style={{height:170,borderRadius:16}}/>}
-                <View style={s.line}>{[true,false].map(camera=><Pressable key={String(camera)} disabled={busy} accessibilityRole="button"
-                  style={[s.pick,{backgroundColor:theme.chipBackground}]} onPress={()=>pick(camera)}>
-                  <Ionicons name={camera?'camera':'images'} size={20} color={theme.primary}/>
-                  <Text style={[s.bold,ink]}>{t(camera?'scanMeal.takePhoto':'scanMeal.pickImage')}</Text>
-                </Pressable>)}</View>
-              </>}
               {tool!=='report' && <TextInput editable={!busy} multiline maxLength={500} value={notes} onChangeText={setNotes}
-                placeholder={t(tool==='swap'?'k.required':'k.optional')} placeholderTextColor={theme.mutedText}
+                placeholder={t('k.optional')} placeholderTextColor={theme.mutedText}
                 style={[s.input,box,ink]}/>}
               <Text style={[s.note,muted]}>{t('k.privacy')}</Text>
             </>}
             </>}
-            {!mealForm && !(tool==='freeze' && !eligible) && button(actionLabel,run,busy||missing)}
+            {!mealForm && (tool!=='recipe'||!!photo) && !(tool==='freeze' && !eligible) && button(actionLabel,run,busy||missing)}
           </>}
           </>}
         </>}
@@ -301,5 +295,4 @@ const s=StyleSheet.create({
   white:{fontSize:16,fontWeight:'800',color:'white',textAlign:'center'},
   input:{minHeight:110,borderRadius:16,padding:14,borderWidth:1,fontSize:16,textAlignVertical:'top'},
   tab:{flex:1,alignItems:'center',justifyContent:'center',height:42,borderRadius:12},
-  pick:{flex:1,gap:4,alignItems:'center',borderRadius:15,padding:12},
 });
