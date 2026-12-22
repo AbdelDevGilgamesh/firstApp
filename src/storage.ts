@@ -301,6 +301,7 @@ export async function loadWaterLog(date: string): Promise<WaterLog> {
 
       if (parsedLog?.date === date && Array.isArray(parsedLog.entries)) {
         return {
+          recorded: true,
           date,
           entries: parsedLog.entries.filter(
             (entry) =>

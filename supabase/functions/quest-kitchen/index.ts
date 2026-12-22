@@ -1,3 +1,4 @@
+import {coachReport} from './coach.ts';
 import { makeDay, makeWeek, weekContext, WeekShortfall } from './plans.ts';
 import { dailyContext, englishText } from './day.ts';
 import { readRecipe, recipePrompt } from './recipe.ts';
@@ -54,7 +55,7 @@ If the notes do not describe food or constraints cannot be met, return {"unusabl
   recipe: recipePrompt,
   day: 'Build a full personalized one-day plan around the stated targets with breakfast, lunch and dinner, plus an optional snack.',
   week: 'Build a varied 7-day plan, with breakfast, lunch and dinner each day matching daily targets. Use compact text and realistic portions.',
-  report: 'Summarize only the supplied seven days. Mention logged days, averages over logged days, one pattern and two practical next steps. Missing days are unknown. Return no meals.',
+  report: 'Summarize only the supplied seven days. Mention logged days, averages over logged days, one practical action. Never infer patterns from fewer than three logs. Missing days are unknown. Return no meals.',
 };
 type Tool = keyof typeof tasks;
 const text = (value: unknown, limit: number) =>
@@ -272,6 +273,10 @@ export async function handle(req: Request) {
         return reply({error:'recipe_incomplete'},422);
       }
       return reply(await order(result));
+    }
+    if(tool==='report'&&input.coach){
+      const report=await coachReport(input,today,(data,prompt)=>generate('report',data,undefined,undefined,'',prompt));
+      return reply(await order({...report,stats}));
     }
     const other=tool as Exclude<Tool,'snack'|'optimize'|'recipe'>;
     const result=validate(other,await generate(other,context,photo));

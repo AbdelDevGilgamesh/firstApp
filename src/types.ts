@@ -107,6 +107,7 @@ export type WaterLogEntry = {
 };
 
 export type WaterLog = {
+  recorded?: boolean;
   date: string;
   entries: WaterLogEntry[];
 };

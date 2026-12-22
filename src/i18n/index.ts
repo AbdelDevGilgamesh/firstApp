@@ -103,7 +103,7 @@ const en: TranslationMap = {
   'wp.past': "Day passed",
   'wp.confirm': "This week stays in Saved weeks. Logged meals and earned rewards stay yours. A new week costs 20 tokens.",
   'wp.new': "Plan another week",
-  'k.report': "Weekly AI report",
+  'k.report': "Weekly coach",
   'k.freeze': "Streak freeze",
   'k.generate': "Generate",
   'k.optional': "Preferences, foods to avoid or ingredients on hand",

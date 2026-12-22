@@ -14,7 +14,7 @@ export type Recipe = {
 };
 export type Order = {
   request_id:string; tool:Tool; created_at:string; frozen?:string;
-  result:{week?:import('./weekly').WeekData; recipe?:Recipe; stats?:{start:string;end:string;count:number;average:number};summary:string; inventory:string[]; meals:Dish[]};
+  result:{coach?:import('./coach').Coaching;week?:import('./weekly').WeekData; recipe?:Recipe; stats?:{start:string;end:string;count:number;average:number};summary:string; inventory:string[]; meals:Dish[]};
 };
 export type KitchenHistory = {items:Order[]; frozen:string[]};
 export type Request = {tool:Tool; input:object; photo?:string};
