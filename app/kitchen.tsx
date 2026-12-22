@@ -1,6 +1,6 @@
 import { MealDescription } from '@/src/components/MealDescription';
 import { SnackChoices } from '@/src/components/SnackChoices';
-import { SnackQuest, rememberSnack, type SnackInput } from '@/src/components/SnackQuest';
+import { KitchenProgress, SnackQuest, rememberSnack, type SnackInput } from '@/src/components/SnackQuest';
 import { useAppDialog } from '@/src/context/AppDialogContext';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -44,7 +44,6 @@ export default function Kitchen() {
   const {freeze}=useLocalSearchParams<{freeze?:string}>();
   const [tool,setTool]=useState<Tool|null>(freeze==='1'?'freeze':null);
   const [snack,setSnack]=useState<SnackInput>();
-  const mealDraft=useRef<SnackInput|undefined>(undefined);
   const [voiceBusy,setVoiceBusy]=useState(false);
   const [notes,setNotes]=useState('');
   const [photo,setPhoto]=useState<{uri:string;base64:string}>();
@@ -70,15 +69,12 @@ export default function Kitchen() {
   const priceLabel=(n:number)=>n===1?t('meal.saveCost'):t('today.tokens',{count:n});
   const price=tool?prices[tool]:0;
   const personalized=tool==='snack'||tool==='optimize';
-  const missing=personalized?(!snack||voiceBusy||(tool==='optimize'&&!notes.trim())):tool==='freeze'?!eligible:tool==='fridge'?!photo:tool==='report'?!logged.length:
+  const missing=tool==='snack'?!snack:tool==='optimize'?(voiceBusy||!notes.trim()):tool==='freeze'?!eligible:tool==='fridge'?!photo:tool==='report'?!logged.length:
     tool==='swap'&&!notes.trim();
   const dishes=item?.result.meals.filter(m=>m.day===day)??[];
   const total=dishes.reduce((n,d)=>n+d.calories,0);
   const show=(next:Tool|null,result?:Order)=>{
-    if(next!=='optimize'||tool!=='optimize'){
-      setNotes('');
-      mealDraft.current=undefined;
-    } else if(snack) mealDraft.current=snack;
+    if(next!=='optimize'||tool!=='optimize')setNotes('');
     setVoiceBusy(false);setSnack(undefined);setTool(next);setItem(result);setDay(1);setPhoto(undefined);setMessage('');
     scroll.current?.scrollTo({y:0,animated:false});
   };
@@ -114,9 +110,8 @@ export default function Kitchen() {
       const input=tool==='freeze'?{}:{
         language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
         targets:{calories:dailyGoal,...macroGoals},
-        ...(personalized && snack ? {preferences:tool==='optimize'
-          ? {likes:snack.likes,avoid:snack.avoid,tastes:snack.tastes,mealKcal:snack.snackKcal}
-          : snack, remaining:{
+        ...(tool==='snack' && snack ? {preferences:snack} : {}),
+        ...(personalized ? {remaining:{
           calories:dailyGoal-days[6].calories, protein:macroGoals.protein-days[6].protein,
           carbs:macroGoals.carbs-days[6].carbs, fat:macroGoals.fat-days[6].fat,
         }}:{}),
@@ -124,7 +119,7 @@ export default function Kitchen() {
       };
       const result=await order({tool,input,photo:photo?.base64});
       if(!result)throw Error();
-      if(personalized && snack) await rememberSnack(snack,tool==='optimize');
+      if(tool==='snack' && snack) await rememberSnack(snack);
       show(tool,tool==='freeze'?undefined:result);
     } catch (error) {
       if (error instanceof SnackSuggestionError) { setMessage(t(error.key)); return; }
@@ -244,9 +239,10 @@ export default function Kitchen() {
               <Ionicons name="time-outline" color={accent.color} size={18}/>
               <Text style={[s.bold,accent,{flexShrink:1}]}>{t('k.latest')}</Text>
             </Pressable>}
-            {personalized ? <SnackQuest draft={mealDraft.current} meal={tool==='optimize'} consumed={days[6].calories} onChange={setSnack} busy={busy||voiceBusy}>
-              {tool==='optimize' && <MealDescription value={notes} onChange={setNotes} disabled={busy} onBusy={setVoiceBusy}/>}
-            </SnackQuest> : <>
+            {tool==='optimize' ? <>
+              <KitchenProgress consumed={days[6].calories} meal/>
+              <MealDescription value={notes} onChange={setNotes} disabled={busy} onBusy={setVoiceBusy}/>
+            </> : tool==='snack' ? <SnackQuest consumed={days[6].calories} onChange={setSnack} busy={busy}/> : <>
             <Text style={[s.body,muted]}>{t('k.hint.'+tool)}</Text>
             {tool==='freeze'?<View style={[s.dish,box]}>
               <Text style={[s.bold,ink]}>{yesterday}</Text>
