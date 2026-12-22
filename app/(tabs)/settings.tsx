@@ -947,7 +947,11 @@ export default function SettingsScreen() {
     }
 
     return (
-      <Screen scroll={false}>
+      <Screen scroll={false} edges={{
+        top: 'additive', left: 'additive', right: 'additive',
+        // Only standalone setup lacks the tab bar's bottom inset.
+        bottom: onboarding ? 'additive' : 'off',
+      }}>
         <ScrollView key={nutritionProfileStep} style={{ flex: 1 }} showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.stageContent}>
           <View style={styles.stageBanner}>

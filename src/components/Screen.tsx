@@ -1,15 +1,16 @@
 import { PropsWithChildren } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type SafeAreaViewProps } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '@/src/theme/appTheme';
 
 type ScreenProps = PropsWithChildren<{
   scroll?: boolean;
+  edges?: SafeAreaViewProps['edges'];
   tint?: string;
 }>;
 
-export function Screen({ children, scroll = true, tint }: ScreenProps) {
+export function Screen({ children, scroll = true, edges = ['top'], tint }: ScreenProps) {
   const theme = useAppTheme();
 
   const backdrop = tint ? (
@@ -24,7 +25,7 @@ export function Screen({ children, scroll = true, tint }: ScreenProps) {
 
   if (!scroll) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={edges}>
         {backdrop}
         <View style={[styles.content, { paddingHorizontal }]}>
           {children}
@@ -34,7 +35,7 @@ export function Screen({ children, scroll = true, tint }: ScreenProps) {
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={edges}>
       {backdrop}
       <ScrollView
         showsVerticalScrollIndicator={false}
