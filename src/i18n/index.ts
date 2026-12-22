@@ -13,6 +13,18 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'sn.taste': "What sounds good?",
+  'sn.sweet': "Sweet",
+  'sn.savory': "Savory",
+  'sn.crunchy': "Crunchy",
+  'sn.creamy': "Creamy",
+  'sn.likes': "Foods you like",
+  'sn.example': "Yogurt, berries, oats",
+  'sn.avoid': "Foods to avoid",
+  'sn.avoidExample': "Peanuts, dairy…",
+  'sn.target': "Snack calories",
+  'sn.auto': "Auto",
+  'sn.privacy': "AI uses your profile, today’s totals and choices. Preferences stay on this device after generation. Check allergens.",
   'k.average': 'Average per logged day',
   'k.title': "Quest kitchen",
   'k.intro': "One tap to explore. Pay only for results.",
@@ -567,6 +579,18 @@ const en: TranslationMap = {
 };
 
 const fr: TranslationMap = {
+  'sn.taste': "Une envie ?",
+  'sn.sweet': "Sucré",
+  'sn.savory': "Salé",
+  'sn.crunchy': "Croquant",
+  'sn.creamy': "Crémeux",
+  'sn.likes': "Aliments préférés",
+  'sn.example': "Yaourt, fruits rouges, avoine",
+  'sn.avoid': "Aliments à éviter",
+  'sn.avoidExample': "Arachides, lait…",
+  'sn.target': "Calories de la collation",
+  'sn.auto': "Auto",
+  'sn.privacy': "L’IA utilise votre profil, vos totaux et vos choix. Préférences mémorisées sur cet appareil après génération. Vérifiez les allergènes.",
   'k.average': 'Moyenne par jour enregistré',
   'k.title': "Cuisine Quête",
   'k.intro': "Explorez gratuitement. Seuls les résultats coûtent des jetons.",
@@ -873,6 +897,18 @@ const fr: TranslationMap = {
 };
 
 const es: TranslationMap = {
+  'sn.taste': "¿Qué te apetece?",
+  'sn.sweet': "Dulce",
+  'sn.savory': "Salado",
+  'sn.crunchy': "Crujiente",
+  'sn.creamy': "Cremoso",
+  'sn.likes': "Alimentos favoritos",
+  'sn.example': "Yogur, fruta, avena",
+  'sn.avoid': "Alimentos a evitar",
+  'sn.avoidExample': "Cacahuetes, lácteos…",
+  'sn.target': "Calorías del tentempié",
+  'sn.auto': "Auto",
+  'sn.privacy': "La IA usa tu perfil, totales y preferencias. Se guardan en el dispositivo al generar. Revisa alérgenos.",
   'k.average': 'Media por día registrado',
   'k.title': "Cocina Quest",
   'k.intro': "Explora gratis. Paga solo por resultados.",
@@ -1162,6 +1198,18 @@ const es: TranslationMap = {
 };
 
 const ar: TranslationMap = {
+  'sn.taste': "ماذا تفضّل؟",
+  'sn.sweet': "حلو",
+  'sn.savory': "مالح",
+  'sn.crunchy': "مقرمش",
+  'sn.creamy': "كريمي",
+  'sn.likes': "أطعمة تحبها",
+  'sn.example': "زبادي، توت، شوفان",
+  'sn.avoid': "أطعمة لتجنبها",
+  'sn.avoidExample': "فول سوداني، حليب…",
+  'sn.target': "سعرات الوجبة الخفيفة",
+  'sn.auto': "تلقائي",
+  'sn.privacy': "يستخدم الذكاء الاصطناعي ملفك وإجمالي اليوم وخياراتك. تُحفظ التفضيلات على الجهاز بعد الإنشاء. تحقق من مسببات الحساسية.",
   'k.average': 'المتوسط لكل يوم مسجّل',
   'k.title': "مطبخ المغامرة",
   'k.intro': "تصفّح مجانًا وادفع مقابل النتائج فقط.",
@@ -1451,6 +1499,18 @@ const ar: TranslationMap = {
 };
 
 const zh: TranslationMap = {
+  'sn.taste': "想吃什么？",
+  'sn.sweet': "甜味",
+  'sn.savory': "咸香",
+  'sn.crunchy': "香脆",
+  'sn.creamy': "绵滑",
+  'sn.likes': "喜欢的食物",
+  'sn.example': "酸奶、浆果、燕麦",
+  'sn.avoid': "忌口",
+  'sn.avoidExample': "花生、乳制品…",
+  'sn.target': "加餐热量",
+  'sn.auto': "自动",
+  'sn.privacy': "AI使用个人资料、今日总量和偏好。生成后偏好保存在此设备。请检查过敏原。",
   'k.average': '每个记录日的平均值',
   'k.title': "冒险厨房",
   'k.intro': "免费浏览，获得结果才扣币。",
@@ -1740,6 +1800,18 @@ const zh: TranslationMap = {
 };
 
 const pt: TranslationMap = {
+  'sn.taste': "O que prefere?",
+  'sn.sweet': "Doce",
+  'sn.savory': "Salgado",
+  'sn.crunchy': "Crocante",
+  'sn.creamy': "Cremoso",
+  'sn.likes': "Alimentos favoritos",
+  'sn.example': "Iogurte, frutas, aveia",
+  'sn.avoid': "Alimentos a evitar",
+  'sn.avoidExample': "Amendoim, leite…",
+  'sn.target': "Calorias do lanche",
+  'sn.auto': "Auto",
+  'sn.privacy': "A IA usa perfil, totais e escolhas. Preferências salvas no dispositivo após gerar. Confira alérgenos.",
   'k.average': 'Média por dia registrado',
   'k.title': "Cozinha Quest",
   'k.intro': "Explore grátis. Só paga pelos resultados.",
@@ -2029,6 +2101,18 @@ const pt: TranslationMap = {
 };
 
 const de: TranslationMap = {
+  'sn.taste': "Worauf hast du Lust?",
+  'sn.sweet': "Süß",
+  'sn.savory': "Herzhaft",
+  'sn.crunchy': "Knusprig",
+  'sn.creamy': "Cremig",
+  'sn.likes': "Lieblingszutaten",
+  'sn.example': "Joghurt, Beeren, Hafer",
+  'sn.avoid': "Bitte vermeiden",
+  'sn.avoidExample': "Erdnüsse, Milch…",
+  'sn.target': "Snack-Kalorien",
+  'sn.auto': "Auto",
+  'sn.privacy': "KI nutzt Profil, Tageswerte und Auswahl. Vorlieben werden danach lokal gespeichert. Allergene prüfen.",
   'k.average': 'Schnitt pro erfasstem Tag',
   'k.title': "Quest-Küche",
   'k.intro': "Stöbere kostenlos. Nur Ergebnisse kosten Tokens.",

@@ -6,7 +6,15 @@ const headers = {
 };
 const reply = (value: unknown, status = 200) => Response.json(value, { headers, status });
 const tasks = {
-  snack: 'Suggest one practical snack, considering remaining macros and preferences.',
+  snack: `Suggest exactly one practical snack. Treat preferences.avoid as mandatory food exclusions,
+including related ingredients, translations and derivatives. Respect the user's nutrition style,
+goal and any dietary restrictions in notes. Never let likes override exclusions.
+Include a compatible favorite from preferences.likes where possible and match preferences.tastes.
+If preferences.snackKcal is set, aim within 10 percent of it using realistic portions.
+Otherwise pick an appropriate portion considering remaining calories and macros.
+Do not recommend skipping meals if a goal was exceeded. Explain the fit in one short sentence
+without repeating excluded foods. List specific ingredients and amounts in portion.
+If these constraints cannot be met return {"unusable":true}.`,
   optimize: 'Improve the described meal for the goal. Show the revised portions and explain what changed.',
   swap: 'Replace the named food in its stated use. Give two different alternatives with equivalent portions and explain tradeoffs.',
   fridge: 'Identify only visible foods. List them in inventory. Give two recipes using those foods and simple pantry staples. If no usable foods are visible, return {"unusable":true}.',
@@ -62,6 +70,19 @@ For report meals is an empty array. No Markdown.`;
   return validate(tool, JSON.parse(candidate.content.parts.filter((p:any)=>!p.thought).map((p:any)=>p.text).join('')));
 }
 
+// Extra literal check for user-specified foods. This cannot certify allergen safety.
+export function checkSnack(dish: {name:string;portion:string;calories:number}, prefs?: {snackKcal?:number;avoid?:string}) {
+  const target = prefs?.snackKcal;
+  if (target != null && (!Number.isInteger(target) || target<=0 ||
+      Math.abs(dish.calories-target)>Math.ceil(target*0.1))) throw Error('target');
+  const normalize = (s:string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const words = ' '+normalize(dish.name+' '+dish.portion)+' ';
+  for (const part of (prefs?.avoid ?? '').split(/[,;،、，\n]+/)) {
+    const food = normalize(part);
+    if (food && (words.includes(' '+food+' ') || words.includes(' '+food+'s '))) throw Error('excluded');
+  }
+}
+
 export async function handle(req: Request) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers });
   if (req.method !== 'POST') return reply({error:'method'},405);
@@ -106,6 +127,7 @@ export async function handle(req: Request) {
     if (check.item) return reply(check);
     if (!check.ready || tool === 'freeze') throw Error('order');
     const result = await generate(tool as Tool,context,photo);
+    if (tool === 'snack') checkSnack(result.meals[0],input?.preferences);
     return reply(await order({...result,stats}));
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';

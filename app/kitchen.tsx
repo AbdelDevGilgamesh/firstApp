@@ -1,3 +1,4 @@
+import { SnackQuest, rememberSnack, type SnackInput } from '@/src/components/SnackQuest';
 import { useAppDialog } from '@/src/context/AppDialogContext';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -35,6 +36,7 @@ export default function Kitchen() {
   const {entries,addFood,dailyGoal,macroGoals}=useCalories();
   const {freeze}=useLocalSearchParams<{freeze?:string}>();
   const [tool,setTool]=useState<Tool|null>(freeze==='1'?'freeze':null);
+  const [snack,setSnack]=useState<SnackInput>();
   const [notes,setNotes]=useState('');
   const [photo,setPhoto]=useState<{uri:string;base64:string}>();
   const [item,setItem]=useState<Order>();
@@ -58,12 +60,12 @@ export default function Kitchen() {
   const logged=days.filter(d=>d.count);
   const priceLabel=(n:number)=>n===1?t('meal.saveCost'):t('today.tokens',{count:n});
   const price=tool?prices[tool]:0;
-  const missing=tool==='freeze'?!eligible:tool==='fridge'?!photo:tool==='report'?!logged.length:
+  const missing=tool==='snack'?!snack:tool==='freeze'?!eligible:tool==='fridge'?!photo:tool==='report'?!logged.length:
     (tool==='swap'||tool==='optimize')&&!notes.trim();
   const dishes=item?.result.meals.filter(m=>m.day===day)??[];
   const total=dishes.reduce((n,d)=>n+d.calories,0);
   const show=(next:Tool|null,result?:Order)=>{
-    setTool(next);setItem(result);setDay(1);setNotes('');setPhoto(undefined);setMessage('');
+    setSnack(undefined);setTool(next);setItem(result);setDay(1);setNotes('');setPhoto(undefined);setMessage('');
     scroll.current?.scrollTo({y:0,animated:false});
   };
   function back(){
@@ -98,10 +100,15 @@ export default function Kitchen() {
       const input=tool==='freeze'?{}:{
         language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
         targets:{calories:dailyGoal,...macroGoals},
+        ...(tool==='snack' && snack ? {preferences:snack, remaining:{
+          calories:dailyGoal-days[6].calories, protein:macroGoals.protein-days[6].protein,
+          carbs:macroGoals.carbs-days[6].carbs, fat:macroGoals.fat-days[6].fat,
+        }}:{}),
         ...(tool==='report'?{days}:tool==='snack'||tool==='optimize'?{consumedToday:days[6]}:{}),
       };
       const result=await order({tool,input,photo:photo?.base64});
       if(!result)throw Error();
+      if(tool==='snack' && snack) await rememberSnack(snack);
       show(tool,tool==='freeze'?undefined:result);
     } catch {
       setMessage(t('k.error'));
@@ -117,7 +124,7 @@ export default function Kitchen() {
         lock.current=true;
         try{
           const {name,calories,protein,carbs,fat}=dish;
-          await addFood({name,calories,protein,carbs,fat,quantity:dish.portion,source:'meal'});
+          await addFood({name,calories,protein,carbs,fat,quantity:dish.portion,source:'meal',...(tool==='snack'?{mealLabel:'Snack'}:{})});
           router.replace('/');
         }catch{setMessage(t('k.logError'));}
         finally{lock.current=false;}
@@ -192,12 +199,21 @@ export default function Kitchen() {
               <Text style={[s.heading,ink]}>{d.name}</Text>
               <Text style={[s.body,muted]}>{d.portion}</Text>
               <Text style={[s.bold,accent]}>{d.calories} kcal · P {d.protein}g · C {d.carbs}g · F {d.fat}g</Text>
-              <Pressable accessibilityRole="button" style={{paddingVertical:9}} onPress={()=>log(d)}>
-                <Text style={[s.bold,{color:theme.primary}]}>＋ {t('meal.addToday')}</Text></Pressable>
+              {tool==='snack' ? <>
+                <View style={{borderTopWidth:1,borderColor:theme.cardBorder,paddingVertical:6,gap:4}}>
+                  <Text style={[s.bold,ink]}>{t('today.title')} · {days[6].calories} → {days[6].calories+d.calories} kcal</Text>
+                  <Text style={muted}>{t('settings.dailyCalories')} · {dailyGoal} kcal</Text>
+                </View>
+                {button(t('meal.addToday')+' · +'+d.calories+' kcal',()=>log(d))}
+              </> : <Pressable accessibilityRole="button" style={{paddingVertical:9}} onPress={()=>log(d)}>
+                <Text style={[s.bold,{color:theme.primary}]}>＋ {t('meal.addToday')}</Text></Pressable>}
             </View>)}
             <Text style={muted}>{t('k.caution')}</Text>
-            {button(t('common.done'),back)}
+            {tool==='snack' ? <Pressable accessibilityRole="button" onPress={back} style={{padding:12}}>
+              <Text style={[s.bold,muted,{textAlign:'center'}]}>{t('common.done')}</Text>
+            </Pressable> : button(t('common.done'),back)}
           </> : <>
+            {tool==='snack' ? <SnackQuest consumed={days[6].calories} onChange={setSnack} busy={busy}/> : <>
             <Text style={[s.body,muted]}>{t('k.hint.'+tool)}</Text>
             {tool==='freeze'?<View style={[s.dish,box]}>
               <Text style={[s.bold,ink]}>{yesterday}</Text>
@@ -207,7 +223,6 @@ export default function Kitchen() {
                 <Text style={[s.bold,ink]}>{t('settings.dailyCalories')} · {dailyGoal} kcal</Text>
                 <Text style={muted}>P {macroGoals.protein}g · C {macroGoals.carbs}g · F {macroGoals.fat}g</Text>
                 {tool==='report' && <Text style={[s.bold,accent]}>{days[0].date} – {days[6].date} · {logged.length}/7</Text>}
-                {tool==='snack' && <Text style={[s.bold,accent]}>{t('today.title')} · {days[6].calories} kcal</Text>}
               </View>
               {tool==='fridge' && <>
                 {photo && <Image source={{uri:photo.uri}} style={{height:170,borderRadius:16}}/>}
@@ -221,6 +236,7 @@ export default function Kitchen() {
                 placeholder={t(tool==='swap'||tool==='optimize'?'k.required':'k.optional')} placeholderTextColor={theme.mutedText}
                 style={[s.input,box,ink]}/>}
               <Text style={[s.note,muted]}>{t('k.privacy')}</Text>
+            </>}
             </>}
             {!(tool==='freeze' && !eligible) && button(!walletReady?t('common.retry'):tokenBalance<price?t('ai.notEnoughTokens'):
               t(tool==='freeze'?'k.freeze':'k.generate')+' · '+priceLabel(price),run,busy||missing)}
