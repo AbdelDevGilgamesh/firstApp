@@ -1,3 +1,5 @@
+import {VideoRecipeInput} from '@/src/components/VideoRecipeInput';
+import {youtubeID,videoPrice,type Clip,type RecipeMode} from '@/src/services/recipeVideo';
 import { WeeklyCoach } from '@/src/components/WeeklyCoach';
 import { coachInput } from '@/src/services/coach';
 import { WeeklySetup, WeeklyResults } from '@/src/components/WeeklyQuest';
@@ -53,6 +55,10 @@ export default function Kitchen() {
   const [week,setWeek]=useState<WeekSetup>();
   const [voiceBusy,setVoiceBusy]=useState(false);
   const [notes,setNotes]=useState('');
+  const [mode,setMode]=useState<RecipeMode>('photo');
+  const [clip,setClip]=useState<Clip>();
+  const [link,setLink]=useState('');
+  const youtube=mode==='youtube'?youtubeID(link):undefined;
   const [photo,setPhoto]=useState<{uri:string;base64:string}>();
   const [item,setItem]=useState<Order>();
   const [day,setDay]=useState(1);
@@ -78,14 +84,16 @@ export default function Kitchen() {
   const eligible=!!days[4].count && !days[5].count && !protectedDay;
   const logged=days.filter(d=>d.count);
   const priceLabel=(n:number)=>n===1?t('meal.saveCost'):t('today.tokens',{count:n});
-  const price=tool?prices[tool]:0;
+  const price=tool==='recipe'&&mode!=='photo'?(mode==='youtube'?15:videoPrice(clip?.seconds??0)):tool?prices[tool]:0;
+  const hasSource=mode==='clip'?!!clip:mode==='youtube'?!!youtube:!!photo;
   const personalized=tool==='snack'||tool==='optimize';
-  const missing=tool==='week'?(!week||voiceBusy):tool==='day'?(voiceBusy||!plan.slots.length||(plan.remainingOnly&&days[6].calories>=dailyGoal)):tool==='snack'?!snack:tool==='optimize'?(voiceBusy||!notes.trim()):tool==='freeze'?!eligible:tool==='recipe'?!photo:tool==='report'&&!logged.length;
+  const missing=tool==='week'?(!week||voiceBusy):tool==='day'?(voiceBusy||!plan.slots.length||(plan.remainingOnly&&days[6].calories>=dailyGoal)):tool==='snack'?!snack:tool==='optimize'?(voiceBusy||!notes.trim()):tool==='freeze'?!eligible:tool==='recipe'?!hasSource:tool==='report'&&!logged.length;
   const dishes=item?.result.meals.filter(m=>m.day===day)??[];
   const total=dishes.reduce((n,d)=>n+d.calories,0);
   const show=(next:Tool|null,result?:Order)=>{
     if(next!=='optimize'||tool!=='optimize')setNotes('');
     if(next==='day'&&tool!=='day')setPlan(initialPlan(labels));
+    setClip(undefined);setLink('');setMode('photo');
     setVoiceBusy(false);setSnack(undefined);setTool(next);setItem(result);setDay(1);setPhoto(undefined);setMessage('');
     scroll.current?.scrollTo({y:0,animated:false});
   };
@@ -128,7 +136,7 @@ export default function Kitchen() {
     lock.current=true;setBusy(true);setMessage('');
     try {
       const profile=tool==='recipe'?null:await loadNutritionProfile();
-      const input=tool==='freeze'?{}:tool==='recipe'?{language}:{
+      const input=tool==='freeze'?{}:tool==='recipe'?{language,youtube}:{
         language:tool==='day'||tool==='week'?'en':language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
         targets:{calories:dailyGoal,...macroGoals},
         ...(tool==='snack' && snack ? {preferences:snack} : {}),
@@ -140,7 +148,7 @@ export default function Kitchen() {
         }}:{}),
         ...(tool==='report'?{days,coach:await coachInput(entries,days[0].date,waterIntakeUnlocked?waterGoalGlasses*250:0)}:tool==='snack'||tool==='optimize'?{consumedToday:days[6]}:{}),
       };
-      const result=await order({tool,input,photo:tool==='recipe'?photo?.base64:undefined});
+      const result=await order({tool,input,clip:tool==='recipe'&&mode==='clip'?clip:undefined,photo:tool==='recipe'&&mode==='photo'?photo?.base64:undefined});
       if(!result)throw Error();
       if(tool==='snack' && snack) await rememberSnack(snack);
       show(tool,tool==='freeze'?undefined:result);
@@ -264,14 +272,19 @@ export default function Kitchen() {
             <Text style={muted}>{t('k.caution')}</Text>
             {button(t('common.done'),back)}
           </> : <>
-            {latest && (tool!=='week'||!latest.result.week) && <Pressable accessibilityRole="button" disabled={busy||voiceBusy} style={s.latest} onPress={()=>show(tool,latest)}>
+            {latest && tool!=='recipe' && (tool!=='week'||!latest.result.week) && <Pressable accessibilityRole="button" disabled={busy||voiceBusy} style={s.latest} onPress={()=>show(tool,latest)}>
               <Ionicons name="time-outline" color={accent.color} size={18}/>
               <Text style={[s.bold,accent,{flexShrink:1}]}>{t('k.latest')}</Text>
             </Pressable>}
             {tool==='week'?<WeeklySetup busy={busy} onBusy={setVoiceBusy} update={changeWeek} onOpen={result=>show('week',result)}/> :
             tool==='day' ? <DailyQuest plan={plan} labels={labels} update={v=>{setPlan(v);setMessage('');}} used={days[6]}
               goal={{calories:dailyGoal,...macroGoals}} busy={busy} onBusy={setVoiceBusy}/> :
-            tool==='recipe' ? <RecipePhoto uri={photo?.uri} busy={busy} onPick={pick}/> :
+            tool==='recipe' ? <>
+              <VideoRecipeInput mode={mode} change={next=>{setMode(next);setMessage('');}}
+                clip={clip} onClip={v=>{setClip(v);setMessage('');}} link={link} onLink={v=>{setLink(v);setMessage('');}}
+                busy={busy} onOpen={saved=>show('recipe',saved)}/>
+              {mode==='photo'&&<RecipePhoto uri={photo?.uri} busy={busy} onPick={pick}/>}
+            </> :
             tool==='optimize' ? <>
               <KitchenProgress consumed={days[6].calories} meal/>
               <MealDescription value={notes} onChange={setNotes} disabled={busy} onBusy={setVoiceBusy}/>
@@ -282,7 +295,7 @@ export default function Kitchen() {
               <Text style={[s.body,accent]}>{t(protectedDay?'k.protected':eligible?'k.available':'k.unavailable')}</Text>
             </View>
             </>}
-            {!mealForm && (tool!=='recipe'||!!photo) && !(tool==='freeze' && !eligible) && button(actionLabel,run,busy||missing)}
+            {!mealForm && (tool!=='recipe'||hasSource) && !(tool==='freeze' && !eligible) && button(actionLabel,run,busy||missing)}
           </>}
           </>}
         </>}

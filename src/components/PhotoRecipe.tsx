@@ -1,3 +1,4 @@
+import {clock} from '@/src/services/recipeVideo';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -90,9 +91,9 @@ export function RecipeResult({dish,recipe,tip,onLog,onNew}:ResultProps) {
         <Text style={s.title}>{dish.name}</Text>
         <View style={s.row}>
           <Ionicons name="time-outline" size={17} color="white"/>
-          <Text style={[s.subtitle,{flexShrink:1}]}>{minutes(total)} · {t('recipe.one')}</Text>
+          <Text style={[s.subtitle,{flexShrink:1}]}>{minutes(total)} · {recipe.servings?recipe.servings+' serving'+(recipe.servings===1?'':'s'):t('recipe.one')}</Text>
         </View>
-        <Text style={s.subtitle}>≈ {dish.calories} kcal</Text>
+        <Text style={s.subtitle}>≈ {dish.calories} kcal{recipe.source?' per serving':''}</Text>
       </View>
     </View>
     <View style={s.times}>
@@ -103,14 +104,15 @@ export function RecipeResult({dish,recipe,tip,onLog,onNew}:ResultProps) {
     </View>
     <View>
       <Text accessibilityRole="header" style={[s.heading,ink]}>{t('meal.ingredients')}</Text>
-      <Text style={[s.note,muted]}>{t('recipe.estimate')}</Text>
-      {ingredients.map(({name,amount,visible},i)=>{
+      <Text style={[s.note,muted]}>{recipe.source?'Full recipe quantities. Check estimated amounts and allergens.':t('recipe.estimate')}</Text>
+      {ingredients.map(({name,amount,visible,estimated},i)=>{
         const key='i'+i,done=checked.has(key);
         return <Pressable key={key} accessibilityRole="checkbox" aria-checked={done}
           onPress={()=>toggle(key)} style={[s.row,s.ingredient,{borderColor:theme.cardBorder}]}>
           <Ionicons name={done?'checkmark-circle':'ellipse-outline'} size={22} color={done?theme.primary:theme.mutedText}/>
           <View style={{flex:1}}>
             <Text style={[s.body,done?s.strike:null,done?muted:ink]}>{name}</Text>
+            {estimated&&<Text style={[s.note,{color:accent}]}>Estimated amount</Text>}
             {!visible && <Text style={[s.note,{color:accent}]}>{t('recipe.suggested')}</Text>}
           </View>
           <Text style={[s.bold,ink,{maxWidth:'40%',textAlign:'right'}]}>{amount}</Text>
@@ -126,7 +128,7 @@ export function RecipeResult({dish,recipe,tip,onLog,onNew}:ResultProps) {
       <View style={[s.track,{backgroundColor:theme.chipBackground}]}>
         <View style={{backgroundColor:ready?theme.primary:accent,width:`${100*completed/steps.length}%`,height:7}}/>
       </View>
-      {steps.map(({instruction,minutes:duration},i)=>{
+      {steps.map(({instruction,minutes:duration,seconds},i)=>{
         const key='s'+i,done=checked.has(key);
         return <Pressable key={key} accessibilityRole="checkbox" aria-checked={done}
           onPress={()=>toggle(key)} style={s.step}>
@@ -138,6 +140,7 @@ export function RecipeResult({dish,recipe,tip,onLog,onNew}:ResultProps) {
             <View style={s.row}>
               <Ionicons name="timer-outline" size={16} color={accent}/>
               <Text style={[s.bold,{color:accent}]}>{minutes(duration)}</Text>
+              {seconds!=null&&<Text style={[s.note,muted]}>· Video {clock(seconds)}</Text>}
             </View>
           </View>
         </Pressable>;
@@ -153,9 +156,10 @@ export function RecipeResult({dish,recipe,tip,onLog,onNew}:ResultProps) {
     <Pressable accessibilityRole="button" onPress={()=>onLog(dish)} style={({pressed})=>[s.pick,s.action,pressed && {opacity:0.75}]}>
       <Text style={[s.bold,{color:'white',flexShrink:1,textAlign:'center'}]}>{t('meal.addToday')} · +{dish.calories} kcal</Text>
     </Pressable>
+    {recipe.source&&<Text style={[s.note,muted,{textAlign:'center'}]}>Saved to your recipes · Nutrition per serving</Text>}
     <Pressable accessibilityRole="button" onPress={onNew} style={s.pick}>
       <Ionicons name="camera" size={20} color={accent}/>
-      <Text style={[s.bold,{color:accent}]}>{t('recipe.new')}</Text>
+      <Text style={[s.bold,{color:accent}]}>{recipe.source?'Create another recipe':t('recipe.new')}</Text>
     </Pressable>
   </>;
 }

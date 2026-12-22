@@ -1,3 +1,4 @@
+import {uploadInput,videoPrompt,videoResult,withClip} from './video.ts';
 import {coachReport} from './coach.ts';
 import { makeDay, makeWeek, weekContext, WeekShortfall } from './plans.ts';
 import { dailyContext, englishText } from './day.ts';
@@ -6,7 +7,7 @@ import { checkChoices, type RecentSnack } from './snacks.ts';
 // Only service-side code can finalize a paid result.
 const headers = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-clip-seconds, x-clip-bytes, x-clip-profile, x-clip-id, x-clip-today',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const reply = (value: unknown, status = 200) => Response.json(value, { headers, status });
@@ -98,13 +99,14 @@ function validate(tool: Exclude<Tool,'snack'|'optimize'|'recipe'>, raw: any) {
   return { summary: raw.summary, inventory:[], meals };
 }
 
-async function generate(tool: Tool, context: string, photo?: string, target?: number, retry = '', customPrompt?:string) {
+async function generate(tool: Tool, context: string, photo?: string, target?: number, retry = '', customPrompt?:string, videoPart?:unknown) {
   const key = Deno.env.get('GEMINI_API_KEY');
   if (!key) throw Error('provider');
   const visionModel = Deno.env.get('GEMINI_VISION_MODELS')?.split(',')[0]?.trim() ||
     Deno.env.get('GEMINI_VISION_MODEL') || 'gemini-3.5-flash';
-  const model = (photo ? visionModel : Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite').replace(/^models\//,'');
+  const model = (photo||videoPart ? visionModel : Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite').replace(/^models\//,'');
   const parts: unknown[] = [{text: context}];
+  if(videoPart)parts.unshift(videoPart);
   if (photo) parts.push({inlineData:{mimeType:'image/jpeg',data:photo}});
   const portionFormat = tool === 'snack' || tool==='optimize'
     ? '"ingredients":[{"name":"ingredient without amounts","english":"plain English food name","grams":50}],"preparation":"brief method without quantities"'
@@ -124,7 +126,7 @@ Return separate alternatives, each close to ${target} kcal, using realistic ingr
 Use ingredients instead of portion. Include every ingredient with numeric weight in grams.
 Give honest calorie and macro estimates for the listed weights. Do not mention weights or calories in names or summary.` : '') + (retry ? `\nPrevious set failed validation (${retry}). Correct that issue. Return five fresh candidates with complete ingredients, preparation steps and consistent macros.` : ''));
   const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent', {
-    method:'POST', signal:AbortSignal.timeout(tool==='week'&&customPrompt?38000:85000),
+    method:'POST', signal:AbortSignal.timeout(videoPart?57000:tool==='week'&&customPrompt?38000:85000),
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
     body:JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts}],
       generationConfig:{responseMimeType:'application/json',temperature:0.45,maxOutputTokens:tool==='week'?10000:4096}}),
@@ -158,17 +160,23 @@ export async function handle(req: Request) {
     const user = await fetch(url+'/auth/v1/user',{headers:{authorization,apikey:service}});
     if (!user.ok) return reply({error:'auth'},401);
     const actor = (await user.json()).id;
-    const {profile,id,tool,today,input,photo} = await req.json();
+    const binary=req.headers.get('content-type')?.startsWith('video/');
+    const clip=binary?uploadInput(req):undefined;
+    const {profile,id,tool,today,input,photo} = binary?
+      {profile:req.headers.get('x-clip-profile'),id:req.headers.get('x-clip-id'),tool:'recipe',today:req.headers.get('x-clip-today'),input:{}}:await req.json();
+    const youtube=input?.youtube;
+    if(youtube!==undefined&&(tool!=='recipe'||typeof youtube!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(youtube)||photo))return reply({error:'video_link'},400);
+    const billingTool=clip?(clip.seconds<=60?'recipe_short':'recipe_long'):youtube?'recipe_youtube':tool;
     const context = JSON.stringify(tool==='day'?{...input,language:'en'}:input ?? {});
     if (!actor || !profile || !id || typeof tool !== 'string' || context.length > 6000
       || (tool !== 'freeze' && !Object.hasOwn(tasks,tool))
-      || (tool === 'recipe' && (!text(photo,4500000) || !photo.startsWith('/9j/')))
+      || (tool === 'recipe' && !clip && !youtube && (!text(photo,4500000) || !photo.startsWith('/9j/')))
       || (tool !== 'recipe' && photo) || (tool==='optimize' && !text(input?.notes,500))
       || (tool === 'report' && !input?.days?.some((d:any)=>d.count>0))) return reply({error:'input'},400);
     async function order(result: unknown) {
       const res = await fetch(url+'/rest/v1/rpc/cq_kitchen_order',{
         method:'POST',headers:{apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'},
-        body:JSON.stringify({p_actor:actor,p_profile:profile,p_id:id,p_tool:tool,p_result:result,p_today:today}),
+        body:JSON.stringify({p_actor:actor,p_profile:profile,p_id:id,p_tool:billingTool,p_result:result,p_today:today}),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -259,6 +267,24 @@ export async function handle(req: Request) {
       if(!result)return reply({error:week?'week_plan':'day_plan'},422);
       return reply(await order(result));
     }
+    if(clip||youtube){
+      const analyze=async(part:unknown,duration:number)=>{
+        const raw=await generate('recipe','Extract the cooking steps and ingredients.',undefined,undefined,'',videoPrompt,part);
+        if(raw?.unusable||raw?.clearDish!==true)throw Error('unclear_video');
+        return {...videoResult(raw,duration,clip?'clip':'youtube'),inventory:[],meals:[validateDish('recipe',raw,0)]};
+      };
+      let result;
+      try{
+        result=clip?await withClip(req,clip,analyze):await analyze({
+          fileData:{fileUri:'https://www.youtube.com/watch?v='+youtube},
+          videoMetadata:{endOffset:'600s'}},600);
+      }catch(error){
+        const code=error instanceof Error?error.message:'';
+        console.warn('Video recipe rejected', ['unclear_video','video_size','provider','recipe','incomplete'].includes(code)?code:'invalid');
+        return reply({error:code==='video_size'?code:code==='unclear_video'?code:'video_failed'},422);
+      }
+      return reply(await order(result));
+    }
     if (tool==='recipe') {
       const language=['en','fr','de','es','ar','pt','zh'].includes(input?.language)?input.language:'en';
       let raw;
@@ -283,6 +309,7 @@ export async function handle(req: Request) {
     return reply(await order({...result,stats}));
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';
+    if(msg==='video_size')return reply({error:msg},422);
     if (msg === 'target') return reply({error:'snack_target'},422);
     return reply({error:['Insufficient tokens','Freeze unavailable','Slow down','Pending'].includes(msg) ? msg : 'unavailable'}, 422);
   }
