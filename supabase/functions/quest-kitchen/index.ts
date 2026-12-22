@@ -7,17 +7,19 @@ const headers = {
 };
 const reply = (value: unknown, status = 200) => Response.json(value, { headers, status });
 const tasks = {
-  snack: `Suggest exactly three distinct practical snack alternatives, each with a different main ingredient
+  snack: `Suggest five distinct practical snack alternatives, each with a different main ingredient
 or preparation. Give each a short distinct name. Each snack must independently meet the preferences.
-The user will choose only one. Write one short summary describing the shared fit of all three. Treat preferences.avoid as mandatory food exclusions,
+The user will choose only one. Write one short summary about the user’s preferences, without listing choices, counts or specific ingredients. Treat preferences.avoid as mandatory food exclusions,
 including related ingredients, translations and derivatives. Respect the user's nutrition style,
 goal and any dietary restrictions in notes. Never let likes override exclusions.
-When preferences.likes is nonempty, EVERY one of the three recipes must use a listed food as
-a meaningful, weighed ingredient. If only one food is listed, build ALL THREE around that same food.
-For bread, use actual bread in all three, e.g. different toppings on toast, a sandwich and French toast.
+When preferences.likes is nonempty, EVERY recipe must use a listed food as
+a meaningful, weighed ingredient. If only one food is listed, build ALL recipes around that same food.
+For bread, use actual bread in every recipe, e.g. different toppings on toast, a sandwich and French toast.
 Vary the toppings, pairings and preparation, not the required food. For multiple likes use at least
 one per recipe and rotate them when possible. Prioritize avoid over likes, including hidden ingredients. Match preferences.tastes.
-Use everyday recipes people actually prepare. Pick three different preparations and main combinations.
+When avoiding gluten, choose naturally suitable foods instead of breads, crackers or wraps.
+For creamy snacks consider a fruit and yogurt bowl, avocado dip, smoothie or cottage cheese with herbs if compatible.
+Use everyday recipes people actually prepare. Pick different preparations and main combinations.
 Examples: yogurt with fruit and oats, hummus and pita, apple with nut butter, egg toast, a cheese sandwich,
 roasted chickpeas, banana smoothie, stuffed dates. Adapt to the requested cuisine and restrictions.
 Only when listed in likes, interpret gluten as a preference for ordinary wheat foods such as bread, never pure gluten.
@@ -60,22 +62,24 @@ function sizeSnack(meal: any, target: number) {
   return {...meal, portion, calories:target, protein:scale(meal.protein), carbs:scale(meal.carbs), fat:scale(meal.fat)};
 }
 
-export function validate(tool: Tool, raw: any, target?:number) {
+function validateDish(tool:Tool, m:any, i:number, target?:number) {
+  if (!text(m?.name, 100) || !Number.isInteger(m.calories)
+    || m.calories < 1 || m.calories > 6000 ||
+    [m.protein,m.carbs,m.fat].some(v => !Number.isFinite(v) || v < 0 || v > 1000)) throw Error('meal');
+  const dish = tool === 'snack' ? sizeSnack(m,target ?? m.calories) : m;
+  if (!text(dish.portion, 500) || Math.max(dish.protein,dish.carbs,dish.fat)>1000) throw Error('meal');
+  return { name: dish.name, portion: dish.portion, calories: dish.calories, protein: dish.protein,
+    carbs: dish.carbs, fat: dish.fat, day: tool === 'week' ? Math.floor(i / 3) + 1 : 1 };
+}
+
+function validate(tool: Exclude<Tool,'snack'>, raw: any) {
   if (!text(raw?.summary, 1200) || !Array.isArray(raw.meals) || raw.unusable) throw Error('invalid');
-  const expected = { snack: 3, optimize: 1, swap: 2, fridge: 2, day: 3, week: 21, report: 0 }[tool];
+  const expected = { optimize: 1, swap: 2, fridge: 2, day: 3, week: 21, report: 0 }[tool];
   if (raw.meals.length < expected || raw.meals.length > expected + (tool === 'day' ? 1 : 0)) throw Error('incomplete');
   const inventory: string[] = tool === 'fridge' ? raw.inventory : [];
   if (!Array.isArray(inventory) || inventory.length > 40 || (tool === 'fridge' && !inventory.length)
     || inventory.some(v => !text(v, 80))) throw Error('inventory');
-  const meals = raw.meals.map((m: any, i: number) => {
-    if (!text(m?.name, 100) || !Number.isInteger(m.calories)
-      || m.calories < 1 || m.calories > 6000 ||
-      [m.protein,m.carbs,m.fat].some(v => !Number.isFinite(v) || v < 0 || v > 1000)) throw Error('meal');
-    if (tool === 'snack') m = sizeSnack(m,target ?? m.calories);
-    if (!text(m.portion, 500) || Math.max(m.protein,m.carbs,m.fat)>1000) throw Error('meal');
-    return { ...(tool==='snack'?{ingredients:m.ingredients}:{}), name: m.name, portion: m.portion, calories: m.calories, protein: m.protein,
-      carbs: m.carbs, fat: m.fat, day: tool === 'week' ? Math.floor(i / 3) + 1 : 1 };
-  });
+  const meals = raw.meals.map((m:any,i:number)=>validateDish(tool,m,i));
   return { summary: raw.summary, inventory, meals };
 }
 
@@ -98,10 +102,10 @@ Macros are grams for the whole shown portion, calories integer kcal. Use numbers
 Each meal is one complete serving, not separate ingredients. For week return exactly 21 entries,
 ordered by day then breakfast, lunch, dinner. For fridge inventory is an array of food names.
 For report meals is an empty array. No Markdown.` + (target ? `
-Return THREE separate alternatives, each close to ${target} kcal, even when larger than a typical snack.
+Return separate alternatives, each close to ${target} kcal, even when larger than a typical snack.
 
 Use ingredients instead of portion. Include every ingredient with numeric weight in grams.
-Give honest calorie and macro estimates for the listed weights. Do not mention weights or calories in names or summary.` : '') + (retry ? `\nPrevious set failed validation (${retry}). Correct that issue. Return three fresh choices with complete ingredients, preparation steps and consistent macros.` : '');
+Give honest calorie and macro estimates for the listed weights. Do not mention weights or calories in names or summary.` : '') + (retry ? `\nPrevious set failed validation (${retry}). Correct that issue. Return five fresh candidates with complete ingredients, preparation steps and consistent macros.` : '');
   const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent', {
     method:'POST', signal:AbortSignal.timeout(85000),
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
@@ -111,7 +115,7 @@ Give honest calorie and macro estimates for the listed weights. Do not mention w
   if (!response.ok) throw Error('provider');
   const candidate = (await response.json()).candidates?.[0];
   if (candidate?.finishReason !== 'STOP') throw Error('incomplete');
-  return validate(tool, JSON.parse(candidate.content.parts.filter((p:any)=>!p.thought).map((p:any)=>p.text).join('')),target);
+  return JSON.parse(candidate.content.parts.filter((p:any)=>!p.thought).map((p:any)=>p.text).join(''));
 }
 
 // Use the caller's authorization, so the history RPC enforces profile access.
@@ -174,30 +178,49 @@ export async function handle(req: Request) {
     if (!check.ready || tool === 'freeze') throw Error('order');
     if (tool==='snack') {
       const recent=await recentSnacks(url,service,authorization,profile);
-      const prompt=JSON.stringify({...input,recentSnacks:recent});
-      const recoverable=['target','duplicate','likes','excluded','quality','incomplete','meal'];
-      let retry='';
+      const selected:(ReturnType<typeof validateDish> & {foods:string[]})[]=[];
+      const seen=[...recent];
+      const rejected=new Set<string>();
       for (let attempt=0;attempt<2;attempt++) {
-        let result;
+        const prompt=JSON.stringify({...input,recentSnacks:seen});
+        let raw;
         try {
-          result=await generate('snack',prompt,undefined,target,retry);
-          checkChoices(result.meals,input?.preferences,recent,input?.language);
-        } catch(error) {
-          const reason=error instanceof Error ? error.message : '';
-          if (!recoverable.includes(reason)) throw error;
-          if (attempt===1) return reply({error:reason==='target' && target?'snack_target':'snack_choices'},422);
-          retry=reason;
+          raw=await generate('snack',prompt,undefined,target,[...rejected].join(', '));
+        } catch (error) {
+          if (!(error instanceof SyntaxError) && !(error instanceof Error && error.message==='incomplete')) throw error;
+          rejected.add('incomplete');
           continue;
         }
-        // Store only normalized ingredient labels for matching, never the user's preference text.
-        const meals=result.meals.map(({ingredients,...dish}:any)=>({
-          ...dish,foods:ingredients.map((i:{english:string})=>i.english.trim().toLowerCase()),
-        }));
-        return reply(await order({...result,meals}));
+        if (raw?.unusable) break;
+        if (!text(raw?.summary,1200) || !Array.isArray(raw.meals)) {
+          rejected.add('incomplete');
+          continue;
+        }
+        // Keep valid options between attempts. Only the final trio reaches the cashier.
+        for (const candidate of raw.meals.slice(0,5)) {
+          try {
+            const dish=validateDish('snack',candidate,0,target);
+            checkChoices([{...dish,ingredients:candidate.ingredients}],input?.preferences,seen,input?.language);
+            const foods=candidate.ingredients.map((i:{english:string})=>i.english.trim().toLowerCase());
+            selected.push({...dish,foods});
+            seen.push({name:dish.name,foods});
+          } catch(error) {
+            if (!(error instanceof Error) || !['target','duplicate','likes','excluded','quality','meal'].includes(error.message)) throw error;
+            rejected.add(error.message);
+            continue;
+          }
+          if (selected.length===3) {
+            return reply(await order({summary:raw.summary,inventory:[],meals:selected}));
+          }
+        }
+        rejected.add('incomplete');
       }
-      throw Error('unavailable');
+      // Log validation categories only. Avoid recording ingredients or user details.
+      console.warn('Snack options incomplete', {accepted:selected.length,reasons:[...rejected]});
+      return reply({error:target && rejected.has('target')?'snack_target':'snack_choices'},422);
     }
-    const result=await generate(tool as Tool,context,photo);
+    const other=tool as Exclude<Tool,'snack'>;
+    const result=validate(other,await generate(other,context,photo));
     return reply(await order({...result,stats}));
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';

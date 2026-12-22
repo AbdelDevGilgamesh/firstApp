@@ -45,6 +45,23 @@ globalThis.fetch = async (url,options) => {
         ingredients:[{name:'Whole wheat bread',english:'Whole wheat bread',grams:30},
           {name:topping,english:topping,grams:35}],preparation:'Toast and top.'}));
     }
+    if(mode.startsWith('creamy')){
+      const context=JSON.parse(data.contents[0].parts[0].text);
+      assert.equal(context.preferences.avoid,'Gluten');
+      assert.deepEqual(context.preferences.tastes,['creamy']);
+      const snack=(name,...foods)=>({...dish,name,preparation:'Blend until creamy.',
+        ingredients:foods.map(english=>({english,name:english,grams:50}))});
+      const yogurt=snack('Gluten-free berry bowl','Greek yogurt','Strawberries');
+      const dip=snack('Herbed dip','Cottage cheese','Dill');
+      const shake=snack('Banana shake','Banana','Milk');
+      const unsafe=snack('Creamy toast','Whole wheat bread','Ricotta');
+      if(mode==='creamyPool')result.meals=[unsafe,yogurt,{...dish},dip,shake];
+      if(mode==='creamySplit'){
+        const retry=data.systemInstruction.parts[0].text.includes('Previous set');
+        result.meals=retry?[unsafe,dip,shake]:[yogurt,dip,unsafe];
+      }
+      if(mode==='creamyBlocked')result.meals=[dip,yogurt,{...unsafe,name:'Gluten-free sandwich'}];
+    }
     if(mode==='hidden')result.meals[0].ingredients[0].english='Whole wheat bread';
     if(mode==='invented')result.meals[0].ingredients=[{name:'Moon crystals',english:'Moon crystals',grams:100}];
     if(mode==='recover' && !data.systemInstruction.parts[0].text.includes('Previous set'))result.meals[1].ingredients=[{name:'Peanut butter',english:'Peanut butter',grams:20}];
@@ -52,7 +69,7 @@ globalThis.fetch = async (url,options) => {
     if(mode==='nonsense')result.meals[0].ingredients=[{name:'Gluten',english:'Gluten',grams:40}];
     if(mode==='dairy')result.meals[2].ingredients=[{name:'Yaourt',english:'Greek yogurt',grams:120}];
     if(mode==='badMacros')result.meals[1].protein=200;
-    if(mode==='recent')assert.equal(JSON.parse(data.contents[0].parts[0].text).recentSnacks.length,1);
+    if(mode==='recent')assert.equal(JSON.parse(data.contents[0].parts[0].text).recentSnacks[0].name,'Another title');
     if(target===600){
       attempts++;
       assert.match(data.systemInstruction.parts[0].text,/each close to 600 kcal/);
@@ -71,7 +88,7 @@ globalThis.fetch = async (url,options) => {
 async function request(tool){
   return serve(new Request('https://fixture.invalid/',{method:'POST',headers:{authorization:'Bearer fixture'},
     body:JSON.stringify({tool,profile:'profile',id:'id',today:'2026-12-22',
-      input:{language:'en',preferences:{likes,avoid:mode==='excluded'?'fruit':avoid,snackKcal:target},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
+      input:{language:'en',preferences:{tastes:mode.startsWith('creamy')?['creamy']:[],likes,avoid:mode==='excluded'?'fruit':avoid,snackKcal:target},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
 }
 for (const [key,n] of Object.entries({snack:3,swap:2,optimize:1,day:3,week:21,report:0,fridge:2,freeze:0})){
   count=n;
@@ -100,6 +117,9 @@ mode='retry';
 const sized=await request('snack');
 assert.equal(sized.status,200);
 const choices=(await sized.json()).item.result.meals;
+assert.deepEqual(choices.map(m=>m.name),['Toast','Fruit','Rice']); // valid first-pass dishes retained
+const order=['Rice','Toast','Fruit'];
+choices.sort((a,b)=>order.indexOf(a.name)-order.indexOf(b.name));
 assert.deepEqual(choices.map(m=>m.calories),[600,600,600]);
 assert.deepEqual(choices.map(m=>m.protein),[24,16,20]);
 assert.deepEqual(choices.map(m=>m.fat),[36,48,45]);
@@ -157,6 +177,22 @@ likes='Bread, fruit';
 mode='hidden';
 assert.equal((await request('snack')).status,422);
 assert.equal(commits,13);
+likes='';
+avoid='Gluten';
+for (mode of ['creamySplit','creamyPool','creamyBlocked']) {
+  const start=commits, calls=providerCalls;
+  const response=await request('snack');
+  if(mode==='creamyBlocked'){
+    assert.equal(response.status,422);
+    assert.equal(commits,start);
+  } else {
+    assert.equal(response.status,200,mode);
+    const meals=(await response.json()).item.result.meals;
+    assert.deepEqual(meals.map(m=>m.name),['Gluten-free berry bowl','Herbed dip','Banana shake']);
+    assert.equal(commits,start+1);
+    assert.equal(providerCalls-calls,mode==='creamyPool'?1:2);
+  }
+}
 const streak=source('src/services/streakService.ts').split('export async function loadLoggingStreak')[0].replace(/^import .*$/gm,'');
 const calculate=Function(stripTypeScriptTypes(streak).replaceAll('export ','')+';return [calculateLoggingStreak,getLocalDateKey,addDays]')();
 const [calc,today,shift]=calculate;
@@ -167,4 +203,4 @@ assert.equal(calc(entries,[date(-1)]).currentStreak,3);
 assert.equal(calc(entries.slice(1),[date(-1)]).currentStreak,2);
 assert.equal(calc(entries,[date(-1)]).longestStreak,3);
 assert.equal(calc(entries,[date(-1)]).lastLoggedDate,today());
-console.log('PASS: orders, invalid output, provider failures, low balance and freeze behavior');
+console.log('PASS: snack filtering, partial retries, billing, provider errors and freezes');

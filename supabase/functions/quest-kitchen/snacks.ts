@@ -50,7 +50,7 @@ function matches(line:string, term:string):boolean {
     line=line.replace(/\b(peanut|almond|cashew|seed|sunflower|cocoa|apple) butter\b/g,'$1')
       .replace(/\b(soy|oat|almond|coconut|rice|cashew) (milk|cream|yogurt)\b/g,'$1');
   }
-  return terms.some(v=>includesFood(line,v)) || !!groups[key]?.some(v=>matches(line,v));
+  return terms.some(v=>includesFood(line,v)) || (Object.hasOwn(groups,key) && groups[key].some(v=>matches(line,v)));
 }
 
 // Require recognizable foods and a real snack base, not just spices or flavorings.
@@ -64,10 +64,10 @@ khobz msemen baghrir batbout pancake waffle wheat cereal granola muesli oat oatm
 milk yogurt yoghurt skyr kefir labneh cheese mozzarella parmesan cheddar feta ricotta paneer quark
 almond peanut cashew walnut pistachio pecan hazelnut nut seed chia flaxseed sunflower pumpkin
 chocolate pudding smoothie`).split(/\s+/));
-const extras = new Set((`water cinnamon spice paprika chili cumin turmeric garlic onion ginger parsley coriander
+const extras = new Set((`water cinnamon spice cardamom nutmeg paprika chili cumin turmeric garlic onion ginger parsley coriander
 cilantro basil oregano mint thyme chive dill zaatar lemon lime vinegar salt oil pepper honey syrup
 cocoa cacao vanilla sugar butter cream jam mustard mayonnaise sauce powder flour extract seasoning
-sesame flax zest coconut yeast baking dressing pesto salsa guacamole pickle`).split(/\s+/));
+sesame flax zest coconut yeast baking dressing pesto salsa guacamole pickle caper agave`).split(/\s+/));
 function known(line:string, vocabulary:Set<string>) {
   return line.split(' ').some(word=>vocabulary.has(word) || vocabulary.has(word.replace(/ies$/,'y').replace(/s$/,'')) ||
     vocabulary.has(word.replace(/es$/,'')));
@@ -94,7 +94,10 @@ export function checkChoices(meals:Snack[], prefs:Preferences={}, recent:RecentS
     if (prefs.snackKcal!=null && dish.calories!==prefs.snackKcal) throw Error('target');
     const foods=dish.ingredients.map(i=>clean(i.english));
     const lines=[...foods,...dish.ingredients.map(i=>clean(i.name))];
-    if (avoid.some(v=>[...lines,clean(dish.name),clean(dish.portion)].some(line=>matches(line,v)))) throw Error('excluded');
+    // Ignore the descriptive label in a title or method, never in ingredient checks.
+    // A dish called "gluten-free" containing wheat still fails.
+    const description=[dish.name,dish.portion].map(s=>clean(s).replace(/\bgluten free\b/g,' '));
+    if (avoid.some(v=>[...lines,...description].some(line=>matches(line,v)))) throw Error('excluded');
     // Validate each visible serving, never credit a mention in the title or instructions.
     const ingredients=language==='en' ? dish.ingredients.map(i=>clean(i.name)) : lines;
     if (likes.length && !likes.some(v=>ingredients.some(line=>matches(line,v)))) throw Error('likes');
