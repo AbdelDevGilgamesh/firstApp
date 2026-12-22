@@ -23,6 +23,11 @@ const tools: Record<Tool, [React.ComponentProps<typeof Ionicons>['name'],GameTon
   fridge:['camera','green'], day:['sunny','orange'], week:['calendar','violet'],
   report:['stats-chart','blue'], freeze:['snow','blue'],
 };
+const sections = [
+  ['ideas',['snack','optimize','swap','fridge']],
+  ['plans',['day','week']],
+  ['progress',['report','freeze']],
+] as const;
 function dateAt(offset:number) {
   const d=new Date();
   d.setDate(d.getDate()+offset);
@@ -31,7 +36,7 @@ function dateAt(offset:number) {
 export default function Kitchen() {
   const {showDialog}=useAppDialog();
   const theme=useAppTheme();
-  const {width}=useWindowDimensions();
+  const {width,height}=useWindowDimensions();
   const {t,language}=useLanguage();
   const {kitchen,order,refreshKitchen,tokenBalance,walletReady,retryWallet}=useTokens();
   const {entries,addFood,dailyGoal,macroGoals}=useCalories();
@@ -153,6 +158,7 @@ export default function Kitchen() {
       {busy?<ActivityIndicator color="white"/>:<Text style={s.white}>{title}</Text>}
     </Pressable>
   );
+  const latest=tool && !item ? kitchen.items.find(o=>o.tool===tool) : undefined;
   const title=t(tool?'k.'+tool:'k.title');
   return <SafeAreaView style={{flex:1,backgroundColor:theme.background}}>
     <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
@@ -162,7 +168,8 @@ export default function Kitchen() {
           <Text style={[s.bold,{color:theme.primary}]}>{t('common.back')}</Text>
         </Pressable>
         <View style={{flex:1}}/>
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={()=>router.push('/settings?panel=tokens')}>{cost(tokenBalance)}</Pressable>
+        {!tool && <Pressable accessibilityRole="button" accessibilityLabel={priceLabel(tokenBalance)}
+          hitSlop={10} onPress={()=>router.push('/settings?panel=tokens')}>{cost(tokenBalance)}</Pressable>}
       </View>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
         {!tool ? <>
@@ -171,25 +178,21 @@ export default function Kitchen() {
             <Text style={[s.title,{color:'white',maxWidth:'65%'}]}>{title}</Text>
             <Text style={{color:'#FFE595',fontWeight:'700',maxWidth:'60%'}}>{t('k.intro')}</Text>
           </View>
-          <View style={[s.panel,box]}>
-            {(Object.keys(tools) as Tool[]).map((key,i)=>(
-              <Pressable key={key} accessibilityRole="button" accessibilityLabel={t('k.'+key)+', '+priceLabel(prices[key])}
-                onPress={()=>show(key)} style={({pressed})=>[s.row,{borderColor:theme.cardBorder,borderTopWidth:i?1:0,opacity:pressed?0.65:1}]}>
-                <GameBadge icon={tools[key][0]} tone={tools[key][1]} size={34}/>
-                <Text style={[s.bold,ink,{flex:1}]}>{t('k.'+key)}</Text>
-                {cost(prices[key])}
-                <Ionicons name="chevron-forward" color={theme.mutedText} size={16}/>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={[s.heading,ink]}>{t('k.saved')}</Text>
-          {!kitchen.items.length && <Text style={muted}>{t('k.empty')}</Text>}
-          {kitchen.items.map(o=><Pressable accessibilityRole="button" key={o.request_id} onPress={()=>show(o.tool,o)}
-            style={[s.row,{borderBottomWidth:1,borderColor:theme.cardBorder}]}>
-            <View style={{flex:1,gap:4}}><Text style={[s.bold,ink]}>{t('k.'+o.tool)} · {new Date(o.created_at).toLocaleDateString(language)}</Text>
-              <Text numberOfLines={1} style={muted}>{o.result.summary}</Text></View>
-            <Ionicons name="chevron-forward" color={theme.mutedText} size={17}/>
-          </Pressable>)}
+          {sections.map(([section,keys])=>(
+            <View key={section}>
+              <Text accessibilityRole="header" style={[s.section,accent]}>{t('k.'+section)}</Text>
+              {keys.map((key,i)=>(
+                <Pressable key={key} accessibilityRole="button" accessibilityLabel={t('k.'+key)}
+                  onPress={()=>show(key)} style={({pressed})=>[s.row,pressed && {backgroundColor:theme.chipBackground}]}>
+                  <Ionicons name={tools[key][0]} size={22} color={section==='ideas'?theme.primary:section==='plans'?accent.color:theme.isDark?'#91C5FF':'#3269BD'}/>
+                  <View style={[s.rowText,{minHeight:height<740?48:54,borderColor:theme.cardBorder,borderTopWidth:i?StyleSheet.hairlineWidth:0}]}>
+                    <Text style={[s.bold,ink,{flex:1,fontSize:16}]}>{t('k.'+key)}</Text>
+                    <Ionicons name="chevron-forward" color={theme.mutedText} size={16}/>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          ))}
         </> : <>
           {tool==='snack' && item ? <SnackChoices key={item.request_id} dishes={dishes}
             summary={item.result.summary} consumed={days[6].calories} goal={dailyGoal}
@@ -223,6 +226,10 @@ export default function Kitchen() {
             <Text style={muted}>{t('k.caution')}</Text>
             {button(t('common.done'),back)}
           </> : <>
+            {latest && <Pressable accessibilityRole="button" disabled={busy} style={s.latest} onPress={()=>show(tool,latest)}>
+              <Ionicons name="time-outline" color={accent.color} size={18}/>
+              <Text style={[s.bold,accent,{flexShrink:1}]}>{t('k.latest')}</Text>
+            </Pressable>}
             {tool==='snack' ? <SnackQuest consumed={days[6].calories} onChange={setSnack} busy={busy}/> : <>
             <Text style={[s.body,muted]}>{t('k.hint.'+tool)}</Text>
             {tool==='freeze'?<View style={[s.dish,box]}>
@@ -270,8 +277,10 @@ const s=StyleSheet.create({
   bold:{fontSize:15,fontWeight:'700'},
   body:{fontSize:16,lineHeight:23},
   note:{fontSize:13,lineHeight:19},
-  panel:{paddingHorizontal:13,borderRadius:21,borderWidth:1,borderBottomWidth:3},
-  row:{flexDirection:'row',gap:9,alignItems:'center',paddingVertical:11,minHeight:60},
+  section:{fontSize:12,fontWeight:'800',textTransform:'uppercase',letterSpacing:1,paddingVertical:5},
+  row:{flexDirection:'row',alignItems:'center',paddingHorizontal:4,gap:14},
+  rowText:{flex:1,flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10},
+  latest:{flexDirection:'row',gap:6,alignItems:'center',minHeight:44,marginVertical:-9},
   dish:{gap:8,borderWidth:1,borderRadius:18,padding:15},
   action:{minHeight:52,borderRadius:16,backgroundColor:'#7043BD',borderBottomWidth:4,borderColor:'#472384',justifyContent:'center',padding:10},
   white:{fontSize:16,fontWeight:'800',color:'white',textAlign:'center'},
