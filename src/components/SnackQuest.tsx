@@ -108,6 +108,7 @@ export function SnackQuest({ consumed, onChange, busy }: {
       <TextInput style={field} value={choices.likes} editable={editable} maxLength={180}
         accessibilityLabel={t('sn.likes')} placeholder={t('sn.example')} placeholderTextColor={theme.mutedText}
         onChangeText={likes=>update({...choices,likes})}/>
+      {!!choices.likes.trim() && <Text style={[s.note,muted]}>{t('sn.includes')}</Text>}
       {!!favorites.length && <View style={s.line}>
         {favorites.map((name,i)=><Pressable key={i} disabled={!editable} onPress={()=>{
           if(!choices.likes.split(',').map(v=>v.trim()).includes(name))

@@ -87,16 +87,17 @@ function repeats(a:RecentSnack,b:RecentSnack) {
     (common>=2 && common===Math.min(left.size,right.size) && Math.abs(left.size-right.size)<=1));
 }
 
-export function checkChoices(meals:Snack[], prefs:Preferences={}, recent:RecentSnack[]=[]) {
-  const avoid=split(prefs.avoid), likes=split(prefs.likes).filter(like=>!avoid.some(v=>matches(like,v)));
+export function checkChoices(meals:Snack[], prefs:Preferences={}, recent:RecentSnack[]=[], language?:string) {
+  const avoid=split(prefs.avoid), likes=split(prefs.likes);
   const seen=[...recent];
-  let liked=false;
   for (const dish of meals) {
     if (prefs.snackKcal!=null && dish.calories!==prefs.snackKcal) throw Error('target');
     const foods=dish.ingredients.map(i=>clean(i.english));
     const lines=[...foods,...dish.ingredients.map(i=>clean(i.name))];
     if (avoid.some(v=>[...lines,clean(dish.name),clean(dish.portion)].some(line=>matches(line,v)))) throw Error('excluded');
-    if (likes.some(v=>lines.some(line=>matches(line,v)))) liked=true;
+    // Validate each visible serving, never credit a mention in the title or instructions.
+    const ingredients=language==='en' ? dish.ingredients.map(i=>clean(i.name)) : lines;
+    if (likes.length && !likes.some(v=>ingredients.some(line=>matches(line,v)))) throw Error('likes');
     if (foods.some(v=>!v || ['gluten','dairy','protein','carbs','fat','fiber','fibre','sugar substitute'].includes(v))) throw Error('quality');
     if (!foods.some(v=>known(v,bases)) || foods.some(v=>!known(v,bases) && !known(v,extras))) throw Error('quality');
     const energy=4*(dish.protein+dish.carbs)+9*dish.fat;
@@ -105,5 +106,4 @@ export function checkChoices(meals:Snack[], prefs:Preferences={}, recent:RecentS
     if (seen.some(old=>repeats(old,recipe))) throw Error('duplicate');
     seen.push(recipe);
   }
-  if (likes.length && !liked) throw Error('likes');
 }

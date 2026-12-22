@@ -40,6 +40,12 @@ globalThis.fetch = async (url,options) => {
   if(count===3){
     result.meals=[dish,{...dish,name:'Toast'},{...dish,name:'Fruit'}];
     result.meals=result.meals.map(m=>({...m,ingredients:[{name:m.name,english:m.name,grams:100}],preparation:'Serve.'}));
+    if(mode==='bread' || mode==='recover'){
+      result.meals=['Banana','Egg','Avocado'].map(topping=>({...dish,name:topping+' toast',
+        ingredients:[{name:'Whole wheat bread',english:'Whole wheat bread',grams:30},
+          {name:topping,english:topping,grams:35}],preparation:'Toast and top.'}));
+    }
+    if(mode==='hidden')result.meals[0].ingredients[0].english='Whole wheat bread';
     if(mode==='invented')result.meals[0].ingredients=[{name:'Moon crystals',english:'Moon crystals',grams:100}];
     if(mode==='recover' && !data.systemInstruction.parts[0].text.includes('Previous set'))result.meals[1].ingredients=[{name:'Peanut butter',english:'Peanut butter',grams:20}];
     if(mode==='sameFoods')result.meals[2].ingredients=result.meals[1].ingredients;
@@ -65,7 +71,7 @@ globalThis.fetch = async (url,options) => {
 async function request(tool){
   return serve(new Request('https://fixture.invalid/',{method:'POST',headers:{authorization:'Bearer fixture'},
     body:JSON.stringify({tool,profile:'profile',id:'id',today:'2026-12-22',
-      input:{preferences:{likes,avoid:mode==='excluded'?'fruit':avoid,snackKcal:target},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
+      input:{language:'en',preferences:{likes,avoid:mode==='excluded'?'fruit':avoid,snackKcal:target},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
 }
 for (const [key,n] of Object.entries({snack:3,swap:2,optimize:1,day:3,week:21,report:0,fridge:2,freeze:0})){
   count=n;
@@ -112,11 +118,18 @@ target=undefined;
 mode='ok';
 assert.equal((await request('snack')).status,200);
 assert.equal(commits,10);
-likes='Gluten';
-assert.equal((await request('snack')).status,200); // ordinary toast qualifies
+likes='Bread';
+// The default fixture has toast only in the middle. The whole set must be refused.
+assert.equal((await request('snack')).status,422);
+assert.equal(commits,10);
+mode='bread';
+const bread=await request('snack');
+assert.equal(bread.status,200);
+assert.ok((await bread.json()).item.result.meals.every(m=>m.portion.includes('Whole wheat bread')));
+mode='ok';
 likes='Strawberries';
 assert.equal((await request('snack')).status,422);
-likes='Rice';
+likes='';
 for (mode of ['invented','sameFoods','nonsense','badMacros','dairy','recent']){
   avoid=mode==='dairy'?'Peanuts, dairy':'';
   recent=mode==='recent'?[{tool:'snack',result:{meals:[{name:'Another title',foods:['Rice']}]}}]:[];
@@ -126,8 +139,8 @@ for (mode of ['invented','sameFoods','nonsense','badMacros','dairy','recent']){
 }
 assert.equal(commits,11);
 recent=[];
-mode='ok';
-likes='Gluten';
+mode='bread';
+likes='Bread';
 avoid='gluten';
 assert.equal((await request('snack')).status,422);
 assert.equal(commits,11);
@@ -137,6 +150,13 @@ const before=providerCalls;
 assert.equal((await request('snack')).status,200);
 assert.equal(providerCalls,before+2);
 assert.equal(commits,12);
+mode='ok';
+likes='Rice, bread, fruit';
+assert.equal((await request('snack')).status,200);
+likes='Bread, fruit';
+mode='hidden';
+assert.equal((await request('snack')).status,422);
+assert.equal(commits,13);
 const streak=source('src/services/streakService.ts').split('export async function loadLoggingStreak')[0].replace(/^import .*$/gm,'');
 const calculate=Function(stripTypeScriptTypes(streak).replaceAll('export ','')+';return [calculateLoggingStreak,getLocalDateKey,addDays]')();
 const [calc,today,shift]=calculate;

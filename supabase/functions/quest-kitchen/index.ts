@@ -12,8 +12,11 @@ or preparation. Give each a short distinct name. Each snack must independently m
 The user will choose only one. Write one short summary describing the shared fit of all three. Treat preferences.avoid as mandatory food exclusions,
 including related ingredients, translations and derivatives. Respect the user's nutrition style,
 goal and any dietary restrictions in notes. Never let likes override exclusions.
-Use at least one compatible liked food as a real ingredient in the set. Spread different likes across
-choices when possible. Prioritize avoid over likes, including hidden ingredients. Match preferences.tastes.
+When preferences.likes is nonempty, EVERY one of the three recipes must use a listed food as
+a meaningful, weighed ingredient. If only one food is listed, build ALL THREE around that same food.
+For bread, use actual bread in all three, e.g. different toppings on toast, a sandwich and French toast.
+Vary the toppings, pairings and preparation, not the required food. For multiple likes use at least
+one per recipe and rotate them when possible. Prioritize avoid over likes, including hidden ingredients. Match preferences.tastes.
 Use everyday recipes people actually prepare. Pick three different preparations and main combinations.
 Examples: yogurt with fruit and oats, hummus and pita, apple with nut butter, egg toast, a cheese sandwich,
 roasted chickpeas, banana smoothie, stuffed dates. Adapt to the requested cuisine and restrictions.
@@ -178,7 +181,7 @@ export async function handle(req: Request) {
         let result;
         try {
           result=await generate('snack',prompt,undefined,target,retry);
-          checkChoices(result.meals,input?.preferences,recent);
+          checkChoices(result.meals,input?.preferences,recent,input?.language);
         } catch(error) {
           const reason=error instanceof Error ? error.message : '';
           if (!recoverable.includes(reason)) throw error;
