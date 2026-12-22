@@ -1,3 +1,4 @@
+import { KitchenLink } from './KitchenLink';
 import { useState } from 'react';
 import { useTokens } from '@/src/context/TokenContext';
 import { useToast } from '@/src/context/ToastContext';
@@ -156,6 +157,7 @@ export function ProfilePage({ details }: { details: [string, string | number | u
           </View>
         </View>}
       </View>
+      <KitchenLink freeze />
       <View style={[...card, styles.section]}>
         <Text accessibilityRole="header" style={[styles.title, ink]}>{t('profile.details')}</Text>
         {details.map(([label, value]) => value == null ? null : (

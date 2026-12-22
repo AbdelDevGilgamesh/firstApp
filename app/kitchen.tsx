@@ -1,0 +1,252 @@
+import { useAppDialog } from '@/src/context/AppDialogContext';
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Picker from 'expo-image-picker';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { GameBadge, GameScene, GameTone } from '@/src/components/GameKit';
+import { StarCoin } from '@/src/components/StarCoin';
+import { useTokens } from '@/src/context/TokenContext';
+import { useCalories } from '@/src/context/CalorieContext';
+import { useLanguage } from '@/src/context/LanguageContext';
+import { useAppTheme } from '@/src/theme/appTheme';
+import { getDateKey } from '@/src/date';
+import { prices, Tool, Order, Dish } from '@/src/services/kitchen';
+import { loadNutritionProfile } from '@/src/storage';
+
+const tools: Record<Tool, [React.ComponentProps<typeof Ionicons>['name'],GameTone]> = {
+  snack:['nutrition','green'], optimize:['options','orange'], swap:['swap-horizontal','blue'],
+  fridge:['camera','green'], day:['sunny','orange'], week:['calendar','violet'],
+  report:['stats-chart','blue'], freeze:['snow','blue'],
+};
+function dateAt(offset:number) {
+  const d=new Date();
+  d.setDate(d.getDate()+offset);
+  return getDateKey(d);
+}
+export default function Kitchen() {
+  const {showDialog}=useAppDialog();
+  const theme=useAppTheme();
+  const {width}=useWindowDimensions();
+  const {t,language}=useLanguage();
+  const {kitchen,order,refreshKitchen,tokenBalance,walletReady,retryWallet}=useTokens();
+  const {entries,addFood,dailyGoal,macroGoals}=useCalories();
+  const {freeze}=useLocalSearchParams<{freeze?:string}>();
+  const [tool,setTool]=useState<Tool|null>(freeze==='1'?'freeze':null);
+  const [notes,setNotes]=useState('');
+  const [photo,setPhoto]=useState<{uri:string;base64:string}>();
+  const [item,setItem]=useState<Order>();
+  const [day,setDay]=useState(1);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const lock=useRef(false);
+  const scroll=useRef<ScrollView>(null);
+  const ink={color:theme.text}, muted={color:theme.mutedText};
+  const accent={color:theme.isDark?'#CCB7FF':'#6035AD'};
+  const box={backgroundColor:theme.card,borderColor:theme.cardBorder};
+  const days=Array.from({length:7},(_,i)=>{
+    const date=dateAt(i-6);
+    const rows=entries.filter(e=>e.date===date);
+    const sum=(k:'calories'|'protein'|'carbs'|'fat')=>Math.round(rows.reduce((n,e)=>n+(e[k]??0),0));
+    return {date,count:rows.length,calories:sum('calories'),protein:sum('protein'),carbs:sum('carbs'),fat:sum('fat')};
+  });
+  const yesterday=days[5].date;
+  const protectedDay=kitchen.frozen.includes(yesterday);
+  const eligible=!!days[4].count && !days[5].count && !protectedDay;
+  const logged=days.filter(d=>d.count);
+  const priceLabel=(n:number)=>n===1?t('meal.saveCost'):t('today.tokens',{count:n});
+  const price=tool?prices[tool]:0;
+  const missing=tool==='freeze'?!eligible:tool==='fridge'?!photo:tool==='report'?!logged.length:
+    (tool==='swap'||tool==='optimize')&&!notes.trim();
+  const dishes=item?.result.meals.filter(m=>m.day===day)??[];
+  const total=dishes.reduce((n,d)=>n+d.calories,0);
+  const show=(next:Tool|null,result?:Order)=>{
+    setTool(next);setItem(result);setDay(1);setNotes('');setPhoto(undefined);setMessage('');
+    scroll.current?.scrollTo({y:0,animated:false});
+  };
+  function back(){
+    if (tool && !freeze) show(null);
+    else if (router.canGoBack()) router.back();
+    else router.replace('/add');
+  }
+  async function pick(camera:boolean) {
+    if(lock.current)return;
+    lock.current=true;
+    setMessage('');
+    try {
+      if(camera && !(await Picker.requestCameraPermissionsAsync()).granted) throw Error();
+      const options:Picker.ImagePickerOptions={mediaTypes:['images'],quality:0.85};
+      const result=await (camera?Picker.launchCameraAsync(options):Picker.launchImageLibraryAsync(options));
+      if(result.canceled)return;
+      const asset=result.assets[0];
+      const size=asset.width>asset.height?{width:Math.min(asset.width,1280)}:{height:Math.min(asset.height,1280)};
+      const pic=await manipulateAsync(asset.uri,[{resize:size}],{compress:0.75,format:SaveFormat.JPEG,base64:true});
+      if(!pic.base64||pic.base64.length>4500000)throw Error();
+      setPhoto({uri:pic.uri,base64:pic.base64});
+    } catch {setMessage(t('k.photoError'));}
+    finally {lock.current=false;}
+  }
+  async function run(){
+    if(!tool||lock.current||missing)return;
+    if(!walletReady){retryWallet();return;}
+    if(tokenBalance<price){router.push('/settings?panel=tokens');return;}
+    lock.current=true;setBusy(true);setMessage('');
+    try {
+      const profile=await loadNutritionProfile();
+      const input=tool==='freeze'?{}:{
+        language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
+        targets:{calories:dailyGoal,...macroGoals},
+        ...(tool==='report'?{days}:tool==='snack'||tool==='optimize'?{consumedToday:days[6]}:{}),
+      };
+      const result=await order({tool,input,photo:photo?.base64});
+      if(!result)throw Error();
+      show(tool,tool==='freeze'?undefined:result);
+    } catch {
+      setMessage(t('k.error'));
+      await refreshKitchen();
+      retryWallet();
+    } finally {lock.current=false;setBusy(false);}
+  }
+  function log(dish:Dish) {
+    showDialog({title:t('meal.addToday'),message:dish.name+' · '+dish.calories+' kcal',actions:[
+      {label:t('common.cancel'),variant:'secondary'},
+      {label:t('meal.addToday'),onPress:async()=>{
+        if(lock.current)return;
+        lock.current=true;
+        try{
+          const {name,calories,protein,carbs,fat}=dish;
+          await addFood({name,calories,protein,carbs,fat,quantity:dish.portion,source:'meal'});
+          router.replace('/');
+        }catch{setMessage(t('k.logError'));}
+        finally{lock.current=false;}
+      }},
+    ]});
+  }
+  const cost=(n:number)=><View style={s.line}><StarCoin size={20}/><Text style={[s.bold,ink]}>{n}</Text></View>;
+  const button=(title:string,action:()=>void,disabled=false)=>(
+    <Pressable accessibilityRole="button" disabled={disabled} onPress={action}
+      style={({pressed})=>[s.action,{opacity:disabled?0.48:pressed?0.75:1}]}>
+      {busy?<ActivityIndicator color="white"/>:<Text style={s.white}>{title}</Text>}
+    </Pressable>
+  );
+  const title=t(tool?'k.'+tool:'k.title');
+  return <SafeAreaView style={{flex:1,backgroundColor:theme.background}}>
+    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+      <View style={[s.line,{paddingHorizontal:16,minHeight:54}]}>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={back} hitSlop={10} style={s.line}>
+          <Ionicons name="chevron-back" size={18} color={theme.primary}/>
+          <Text style={[s.bold,{color:theme.primary}]}>{t('common.back')}</Text>
+        </Pressable>
+        <View style={{flex:1}}/>
+        <Pressable accessibilityRole="button" hitSlop={10} onPress={()=>router.push('/settings?panel=tokens')}>{cost(tokenBalance)}</Pressable>
+      </View>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+        {!tool ? <>
+          <View style={s.hero}>
+            <View style={[StyleSheet.absoluteFill,{right:width<370?-36:0}]}><GameScene world="keep"/></View>
+            <Text style={[s.title,{color:'white',maxWidth:'65%'}]}>{title}</Text>
+            <Text style={{color:'#FFE595',fontWeight:'700',maxWidth:'60%'}}>{t('k.intro')}</Text>
+          </View>
+          <View style={[s.panel,box]}>
+            {(Object.keys(tools) as Tool[]).map((key,i)=>(
+              <Pressable key={key} accessibilityRole="button" accessibilityLabel={t('k.'+key)+', '+priceLabel(prices[key])}
+                onPress={()=>show(key)} style={({pressed})=>[s.row,{borderColor:theme.cardBorder,borderTopWidth:i?1:0,opacity:pressed?0.65:1}]}>
+                <GameBadge icon={tools[key][0]} tone={tools[key][1]} size={34}/>
+                <Text style={[s.bold,ink,{flex:1}]}>{t('k.'+key)}</Text>
+                {cost(prices[key])}
+                <Ionicons name="chevron-forward" color={theme.mutedText} size={16}/>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={[s.heading,ink]}>{t('k.saved')}</Text>
+          {!kitchen.items.length && <Text style={muted}>{t('k.empty')}</Text>}
+          {kitchen.items.map(o=><Pressable accessibilityRole="button" key={o.request_id} onPress={()=>show(o.tool,o)}
+            style={[s.row,{borderBottomWidth:1,borderColor:theme.cardBorder}]}>
+            <View style={{flex:1,gap:4}}><Text style={[s.bold,ink]}>{t('k.'+o.tool)} · {new Date(o.created_at).toLocaleDateString(language)}</Text>
+              <Text numberOfLines={1} style={muted}>{o.result.summary}</Text></View>
+            <Ionicons name="chevron-forward" color={theme.mutedText} size={17}/>
+          </Pressable>)}
+        </> : <>
+          <View style={s.line}><GameBadge icon={tools[tool][0]} tone={tools[tool][1]} size={39}/>
+            <Text style={[s.title,ink,{flex:1}]}>{title}</Text></View>
+          {item ? <>
+            {item.result.stats && (
+              <View style={[s.dish,box]}>
+                <Text style={[s.bold,ink]}>{item.result.stats.start} – {item.result.stats.end}</Text>
+                <Text style={muted}>{t('history.logged')} · {item.result.stats.count}/7</Text>
+                <Text style={[s.title,accent]}>{item.result.stats.average} kcal</Text>
+                <Text style={muted}>{t('k.average')}</Text>
+              </View>
+            )}
+            <Text style={[s.body,ink]}>{item.result.summary}</Text>
+            {!!item.result.inventory.length && <Text style={[s.bold,accent]}>{item.result.inventory.join(' · ')}</Text>}
+            {tool==='week' && <View style={[s.line,{justifyContent:'space-between'}]}>
+              {[1,2,3,4,5,6,7].map(n=><Pressable key={n} accessibilityRole="button" accessibilityState={{selected:n===day}}
+                onPress={()=>setDay(n)} style={[s.tab,{backgroundColor:day===n?'#7043BD':theme.chipBackground}]}>
+                <Text style={[s.bold,day===n?{color:'white'}:ink]}>{n}</Text></Pressable>)}
+            </View>}
+            {(tool==='day'||tool==='week')&&<Text style={[s.heading,ink]}>{t('k.dayNumber',{n:day})} · {total} kcal</Text>}
+            {dishes.map((d,i)=><View key={i} style={[s.dish,box]}>
+              <Text style={[s.heading,ink]}>{d.name}</Text>
+              <Text style={[s.body,muted]}>{d.portion}</Text>
+              <Text style={[s.bold,accent]}>{d.calories} kcal · P {d.protein}g · C {d.carbs}g · F {d.fat}g</Text>
+              <Pressable accessibilityRole="button" style={{paddingVertical:9}} onPress={()=>log(d)}>
+                <Text style={[s.bold,{color:theme.primary}]}>＋ {t('meal.addToday')}</Text></Pressable>
+            </View>)}
+            <Text style={muted}>{t('k.caution')}</Text>
+            {button(t('common.done'),back)}
+          </> : <>
+            <Text style={[s.body,muted]}>{t('k.hint.'+tool)}</Text>
+            {tool==='freeze'?<View style={[s.dish,box]}>
+              <Text style={[s.bold,ink]}>{yesterday}</Text>
+              <Text style={[s.body,accent]}>{t(protectedDay?'k.protected':eligible?'k.available':'k.unavailable')}</Text>
+            </View>:<>
+              <View style={[s.dish,box]}>
+                <Text style={[s.bold,ink]}>{t('settings.dailyCalories')} · {dailyGoal} kcal</Text>
+                <Text style={muted}>P {macroGoals.protein}g · C {macroGoals.carbs}g · F {macroGoals.fat}g</Text>
+                {tool==='report' && <Text style={[s.bold,accent]}>{days[0].date} – {days[6].date} · {logged.length}/7</Text>}
+                {tool==='snack' && <Text style={[s.bold,accent]}>{t('today.title')} · {days[6].calories} kcal</Text>}
+              </View>
+              {tool==='fridge' && <>
+                {photo && <Image source={{uri:photo.uri}} style={{height:170,borderRadius:16}}/>}
+                <View style={s.line}>{[true,false].map(camera=><Pressable key={String(camera)} disabled={busy} accessibilityRole="button"
+                  style={[s.pick,{backgroundColor:theme.chipBackground}]} onPress={()=>pick(camera)}>
+                  <Ionicons name={camera?'camera':'images'} size={20} color={theme.primary}/>
+                  <Text style={[s.bold,ink]}>{t(camera?'scanMeal.takePhoto':'scanMeal.pickImage')}</Text>
+                </Pressable>)}</View>
+              </>}
+              {tool!=='report' && <TextInput editable={!busy} multiline maxLength={500} value={notes} onChangeText={setNotes}
+                placeholder={t(tool==='swap'||tool==='optimize'?'k.required':'k.optional')} placeholderTextColor={theme.mutedText}
+                style={[s.input,box,ink]}/>}
+              <Text style={[s.note,muted]}>{t('k.privacy')}</Text>
+            </>}
+            {!(tool==='freeze' && !eligible) && button(!walletReady?t('common.retry'):tokenBalance<price?t('ai.notEnoughTokens'):
+              t(tool==='freeze'?'k.freeze':'k.generate')+' · '+priceLabel(price),run,busy||missing)}
+          </>}
+        </>}
+        {!!message && <Text accessibilityLiveRegion="polite" style={[s.body,{color:theme.danger}]}>{message}</Text>}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  </SafeAreaView>;
+}
+
+const s=StyleSheet.create({
+  content:{paddingHorizontal:18,gap:15,paddingBottom:36},
+  line:{flexDirection:'row',gap:6,alignItems:'center'},
+  hero:{borderRadius:22,overflow:'hidden',minHeight:108,justifyContent:'center',gap:6,padding:18},
+  title:{fontSize:23,fontWeight:'900'},
+  heading:{fontSize:18,fontWeight:'800'},
+  bold:{fontSize:15,fontWeight:'700'},
+  body:{fontSize:16,lineHeight:23},
+  note:{fontSize:13,lineHeight:19},
+  panel:{paddingHorizontal:13,borderRadius:21,borderWidth:1,borderBottomWidth:3},
+  row:{flexDirection:'row',gap:9,alignItems:'center',paddingVertical:11,minHeight:60},
+  dish:{gap:8,borderWidth:1,borderRadius:18,padding:15},
+  action:{minHeight:52,borderRadius:16,backgroundColor:'#7043BD',borderBottomWidth:4,borderColor:'#472384',justifyContent:'center',padding:10},
+  white:{fontSize:16,fontWeight:'800',color:'white',textAlign:'center'},
+  input:{minHeight:110,borderRadius:16,padding:14,borderWidth:1,fontSize:16,textAlignVertical:'top'},
+  tab:{flex:1,alignItems:'center',justifyContent:'center',height:42,borderRadius:12},
+  pick:{flex:1,gap:4,alignItems:'center',borderRadius:15,padding:12},
+});

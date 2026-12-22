@@ -1,3 +1,4 @@
+import { kitchenHistory, kitchenOrder, type KitchenHistory, type Order, type Request } from '@/src/services/kitchen';
 import { guestSessionLost } from '@/src/services/sessionProfile';
 import AsyncStorage from '@/src/services/accountStorage';
 import {
@@ -31,6 +32,9 @@ type SpendReason =
   | 'internet_product_lookup';
 
 type TokenContextValue = {
+  kitchen: KitchenHistory;
+  order: (request: Request) => Promise<Order | null>;
+  refreshKitchen: () => Promise<boolean>;
   claimBadge: (days: number) => Promise<number | null>;
   walletReady: boolean;
   guestLost: boolean;
@@ -134,6 +138,15 @@ function mapDbTransaction(transaction: {
 }
 
 export function TokenProvider({ children }: PropsWithChildren) {
+  const [kitchen, setKitchen] = useState<KitchenHistory>({items:[], frozen:[]});
+  const revision = useRef(0);
+  async function refreshKitchen() {
+    const before = revision.current;
+    const history = await kitchenHistory().catch(() => null);
+    if (history && before === revision.current) setKitchen(history);
+    return !!history;
+  }
+
   const [tokenBalance, setTokenBalance] = useState(INITIAL_TOKENS);
   const [transactions, setTransactions] = useState<TokenTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -173,6 +186,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
         verified = true;
         setGuestLost(false);
         setTester(remote.tester);
+        void refreshKitchen();
         await commit(remote.balance, remote.transactions.map(mapDbTransaction));
         if (mounted) setReady(true);
       } catch {
@@ -224,6 +238,28 @@ export function TokenProvider({ children }: PropsWithChildren) {
     }
   }
 
+  async function order(request: Request): Promise<Order | null> {
+    if (!ready || isLoading || busy.current) return null;
+    busy.current = true;
+    try {
+      const result = await kitchenOrder(request);
+      if (!result) return null;
+      const tx = mapDbTransaction(result.transaction);
+      const item: Order = result.item;
+      revision.current++;
+      setKitchen(previous => item.frozen
+        ? {...previous, frozen: Array.from(new Set([...previous.frozen,item.frozen]))}
+        : {...previous, items:[item,...previous.items.filter(i=>i.request_id!==item.request_id)].slice(0,30)});
+      await commit(result.balance, [tx,...current.current.history.filter(t=>t.id!==tx.id)]);
+      void refreshKitchen();
+      return item;
+    } catch {
+      return null;
+    } finally {
+      busy.current = false;
+    }
+  }
+
   // A zero reward means another request already collected this badge.
   async function claimBadge(days: number): Promise<number | null> {
     if (!ready || busy.current || isLoading) return null;
@@ -264,6 +300,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
 
   const value = useMemo(
     () => ({
+      kitchen, order, refreshKitchen,
       claimBadge,
       walletReady: ready,
       guestLost,
@@ -278,7 +315,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
       tokenBalance,
       transactions,
     }),
-    [isLoading, ready, guestLost, canAddTestTokens, tokenBalance, transactions],
+    [kitchen, isLoading, ready, guestLost, canAddTestTokens, tokenBalance, transactions],
   );
 
   return <TokenContext.Provider value={value}>{children}</TokenContext.Provider>;

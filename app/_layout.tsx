@@ -80,6 +80,7 @@ function ThemedStack() {
           <Stack>
             <Stack.Protected guard={!onboarding}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="kitchen" options={{ headerShown: false }} />
               <Stack.Screen name="daily-nutrition-detail" options={{ headerShown: false }} />
               <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
               <Stack.Screen name="auth-callback" options={{ headerShown: false }} />

@@ -1,3 +1,4 @@
+import { KitchenLink } from '@/src/components/KitchenLink';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GuestRecovery } from '@/src/components/GuestRecovery';
 import { ProductScanArt } from '@/src/components/ProductScanArt';
@@ -5178,6 +5179,7 @@ export default function AddFoodScreen() {
                 </View>
               </View>
 
+              <KitchenLink />
               <View style={styles.categoryBlock}>
                 <View style={styles.sectionHeaderRow}>
                   <Text style={[styles.resultsTitle, textStyle]}>{t('add.recentlyLogged')}</Text>

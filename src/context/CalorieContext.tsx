@@ -1,5 +1,6 @@
 import { mergeEntryHistory } from '@/src/services/mergeEntryHistory';
 import { loadProfileId } from '@/src/services/sessionProfile';
+import { useTokens } from './TokenContext';
 import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getDateKey } from '@/src/date';
@@ -902,6 +903,13 @@ export function CalorieProvider({ children }: PropsWithChildren) {
     return nextStreak;
   }
 
+  const { kitchen } = useTokens();
+  const displayedStreak = useMemo(() => {
+    if (!kitchen.frozen.length) return loggingStreak;
+    const protectedStreak = calculateLoggingStreak(entries, kitchen.frozen);
+    return {...protectedStreak, longestStreak: Math.max(loggingStreak.longestStreak, protectedStreak.longestStreak)};
+  }, [loggingStreak, entries, kitchen.frozen]);
+
   const daySummaries = useMemo(() => {
     const summaries = entries.reduce<Record<string, DaySummary>>((accumulator, entry) => {
       if (!accumulator[entry.date]) {
@@ -933,7 +941,7 @@ export function CalorieProvider({ children }: PropsWithChildren) {
       todayDashboardStyle,
       waterGoalGlasses,
       waterIntakeUnlocked,
-      loggingStreak,
+      loggingStreak: displayedStreak,
       isLoading,
       addFood,
       updateFood,
@@ -960,7 +968,7 @@ export function CalorieProvider({ children }: PropsWithChildren) {
       foodTemplates,
       foodUsageCounts,
       isLoading,
-      loggingStreak,
+      displayedStreak,
       mealTemplates,
       pinnedFoodKeys,
       todayDashboardStyle,

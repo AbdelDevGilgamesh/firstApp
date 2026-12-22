@@ -48,19 +48,20 @@ function getEntryDate(entry: FoodEntry) {
   return entry.date || entry.createdAt.slice(0, 10);
 }
 
-export function calculateLoggingStreak(entries: FoodEntry[]): LoggingStreak {
+export function calculateLoggingStreak(entries: FoodEntry[], frozen: string[] = []): LoggingStreak {
   const today = getLocalDateKey();
   const loggedDates = new Set(entries.map(getEntryDate).filter(Boolean));
   const sortedDates = Array.from(loggedDates).sort((a, b) => b.localeCompare(a));
   const lastLoggedDate = sortedDates[0] ?? null;
   const isActiveToday = loggedDates.has(today);
   const yesterday = addDays(today, -1);
-  const isAtRiskToday = !isActiveToday && loggedDates.has(yesterday);
+  const connected = new Set([...loggedDates,...frozen]);
+  const isAtRiskToday = !isActiveToday && connected.has(yesterday);
   let startDate: string | null = null;
 
   if (isActiveToday) {
     startDate = today;
-  } else if (loggedDates.has(yesterday)) {
+  } else if (connected.has(yesterday)) {
     startDate = yesterday;
   }
 
@@ -69,8 +70,8 @@ export function calculateLoggingStreak(entries: FoodEntry[]): LoggingStreak {
   if (startDate) {
     let cursor = startDate;
 
-    while (loggedDates.has(cursor)) {
-      currentStreak += 1;
+    while (connected.has(cursor)) {
+      if (loggedDates.has(cursor)) currentStreak += 1;
       cursor = addDays(cursor, -1);
     }
   }
@@ -79,12 +80,12 @@ export function calculateLoggingStreak(entries: FoodEntry[]): LoggingStreak {
   let rollingStreak = 0;
   let previousDate: string | null = null;
 
-  for (const date of [...sortedDates].reverse()) {
+  for (const date of Array.from(connected).sort()) {
     if (previousDate && addDays(previousDate, 1) !== date) {
       rollingStreak = 0;
     }
 
-    rollingStreak += 1;
+    if (loggedDates.has(date)) rollingStreak += 1;
     longestStreak = Math.max(longestStreak, rollingStreak);
     previousDate = date;
   }
