@@ -14,14 +14,17 @@ const tastes = ['sweet', 'savory', 'crunchy', 'creamy'] as const;
 type Taste = typeof tastes[number];
 type Choices = { tastes: Taste[]; likes: string; avoid: string };
 export type SnackInput = Choices & { snackKcal?: number };
-const storageKey = 'snack-preferences-v1';
+const storageKey = (meal:boolean) => meal ? 'meal-preferences-v1' : 'snack-preferences-v1';
 const empty: Choices = { tastes: [], likes: '', avoid: '' };
 
 function translation(value: string) {
   return 'nutritionProfile.' + value.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 }
 
-export function SnackQuest({ consumed, onChange, busy }: {
+export function SnackQuest({ consumed, onChange, busy, meal=false, children, draft }: {
+  draft?:SnackInput;
+  children?: React.ReactNode;
+  meal?: boolean;
   consumed: number;
   onChange: (input: SnackInput | undefined) => void;
   busy: boolean;
@@ -31,7 +34,7 @@ export function SnackQuest({ consumed, onChange, busy }: {
   const { dailyGoal, pinnedFoodKeys, mealTemplates, foodTemplates } = useCalories();
   const [profile, setProfile] = useState<NutritionProfile | null>(null);
   const [choices, setChoices] = useState(empty);
-  const [target, setTarget] = useState('');
+  const [target, setTarget] = useState(draft?.snackKcal?.toString()??'');
   const [ready, setReady] = useState(false);
   const remaining = dailyGoal - consumed;
   const ink = { color: theme.text };
@@ -46,7 +49,7 @@ export function SnackQuest({ consumed, onChange, busy }: {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([loadNutritionProfile(), storage.getItem(storageKey).catch(() => null)]).then(([saved, raw]) => {
+    void Promise.all([loadNutritionProfile(), storage.getItem(storageKey(meal)).catch(() => null)]).then(([saved, raw]) => {
       if (!active) return;
       setProfile(saved);
       let initial = empty;
@@ -56,12 +59,12 @@ export function SnackQuest({ consumed, onChange, busy }: {
           initial = { tastes: data.tastes.filter((x:Taste) => tastes.includes(x)), likes: data.likes, avoid: data.avoid };
         }
       } catch { /* Ignore invalid device cache. */ }
-      setChoices(initial);
-      onChange(initial);
+      setChoices(draft??initial);
+      onChange(draft??initial);
       setReady(true);
     });
     return () => { active = false; };
-  }, [onChange]);
+  }, [onChange,meal,draft]);
 
   function update(next: Choices, kcal = target) {
     setChoices(next);
@@ -73,7 +76,7 @@ export function SnackQuest({ consumed, onChange, busy }: {
   const editable = ready && !busy;
   return <>
     <View style={s.hero}>
-      <GameScene world="lake" />
+      <GameScene world={meal?"keep":"lake"} />
       <Image source={require('../../assets/brand/mark.png')} accessible={false} style={s.knight} />
       <View style={{width:'70%', gap:4}}>
         <Text style={s.gold}>{t(remaining < 0 ? 'today.overGoal' : 'today.remaining')}</Text>
@@ -88,6 +91,7 @@ export function SnackQuest({ consumed, onChange, busy }: {
       <Ionicons name="shield-checkmark" size={18} color={theme.primary}/>
       <Text style={[s.label, {color:theme.primary,flex:1}]}>{label}</Text>
     </View>}
+    {children}
     <View style={s.group}>
       <Text style={[s.label, ink]}>{t('sn.taste')}</Text>
       <View style={s.line}>
@@ -108,7 +112,7 @@ export function SnackQuest({ consumed, onChange, busy }: {
       <TextInput style={field} value={choices.likes} editable={editable} maxLength={180}
         accessibilityLabel={t('sn.likes')} placeholder={t('sn.example')} placeholderTextColor={theme.mutedText}
         onChangeText={likes=>update({...choices,likes})}/>
-      {!!choices.likes.trim() && <Text style={[s.note,muted]}>{t('sn.includes')}</Text>}
+      {!!choices.likes.trim() && <Text style={[s.note,muted]}>{t(meal?'opt.includes':'sn.includes')}</Text>}
       {!!favorites.length && <View style={s.line}>
         {favorites.map((name,i)=><Pressable key={i} disabled={!editable} onPress={()=>{
           if(!choices.likes.split(',').map(v=>v.trim()).includes(name))
@@ -125,18 +129,18 @@ export function SnackQuest({ consumed, onChange, busy }: {
         onChangeText={avoid=>update({...choices,avoid})}/>
     </View>
     <View style={[s.line, {justifyContent:'space-between'}]}>
-      <Text style={[s.label,ink,{flex:1}]}>{t('sn.target')}</Text>
+      <Text style={[s.label,ink,{flex:1}]}>{t(meal?'opt.target':'sn.target')}</Text>
       <TextInput style={[...field,{width:100,textAlign:'center'}]} editable={editable} keyboardType="number-pad"
-        value={target} maxLength={4} accessibilityLabel={t('sn.target')} placeholder={t('sn.auto')}
+        value={target} maxLength={4} accessibilityLabel={t(meal?'opt.target':'sn.target')} placeholder={t('sn.auto')}
         placeholderTextColor={theme.mutedText} onChangeText={v=>update(choices,v.replace(/[^0-9]/g,''))}/>
       <Text style={muted}>kcal</Text>
     </View>
-    <Text style={[s.note,muted]}>{t('sn.privacy')}</Text>
+    <Text style={[s.note,muted]}>{t(meal?'opt.privacy':'sn.privacy')}</Text>
   </>;
 }
 
-export function rememberSnack({tastes, likes, avoid}: SnackInput) {
-  return storage.setItem(storageKey, JSON.stringify({tastes, likes, avoid})).catch(()=>undefined);
+export function rememberSnack({tastes, likes, avoid}: SnackInput,meal=false) {
+  return storage.setItem(storageKey(meal), JSON.stringify({tastes, likes, avoid})).catch(()=>undefined);
 }
 
 const s=StyleSheet.create({

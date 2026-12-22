@@ -7,6 +7,7 @@ import { useAppTheme } from '@/src/theme/appTheme';
 import { GameScene } from './GameKit';
 
 type Props = {
+  meal?:boolean;
   dishes: Dish[];
   summary: string;
   consumed: number;
@@ -15,7 +16,7 @@ type Props = {
   onEdit: () => void;
 };
 
-export function SnackChoices({ dishes, summary, consumed, goal, onLog, onEdit }: Props) {
+export function SnackChoices({ dishes, summary, consumed, goal, onLog, onEdit, meal=false }: Props) {
   const { t } = useLanguage();
   const theme = useAppTheme();
   const [selected, select] = useState(0);
@@ -23,19 +24,20 @@ export function SnackChoices({ dishes, summary, consumed, goal, onLog, onEdit }:
   const ink = { color: theme.text };
   const muted = { color: theme.mutedText };
   const accent = theme.isDark ? '#CCB7FF' : '#6538AF';
+  const heading=meal?'opt.pick':dishes.length>1?'sn.pick':'k.snack';
   const after = consumed + dish.calories;
   const percent = (value: number) => Math.min(100, 100 * value / Math.max(1, goal));
   return <>
     <View style={s.hero}>
-      <GameScene world="lake" />
+      <GameScene world={meal?"keep":"lake"} />
       <Image accessible={false} style={s.knight} source={require('../../assets/brand/mark.png')} />
       <View style={{width:'73%', gap:5}}>
-        <Text style={s.title}>{t(dishes.length > 1 ? 'sn.pick' : 'k.snack')}</Text>
+        <Text style={s.title}>{t(heading)}</Text>
         <Text style={s.summary}>{summary}</Text>
       </View>
     </View>
     <View style={[s.panel,{backgroundColor:theme.card,borderColor:theme.cardBorder}]}>
-      <View accessibilityRole="radiogroup" accessibilityLabel={t('sn.pick')}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={t(heading)}>
         {dishes.map((choice, index) => {
           const active = selected === index;
           return <Pressable key={index} accessibilityRole="radio" accessibilityState={{checked:active}}
@@ -50,6 +52,7 @@ export function SnackChoices({ dishes, summary, consumed, goal, onLog, onEdit }:
         })}
       </View>
       <View style={s.details} accessibilityLiveRegion="polite">
+        {!!dish.change && <Text style={[s.body,{color:accent,fontWeight:'700'}]}>{dish.change}</Text>}
         <Text style={[s.body,ink]}>{dish.portion}</Text>
         <View style={s.macros}>
           {(['protein','carbs','fat'] as const).map((key,i)=>
@@ -76,7 +79,7 @@ export function SnackChoices({ dishes, summary, consumed, goal, onLog, onEdit }:
     </View>
     <Pressable accessibilityRole="button" style={s.edit} onPress={onEdit}>
       <Ionicons name="options-outline" color={accent} size={19}/>
-      <Text style={[s.value,{color:accent}]}>{t('sn.edit')}</Text>
+      <Text style={[s.value,{color:accent}]}>{t(meal?'opt.edit':'sn.edit')}</Text>
     </Pressable>
     <Text style={[s.caption,muted]}>{t('k.caution')}</Text>
   </>;

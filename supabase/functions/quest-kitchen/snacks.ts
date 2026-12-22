@@ -63,11 +63,15 @@ bread toast tortilla wrap pita bagel baguette flatbread cracker crispbread pretz
 khobz msemen baghrir batbout pancake waffle wheat cereal granola muesli oat oatmeal rice quinoa couscous
 milk yogurt yoghurt skyr kefir labneh cheese mozzarella parmesan cheddar feta ricotta paneer quark
 almond peanut cashew walnut pistachio pecan hazelnut nut seed chia flaxseed sunflower pumpkin
-chocolate pudding smoothie`).split(/\s+/));
+chocolate pudding smoothie pasta spaghetti noodle macaroni penne couscous barley bulgur lentil
+lamb steak pork meatball turkey cod tilapia prawn seafood seitan tempeh chickpea falafel
+spinach cauliflower cabbage eggplant aubergine courgette zucchini asparagus leek artichoke kale
+mushroom pea greenbean meat broccoli beet root yam squash plantain vegetable tofu masala curry
+potato ramen tortilla burger steak polenta millet buckwheat farro sardine halloumi`).split(/\s+/));
 const extras = new Set((`water cinnamon spice cardamom nutmeg paprika chili cumin turmeric garlic onion ginger parsley coriander
 cilantro basil oregano mint thyme chive dill zaatar lemon lime vinegar salt oil pepper honey syrup
 cocoa cacao vanilla sugar butter cream jam mustard mayonnaise sauce powder flour extract seasoning
-sesame flax zest coconut yeast baking dressing pesto salsa guacamole pickle caper agave`).split(/\s+/));
+sesame flax zest coconut yeast baking dressing pesto salsa guacamole pickle caper agave stock broth oregano curry vinegar ginger cumin basil parsley mustard spice harissa paste bouillon`).split(/\s+/));
 function known(line:string, vocabulary:Set<string>) {
   return line.split(' ').some(word=>vocabulary.has(word) || vocabulary.has(word.replace(/ies$/,'y').replace(/s$/,'')) ||
     vocabulary.has(word.replace(/es$/,'')));
@@ -87,7 +91,7 @@ function repeats(a:RecentSnack,b:RecentSnack) {
     (common>=2 && common===Math.min(left.size,right.size) && Math.abs(left.size-right.size)<=1));
 }
 
-export function checkChoices(meals:Snack[], prefs:Preferences={}, recent:RecentSnack[]=[], language?:string) {
+export function checkChoices(meals:Snack[], prefs:Preferences={}, recent:RecentSnack[]=[], language?:string, mealNotes?:string) {
   const avoid=split(prefs.avoid), likes=split(prefs.likes);
   const seen=[...recent];
   for (const dish of meals) {
@@ -103,6 +107,11 @@ export function checkChoices(meals:Snack[], prefs:Preferences={}, recent:RecentS
     if (likes.length && !likes.some(v=>ingredients.some(line=>matches(line,v)))) throw Error('likes');
     if (foods.some(v=>!v || ['gluten','dairy','protein','carbs','fat','fiber','fibre','sugar substitute'].includes(v))) throw Error('quality');
     if (!foods.some(v=>known(v,bases)) || foods.some(v=>!known(v,bases) && !known(v,extras))) throw Error('quality');
+    // Where we can identify a starting food, require continuity with the user's meal.
+    if (mealNotes && language==='en') {
+      const anchors=clean(mealNotes).split(' ').filter(word=>known(word,bases) && !avoid.some(v=>matches(word,v)));
+      if (anchors.length && !anchors.some(word=>lines.some(line=>matches(line,word)))) throw Error('meal');
+    }
     const energy=4*(dish.protein+dish.carbs)+9*dish.fat;
     if (!energy || Math.abs(energy-dish.calories)>Math.max(20,dish.calories*0.25)) throw Error('quality');
     const recipe={name:dish.name,foods};

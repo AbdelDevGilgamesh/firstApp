@@ -1,3 +1,4 @@
+import { MealDescription } from '@/src/components/MealDescription';
 import { SnackChoices } from '@/src/components/SnackChoices';
 import { SnackQuest, rememberSnack, type SnackInput } from '@/src/components/SnackQuest';
 import { useAppDialog } from '@/src/context/AppDialogContext';
@@ -43,6 +44,8 @@ export default function Kitchen() {
   const {freeze}=useLocalSearchParams<{freeze?:string}>();
   const [tool,setTool]=useState<Tool|null>(freeze==='1'?'freeze':null);
   const [snack,setSnack]=useState<SnackInput>();
+  const mealDraft=useRef<SnackInput|undefined>(undefined);
+  const [voiceBusy,setVoiceBusy]=useState(false);
   const [notes,setNotes]=useState('');
   const [photo,setPhoto]=useState<{uri:string;base64:string}>();
   const [item,setItem]=useState<Order>();
@@ -66,12 +69,17 @@ export default function Kitchen() {
   const logged=days.filter(d=>d.count);
   const priceLabel=(n:number)=>n===1?t('meal.saveCost'):t('today.tokens',{count:n});
   const price=tool?prices[tool]:0;
-  const missing=tool==='snack'?!snack:tool==='freeze'?!eligible:tool==='fridge'?!photo:tool==='report'?!logged.length:
-    (tool==='swap'||tool==='optimize')&&!notes.trim();
+  const personalized=tool==='snack'||tool==='optimize';
+  const missing=personalized?(!snack||voiceBusy||(tool==='optimize'&&!notes.trim())):tool==='freeze'?!eligible:tool==='fridge'?!photo:tool==='report'?!logged.length:
+    tool==='swap'&&!notes.trim();
   const dishes=item?.result.meals.filter(m=>m.day===day)??[];
   const total=dishes.reduce((n,d)=>n+d.calories,0);
   const show=(next:Tool|null,result?:Order)=>{
-    setSnack(undefined);setTool(next);setItem(result);setDay(1);setNotes('');setPhoto(undefined);setMessage('');
+    if(next!=='optimize'||tool!=='optimize'){
+      setNotes('');
+      mealDraft.current=undefined;
+    } else if(snack) mealDraft.current=snack;
+    setVoiceBusy(false);setSnack(undefined);setTool(next);setItem(result);setDay(1);setPhoto(undefined);setMessage('');
     scroll.current?.scrollTo({y:0,animated:false});
   };
   function back(){
@@ -106,7 +114,9 @@ export default function Kitchen() {
       const input=tool==='freeze'?{}:{
         language,notes:notes.trim(),goal:profile?.goal,style:profile?.style,
         targets:{calories:dailyGoal,...macroGoals},
-        ...(tool==='snack' && snack ? {preferences:snack, remaining:{
+        ...(personalized && snack ? {preferences:tool==='optimize'
+          ? {likes:snack.likes,avoid:snack.avoid,tastes:snack.tastes,mealKcal:snack.snackKcal}
+          : snack, remaining:{
           calories:dailyGoal-days[6].calories, protein:macroGoals.protein-days[6].protein,
           carbs:macroGoals.carbs-days[6].carbs, fat:macroGoals.fat-days[6].fat,
         }}:{}),
@@ -114,7 +124,7 @@ export default function Kitchen() {
       };
       const result=await order({tool,input,photo:photo?.base64});
       if(!result)throw Error();
-      if(tool==='snack' && snack) await rememberSnack(snack);
+      if(personalized && snack) await rememberSnack(snack,tool==='optimize');
       show(tool,tool==='freeze'?undefined:result);
     } catch (error) {
       if (error instanceof SnackSuggestionError) { setMessage(t(error.key)); return; }
@@ -124,7 +134,7 @@ export default function Kitchen() {
     } finally {lock.current=false;setBusy(false);}
   }
   function log(dish:Dish) {
-    const preview = tool === 'snack' ? {
+    const preview = personalized ? {
       variant: 'snack' as const,
       title: dish.name,
       summary: (
@@ -158,12 +168,16 @@ export default function Kitchen() {
       {busy?<ActivityIndicator color="white"/>:<Text style={s.white}>{title}</Text>}
     </Pressable>
   );
+  const mealForm=tool==='optimize' && !item;
+  const actionLabel=!walletReady?t('common.retry'):tokenBalance<price?t('ai.notEnoughTokens'):
+    tool==='snack'?t('sn.generate'):t(tool==='optimize'?'opt.generate':tool==='freeze'?'k.freeze':'k.generate')+' · '+priceLabel(price);
+  const feedback=message?<Text accessibilityLiveRegion="polite" style={[s.body,{color:theme.danger}]}>{message}</Text>:null;
   const latest=tool && !item ? kitchen.items.find(o=>o.tool===tool) : undefined;
   const title=t(tool?'k.'+tool:'k.title');
   return <SafeAreaView style={{flex:1,backgroundColor:theme.background}}>
     <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
       <View style={[s.line,{paddingHorizontal:16,minHeight:54}]}>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={back} hitSlop={10} style={s.line}>
+        <Pressable accessibilityRole="button" disabled={busy||voiceBusy} onPress={back} hitSlop={10} style={s.line}>
           <Ionicons name="chevron-back" size={18} color={theme.primary}/>
           <Text style={[s.bold,{color:theme.primary}]}>{t('common.back')}</Text>
         </Pressable>
@@ -194,9 +208,9 @@ export default function Kitchen() {
             </View>
           ))}
         </> : <>
-          {tool==='snack' && item ? <SnackChoices key={item.request_id} dishes={dishes}
+          {personalized && item ? <SnackChoices meal={tool==='optimize'} key={item.request_id} dishes={dishes}
             summary={item.result.summary} consumed={days[6].calories} goal={dailyGoal}
-            onLog={log} onEdit={()=>show('snack')}/> : <>
+            onLog={log} onEdit={()=>show(tool)}/> : <>
           <View style={s.line}><GameBadge icon={tools[tool][0]} tone={tools[tool][1]} size={39}/>
             <Text style={[s.title,ink,{flex:1}]}>{title}</Text></View>
           {item ? <>
@@ -226,11 +240,13 @@ export default function Kitchen() {
             <Text style={muted}>{t('k.caution')}</Text>
             {button(t('common.done'),back)}
           </> : <>
-            {latest && <Pressable accessibilityRole="button" disabled={busy} style={s.latest} onPress={()=>show(tool,latest)}>
+            {latest && <Pressable accessibilityRole="button" disabled={busy||voiceBusy} style={s.latest} onPress={()=>show(tool,latest)}>
               <Ionicons name="time-outline" color={accent.color} size={18}/>
               <Text style={[s.bold,accent,{flexShrink:1}]}>{t('k.latest')}</Text>
             </Pressable>}
-            {tool==='snack' ? <SnackQuest consumed={days[6].calories} onChange={setSnack} busy={busy}/> : <>
+            {personalized ? <SnackQuest draft={mealDraft.current} meal={tool==='optimize'} consumed={days[6].calories} onChange={setSnack} busy={busy||voiceBusy}>
+              {tool==='optimize' && <MealDescription value={notes} onChange={setNotes} disabled={busy} onBusy={setVoiceBusy}/>}
+            </SnackQuest> : <>
             <Text style={[s.body,muted]}>{t('k.hint.'+tool)}</Text>
             {tool==='freeze'?<View style={[s.dish,box]}>
               <Text style={[s.bold,ink]}>{yesterday}</Text>
@@ -250,18 +266,21 @@ export default function Kitchen() {
                 </Pressable>)}</View>
               </>}
               {tool!=='report' && <TextInput editable={!busy} multiline maxLength={500} value={notes} onChangeText={setNotes}
-                placeholder={t(tool==='swap'||tool==='optimize'?'k.required':'k.optional')} placeholderTextColor={theme.mutedText}
+                placeholder={t(tool==='swap'?'k.required':'k.optional')} placeholderTextColor={theme.mutedText}
                 style={[s.input,box,ink]}/>}
               <Text style={[s.note,muted]}>{t('k.privacy')}</Text>
             </>}
             </>}
-            {!(tool==='freeze' && !eligible) && button(!walletReady?t('common.retry'):tokenBalance<price?t('ai.notEnoughTokens'):
-              tool==='snack'?t('sn.generate'):t(tool==='freeze'?'k.freeze':'k.generate')+' · '+priceLabel(price),run,busy||missing)}
+            {!mealForm && !(tool==='freeze' && !eligible) && button(actionLabel,run,busy||missing)}
           </>}
           </>}
         </>}
-        {!!message && <Text accessibilityLiveRegion="polite" style={[s.body,{color:theme.danger}]}>{message}</Text>}
+        {!mealForm && feedback}
       </ScrollView>
+      {mealForm && <View style={{paddingHorizontal:18,paddingVertical:10,gap:8,borderTopWidth:1,borderColor:theme.cardBorder}}>
+        {feedback}
+        {button(actionLabel,run,busy||missing)}
+      </View>}
     </KeyboardAvoidingView>
   </SafeAreaView>;
 }

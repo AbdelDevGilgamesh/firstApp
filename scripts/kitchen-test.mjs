@@ -81,6 +81,15 @@ globalThis.fetch = async (url,options) => {
     if(mode==='duplicate')result.meals[2].name=' RICE! ';
     if(mode==='offTarget')result.meals[2].calories=350;
   }
+  if(data.systemInstruction.parts[0].text.includes('Improve the specific meal')){
+    const input=JSON.parse(data.contents[0].parts[0].text);
+    assert.ok(Array.isArray(input.recentMeals));
+    result.meals=['Chicken','Egg','Tofu'].map(name=>({...dish,name:name+' rice bowl',calories:500,protein:32,carbs:60,fat:14,
+      ingredients:[{name:'Rice',english:'Rice',grams:150},{name,english:name,grams:110}],
+      change:'Add '+name+' for more protein.',preparation:'Serve warm.'}));
+    if(mode==='noChange')delete result.meals[0].change;
+    if(mode==='unrelated')result.meals[0].ingredients.shift();
+  }
   if(mode==='bad')result.meals=[{...dish,calories:-1}];
   const text=JSON.stringify(result);
   return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]});
@@ -88,7 +97,7 @@ globalThis.fetch = async (url,options) => {
 async function request(tool){
   return serve(new Request('https://fixture.invalid/',{method:'POST',headers:{authorization:'Bearer fixture'},
     body:JSON.stringify({tool,profile:'profile',id:'id',today:'2026-12-22',
-      input:{language:'en',preferences:{tastes:mode.startsWith('creamy')?['creamy']:[],likes,avoid:mode==='excluded'?'fruit':avoid,snackKcal:target},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
+      input:{language:'en',preferences:{mealKcal:tool==='optimize'?600:undefined,tastes:mode.startsWith('creamy')?['creamy']:[],likes,avoid:mode==='excluded'?'fruit':avoid,snackKcal:target},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
 }
 for (const [key,n] of Object.entries({snack:3,swap:2,optimize:1,day:3,week:21,report:0,fridge:2,freeze:0})){
   count=n;
@@ -192,6 +201,25 @@ for (mode of ['creamySplit','creamyPool','creamyBlocked']) {
     assert.equal(commits,start+1);
     assert.equal(providerCalls-calls,mode==='creamyPool'?1:2);
   }
+}
+target=undefined;
+mode='ok';
+likes='Rice';
+avoid='Gluten';
+const optimized=await request('optimize');
+assert.equal(optimized.status,200);
+const meals=(await optimized.json()).item.result.meals;
+assert.equal(meals.length,3);
+assert.ok(meals.every(m=>m.change && m.calories===600 && m.portion.includes('180 g Rice')));
+const charged=commits;
+for(mode of ['noChange','unrelated','excludeEgg','recentMeal','missingLike']){
+  likes=mode==='unrelated'?'':mode==='missingLike'?'Salmon':'Rice';
+  avoid=mode==='excludeEgg'?'Eggs':'';
+  recent=mode==='recentMeal'?[{tool:'optimize',result:{meals:[meals[0]]}}]:[];
+  const failed=await request('optimize');
+  assert.equal(failed.status,422,mode);
+  assert.equal((await failed.json()).error,'meal_choices');
+  assert.equal(commits,charged);
 }
 const streak=source('src/services/streakService.ts').split('export async function loadLoggingStreak')[0].replace(/^import .*$/gm,'');
 const calculate=Function(stripTypeScriptTypes(streak).replaceAll('export ','')+';return [calculateLoggingStreak,getLocalDateKey,addDays]')();
