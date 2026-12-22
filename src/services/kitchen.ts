@@ -27,7 +27,7 @@ export async function kitchenHistory():Promise<KitchenHistory | null> {
 }
 
 export class KitchenError extends Error {
-  constructor(readonly key:'sn.targetError'|'sn.choicesError'|'opt.error'|'recipe.unclear'|'recipe.failed'|'dp.failed'|'wp.failed') { super(key); }
+  constructor(readonly key:'sn.targetError'|'sn.choicesError'|'opt.error'|'recipe.unclear'|'recipe.failed'|'dp.failed'|'wp.failed',readonly missing?:Record<string,number>) { super(key); }
 }
 
 export async function kitchenOrder(request:Request) {
@@ -40,7 +40,7 @@ export async function kitchenOrder(request:Request) {
         && data.transaction?.amount===-prices[request.tool]) return data;
     if ((request.tool==='snack'||request.tool==='optimize'||request.tool==='recipe'||request.tool==='day'||request.tool==='week') && error?.context?.status===422) {
       const detail = await error.context.json().catch(()=>null);
-      if (detail?.error==='week_plan') throw new KitchenError('wp.failed');
+      if (detail?.error==='week_plan') throw new KitchenError('wp.failed',detail.missing);
       if (detail?.error==='day_plan') throw new KitchenError('dp.failed');
       if (detail?.error==='unclear_dish') throw new KitchenError('recipe.unclear');
       if (detail?.error==='recipe_incomplete') throw new KitchenError('recipe.failed');

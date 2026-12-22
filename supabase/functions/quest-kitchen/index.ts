@@ -1,4 +1,4 @@
-import { makeDay, makeWeek, weekContext } from './plans.ts';
+import { makeDay, makeWeek, weekContext, WeekShortfall } from './plans.ts';
 import { dailyContext, englishText } from './day.ts';
 import { readRecipe, recipePrompt } from './recipe.ts';
 import { checkChoices, type RecentSnack } from './snacks.ts';
@@ -246,7 +246,15 @@ export async function handle(req: Request) {
     }
     if(daily||week){
       const request=(data:unknown,prompt:string)=>generate(week?'week':'day',JSON.stringify(data),undefined,undefined,'',prompt);
-      const result=week?await makeWeek(week,request,validateDish).catch(()=>null):await makeDay(daily!,request,validateDish);
+      let result;
+      try{
+        result=week?await makeWeek(week,request,validateDish):await makeDay(daily!,request,validateDish);
+      }catch(e){
+        if(!week)throw e;
+        if(e instanceof WeekShortfall)return reply({error:'week_plan',missing:e.missing},422);
+        console.warn('Weekly rejection',e instanceof Error&&e.message==='likes'?'likes':'unexpected');
+        return reply({error:'week_plan'},422);
+      }
       if(!result)return reply({error:week?'week_plan':'day_plan'},422);
       return reply(await order(result));
     }

@@ -134,7 +134,12 @@ export default function Kitchen() {
       if(tool==='snack' && snack) await rememberSnack(snack);
       show(tool,tool==='freeze'?undefined:result);
     } catch (error) {
-      if (error instanceof KitchenError) { setMessage(t(error.key)); return; }
+      if (error instanceof KitchenError) {
+        const gaps=Object.entries(error.missing??{}).map(([slot,n])=>
+          (slot.startsWith('Snack ')?t('dp.Snack')+slot.slice(5):t('dp.'+slot))+' × '+n);
+        setMessage(gaps.length?t('wp.missing')+'\n'+gaps.join(' · '):t(error.key));
+        return;
+      }
       setMessage(t('k.error'));
       await refreshKitchen();
       retryWallet();

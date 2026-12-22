@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 globalThis.Deno={serve(){},env:{get:()=> 'fixture'}};
 const {handle}=await import('../supabase/functions/quest-kitchen/index.ts');
+const repairs=[];
 let charges=0, mode='ok', tries=0;
 globalThis.fetch=async(url,{body})=>{
   if(url.endsWith('/user'))return Response.json({id:'user'});
@@ -21,6 +22,18 @@ globalThis.fetch=async(url,{body})=>{
     return {slot,name:slot+' '+label+' '+i,calories,minutes:15,protein:calories/8,carbs:calories/8,fat:0,
       ingredients:[{english:label,grams:100}],preparation:'Serve.'};
   });
+  if(mode==='repair'||mode==='stuck'){
+    const {slot}=portions[0];
+    if(payload.missing){
+      repairs.push([slot,payload.missing,payload.avoid,payload.alreadyUsed.length]);
+      for(const m of meals)m.name+=' alternative';
+      if(mode==='stuck')for(const m of meals)m.ingredients=[{english:'Milk',grams:100}];
+    }else{
+      meals.splice(({Breakfast:7,Lunch:6,Dinner:6,Snack:10})[slot]);
+      meals.push({...meals[0],name:'Milk',ingredients:[{english:'Milk',grams:100}]},
+        {...meals[0],name:'No weight',ingredients:[]},{...meals[0],name:'Bad macros',protein:0,carbs:0});
+    }
+  }
   if(mode==='partial')meals[tries===1?0:1].minutes=0;
   if(mode==='logged' || mode==='missing'){
     const limit=mode==='missing'?6:({Breakfast:7,Lunch:7,Dinner:7,Snack:9})[portions[0].slot];
@@ -93,3 +106,15 @@ for(const count of [4,0,7,2.5]){
 }
 assert.equal(charges,10);
 console.log('PASS 1–6 slots, complete week with missing swaps, no charge on incomplete or invalid requests');
+mode='repair';
+plan.count=4;
+const repaired=await request('week');
+assert.deepEqual(repairs.sort(),[['Dinner',1,'Milk',6],['Lunch',1,'Milk',6]]);
+assert.equal(repaired.meals.length,28);
+assert.equal(new Set(repaired.meals.map(m=>m.name)).size,28);
+assert.ok(repaired.meals.every(m=>!m.portion.includes('Milk')));
+assert.equal(charges,11);
+mode='stuck';
+assert.deepEqual(await request('week'),{error:'week_plan',missing:{Lunch:1,Dinner:1}});
+assert.equal(charges,11);
+console.log('PASS 7/6/6/10 recovery, per-slot diagnostics and rejected repairs cost nothing');
