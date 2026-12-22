@@ -8,7 +8,7 @@ import { KitchenProgress, SnackQuest, rememberSnack, type SnackInput } from '@/s
 import { useAppDialog } from '@/src/context/AppDialogContext';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Picker from 'expo-image-picker';
@@ -56,6 +56,7 @@ export default function Kitchen() {
   const [day,setDay]=useState(1);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
+  const changeWeek=useCallback((v:WeekSetup)=>{setWeek(v);setMessage('');},[]);
   const lock=useRef(false);
   const scroll=useRef<ScrollView>(null);
   const ink={color:theme.text}, muted={color:theme.mutedText};
@@ -256,7 +257,7 @@ export default function Kitchen() {
               <Ionicons name="time-outline" color={accent.color} size={18}/>
               <Text style={[s.bold,accent,{flexShrink:1}]}>{t('k.latest')}</Text>
             </Pressable>}
-            {tool==='week'?<WeeklySetup busy={busy} onBusy={setVoiceBusy} update={setWeek} onOpen={result=>show('week',result)}/> :
+            {tool==='week'?<WeeklySetup busy={busy} onBusy={setVoiceBusy} update={changeWeek} onOpen={result=>show('week',result)}/> :
             tool==='day' ? <DailyQuest plan={plan} labels={labels} update={v=>{setPlan(v);setMessage('');}} used={days[6]}
               goal={{calories:dailyGoal,...macroGoals}} busy={busy} onBusy={setVoiceBusy}/> :
             tool==='recipe' ? <RecipePhoto uri={photo?.uri} busy={busy} onPick={pick}/> :

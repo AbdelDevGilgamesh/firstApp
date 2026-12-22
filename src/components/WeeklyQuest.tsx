@@ -46,7 +46,7 @@ function useColors(){
 }
 type SetupProps={busy:boolean;onBusy:(v:boolean)=>void;update:(v:WeekSetup)=>void;onOpen:(o:Order)=>void};
 export function WeeklySetup({busy,onBusy,update,onOpen}:SetupProps){
-  const {t}=useLanguage();
+  const {t,language}=useLanguage();
   const {theme,ink,muted,line,purple,soft}=useColors();
   const {macroGoals:g,dailyGoal}=useCalories();
   const {kitchen}=useTokens();
@@ -77,17 +77,14 @@ export function WeeklySetup({busy,onBusy,update,onOpen}:SetupProps){
     void storage.setItem(key,JSON.stringify(next)).then(()=>setSavedOK(true)).catch(()=>setSavedOK(false));
   }
   const disabled=busy||opening||!loaded;
-  const step=(label:string,value:string,minus:boolean,plus:boolean,move:(n:number)=>void)=>
-    <View style={[s.row,s.border,line]}>
-      <Text style={[s.bold,ink,{flex:1}]}>{label}</Text>
-      {[-1,1].map(n=><View key={n} style={s.row}>
-        {n===1&&<Text style={[s.bold,ink]}>{value}</Text>}
-        <Pressable disabled={disabled||(n===1?plus:minus)} accessibilityRole="button" accessibilityLabel={label+(n===1?' +':' −')}
-          hitSlop={4} style={[s.step,{backgroundColor:soft,opacity:(n===1?plus:minus)?0.4:1}]} onPress={()=>move(n)}>
-          <Ionicons name={n===1?'add':'remove'} size={22} color={purple}/>
-        </Pressable>
-      </View>)}
-    </View>;
+  const [expanded,calendar]=useState(false);
+  const dates=Array.from({length:29},(_,i)=>shift(today,i));
+  const offset=Math.max(0,dates.indexOf(w.start));
+  const first=Math.min(22,Math.floor(offset/7)*7);
+  const visible=expanded?dates:dates.slice(first,first+7);
+  const label=(d:string)=>date(d).toLocaleDateString(language,{month:'short',day:'numeric'});
+  const period=label(w.start)+' – '+label(shift(w.start,6));
+  const mealSlots=['Breakfast','Lunch','Dinner','Snack'].slice(w.count===2?1:0,w.count===4?4:3);
   const chip=(label:string,selected:boolean,press:()=>void)=><Pressable key={label} accessibilityRole="button" aria-pressed={selected}
     disabled={disabled} onPress={press} style={[s.chip,{backgroundColor:selected?soft:theme.card,borderColor:selected?purple:theme.cardBorder}]}>
     {selected&&<Ionicons name="checkmark-circle" color={purple} size={16}/>}
@@ -108,9 +105,46 @@ export function WeeklySetup({busy,onBusy,update,onOpen}:SetupProps){
       <Text style={[s.bold,ink,{flex:1}]}>{range(o.start)}</Text><Ionicons name="chevron-forward" size={18} color={theme.primary}/>
     </Pressable>)}
     {error&&<Pressable onPress={()=>weekly('list').then(v=>{list(v);fail(false);}).catch(()=>fail(true))}><Text style={{color:theme.danger}}>{t('wp.saved')} · {t('common.retry')}</Text></Pressable>}
-    <View>{step(t('wp.start'),short(w.start),w.start<=today,w.start>=shift(today,28),n=>patch({start:shift(w.start,n)}))}
-      {step(t('wp.count'),String(w.count),w.count===2,w.count===4,n=>patch({count:w.count+n}))}</View>
-    <Text style={[s.small,muted]}>{['Breakfast','Lunch','Dinner','Snack'].slice(w.count===2?1:0,w.count===4?4:3).map(v=>t('dp.'+v)).join(' · ')}</Text>
+    <View style={{gap:7}}>
+      <Pressable disabled={disabled} accessibilityRole="button" aria-expanded={expanded} onPress={()=>calendar(!expanded)}
+        style={[s.row,{minHeight:42,flexWrap:'wrap'}]}>
+        <Ionicons name="calendar-outline" size={19} color={purple}/>
+        <Text style={[s.heading,ink,{flexGrow:1}]}>{t('wp.start')}</Text>
+        <View style={[s.row,{gap:3}]}><Text style={[s.small,{color:purple}]}>{period}</Text>
+          <Ionicons name={expanded?'chevron-up':'chevron-down'} size={17} color={purple}/></View>
+      </Pressable>
+      {Array.from({length:Math.ceil(visible.length/7)},(_,row)=><View key={row} style={s.calendar}>
+        {days.map(n=>{
+          const d=visible[row*7+n-1];
+          if(!d)return <View key={n} style={{flex:1}}/>;
+          const active=d===w.start;
+          return <Pressable key={n} accessibilityRole="button" aria-pressed={active} disabled={disabled}
+            accessibilityLabel={date(d).toLocaleDateString(language,{weekday:'long',month:'long',day:'numeric'})}
+            onPress={()=>{patch({start:d});calendar(false);}}
+            style={({pressed})=>[s.date,{backgroundColor:active?'#7043BD':pressed?soft:theme.chipBackground,
+              borderBottomColor:active?'#492783':'transparent'}]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize:11,fontWeight:'700',color:active?'#F3EBFF':theme.mutedText}}>
+              {expanded&&(n===1||date(d).getDate()===1)?date(d).toLocaleDateString(language,{month:'short'}):date(d).toLocaleDateString(language,{weekday:'short'})}
+            </Text>
+            <Text style={[s.heading,{color:active?'white':theme.text}]}>{date(d).getDate()}</Text>
+            <View style={{width:5,height:5,borderRadius:3,backgroundColor:d===today?(active?'#FFDA6C':purple):'transparent'}}/>
+          </Pressable>;
+        })}
+      </View>)}
+    </View>
+    <View style={{gap:7}}>
+      <View style={[s.row,{flexWrap:'wrap'}]}>
+        <Ionicons name="restaurant-outline" color={purple} size={19}/>
+        <Text style={[s.heading,ink,{flexGrow:1}]}>{t('wp.count')}</Text>
+        <View accessibilityRole="radiogroup" style={[s.selector,{backgroundColor:theme.chipBackground}]}>
+          {[2,3,4].map(n=><Pressable key={n} accessibilityRole="radio" aria-checked={w.count===n} accessibilityLabel={t('wp.count')+' '+n}
+            disabled={disabled} onPress={()=>patch({count:n})} style={[s.choice,w.count===n&&{backgroundColor:'#7043BD'}]}>
+            <Text style={[s.bold,{color:w.count===n?'white':theme.text}]}>{n}</Text>
+          </Pressable>)}
+        </View>
+      </View>
+      <Text accessibilityLiveRegion="polite" style={[s.small,muted]}>{mealSlots.map(v=>t('dp.'+v)).join(' · ')}</Text>
+    </View>
     <Text style={[s.heading,ink]}>{t('wp.style')}</Text>
     <View style={s.wrap}>{['quick','budget','prep'].map(v=>chip(t('dp.'+v),w.options.includes(v),()=>patch({options:w.options.includes(v)?w.options.filter(x=>x!==v):[...w.options,v]})))}</View>
     <Text style={[s.heading,ink]}>{t('wp.variety')}</Text>
@@ -265,7 +299,10 @@ const s=StyleSheet.create({
   note:{fontSize:13,lineHeight:19},body:{fontSize:15,lineHeight:22},
   row:{flexDirection:'row',alignItems:'center',gap:8,minHeight:24},
   border:{borderBottomWidth:StyleSheet.hairlineWidth,paddingVertical:6},
-  step:{height:36,width:38,borderRadius:12,alignItems:'center',justifyContent:'center'},
+  calendar:{flexDirection:'row',gap:4},
+  date:{flex:1,alignItems:'center',justifyContent:'center',minHeight:62,borderRadius:13,borderBottomWidth:3,gap:2,paddingTop:5},
+  selector:{flexDirection:'row',borderRadius:15,padding:3},
+  choice:{minWidth:44,minHeight:42,alignItems:'center',justifyContent:'center',borderRadius:12},
   wrap:{flexDirection:'row',flexWrap:'wrap',gap:7},
   chip:{minHeight:40,paddingHorizontal:11,borderWidth:1,borderBottomWidth:2,borderRadius:14,flexDirection:'row',alignItems:'center',gap:4},
   input:{fontSize:16,minHeight:42},

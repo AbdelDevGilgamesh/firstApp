@@ -123,7 +123,7 @@ Return separate alternatives, each close to ${target} kcal, using realistic ingr
 Use ingredients instead of portion. Include every ingredient with numeric weight in grams.
 Give honest calorie and macro estimates for the listed weights. Do not mention weights or calories in names or summary.` : '') + (retry ? `\nPrevious set failed validation (${retry}). Correct that issue. Return five fresh candidates with complete ingredients, preparation steps and consistent macros.` : ''));
   const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent', {
-    method:'POST', signal:AbortSignal.timeout(85000),
+    method:'POST', signal:AbortSignal.timeout(tool==='week'&&customPrompt?38000:85000),
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
     body:JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts}],
       generationConfig:{responseMimeType:'application/json',temperature:0.45,maxOutputTokens:tool==='week'?10000:4096}}),

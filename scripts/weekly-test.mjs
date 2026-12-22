@@ -12,7 +12,10 @@ globalThis.fetch=async(url,{body})=>{
   }
   tries++;
   if(mode==='down')return new Response(null,{status:503});
-  const {portions}=JSON.parse(data.contents[0].parts[0].text);
+  const payload=JSON.parse(data.contents[0].parts[0].text);
+  const {alternatives,budget}=payload;
+  const portions=alternatives?Array(mode==='short'?2:alternatives).fill(payload.portions[0]):payload.portions;
+  if(alternatives && (payload.portions.length!==1 || budget.calories!==portions[0].calories))throw Error('budget');
   const meals=portions.map(({slot,calories},i)=>{
     const label=slot==='Lunch'?'Chicken':'Rice';
     return {slot,name:slot+' '+label+' '+i,calories,minutes:15,protein:calories/8,carbs:calories/8,fat:0,
@@ -24,7 +27,7 @@ globalThis.fetch=async(url,{body})=>{
 };
 const plan={start:'2026-12-22',count:3,leftovers:false,remainingOnly:true,slots:['Breakfast','Lunch','Dinner','Snack'],style:'',options:['budget'],likes:'',avoid:'',notes:'Chicken'};
 async function request(tool){
-  const input={[tool==='week'?'week':'plan']:plan,style:'balanced',loggedFoods:[],targets:{calories:3350,protein:167,carbs:437,fat:104},
+  const input={[tool==='week'?'week':'plan']:plan,style:mode==='short'?'high_protein':'balanced',loggedFoods:[],targets:{calories:3350,protein:167,carbs:437,fat:104},
     consumedToday:{calories:830,protein:40,carbs:100,fat:30}};
   const res=await handle(new Request('https://test.invalid',{method:'POST',headers:{authorization:'test'},
     body:JSON.stringify({id:'one',profile:'p',tool,today:plan.start,input})}));
@@ -56,3 +59,17 @@ for(const count of [2,3,4]){
 }
 assert.equal(charges,5);
 console.log('PASS daily chicken, partial retry, exclusions, weekly budgets, leftovers and swaps');
+
+mode='short';
+Object.assign(plan,{count:3,leftovers:false,notes:'',likes:'',avoid:'',options:[]});
+const recovered=await request('week');
+assert.equal(recovered.meals.length,21);
+assert.ok(recovered.meals.every(m=>m.portion.includes(' g ')));
+for(const slot of ['Breakfast','Lunch','Dinner']){
+  const choices=[...recovered.meals.filter(m=>m.slot===slot),...recovered.week.reserve[slot]];
+  assert.equal(new Set(choices.map(m=>m.name)).size,10);
+}
+mode='down';
+assert.equal((await request('week')).error,'week_plan');
+assert.equal(charges,6);
+console.log('PASS: partial weekly responses, 21 meals, swaps, provider outage');
