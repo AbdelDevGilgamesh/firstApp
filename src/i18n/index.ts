@@ -13,6 +13,9 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 ];
 
 const en: TranslationMap = {
+  'sn.pick': 'Pick a snack',
+  'sn.edit': 'Change preferences',
+  'sn.generate': '3 options · 1 token',
   'sn.taste': "What sounds good?",
   'sn.sweet': "Sweet",
   'sn.savory': "Savory",
@@ -579,6 +582,9 @@ const en: TranslationMap = {
 };
 
 const fr: TranslationMap = {
+  'sn.pick': 'Choisis un en-cas',
+  'sn.edit': 'Modifier les préférences',
+  'sn.generate': '3 options · 1 jeton',
   'sn.taste': "Une envie ?",
   'sn.sweet': "Sucré",
   'sn.savory': "Salé",
@@ -897,6 +903,9 @@ const fr: TranslationMap = {
 };
 
 const es: TranslationMap = {
+  'sn.pick': 'Elige un tentempié',
+  'sn.edit': 'Cambiar preferencias',
+  'sn.generate': '3 opciones · 1 ficha',
   'sn.taste': "¿Qué te apetece?",
   'sn.sweet': "Dulce",
   'sn.savory': "Salado",
@@ -1198,6 +1207,9 @@ const es: TranslationMap = {
 };
 
 const ar: TranslationMap = {
+  'sn.pick': 'اختر وجبة خفيفة',
+  'sn.edit': 'تعديل التفضيلات',
+  'sn.generate': '٣ خيارات · رمز واحد',
   'sn.taste': "ماذا تفضّل؟",
   'sn.sweet': "حلو",
   'sn.savory': "مالح",
@@ -1499,6 +1511,9 @@ const ar: TranslationMap = {
 };
 
 const zh: TranslationMap = {
+  'sn.pick': '选择加餐',
+  'sn.edit': '修改偏好',
+  'sn.generate': '3 种选择 · 1 枚代币',
   'sn.taste': "想吃什么？",
   'sn.sweet': "甜味",
   'sn.savory': "咸香",
@@ -1800,6 +1815,9 @@ const zh: TranslationMap = {
 };
 
 const pt: TranslationMap = {
+  'sn.pick': 'Escolha um lanche',
+  'sn.edit': 'Alterar preferências',
+  'sn.generate': '3 opções · 1 ficha',
   'sn.taste': "O que prefere?",
   'sn.sweet': "Doce",
   'sn.savory': "Salgado",
@@ -2101,6 +2119,9 @@ const pt: TranslationMap = {
 };
 
 const de: TranslationMap = {
+  'sn.pick': 'Snack wählen',
+  'sn.edit': 'Vorlieben ändern',
+  'sn.generate': '3 Optionen · 1 Token',
   'sn.taste': "Worauf hast du Lust?",
   'sn.sweet': "Süß",
   'sn.savory': "Herzhaft",

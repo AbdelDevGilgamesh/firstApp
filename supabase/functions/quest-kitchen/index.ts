@@ -6,7 +6,9 @@ const headers = {
 };
 const reply = (value: unknown, status = 200) => Response.json(value, { headers, status });
 const tasks = {
-  snack: `Suggest exactly one practical snack. Treat preferences.avoid as mandatory food exclusions,
+  snack: `Suggest exactly three distinct practical snack alternatives, each with a different main ingredient
+or preparation. Give each a short distinct name. Each snack must independently meet the preferences.
+The user will choose only one. Write one short summary describing the shared fit of all three. Treat preferences.avoid as mandatory food exclusions,
 including related ingredients, translations and derivatives. Respect the user's nutrition style,
 goal and any dietary restrictions in notes. Never let likes override exclusions.
 Include a compatible favorite from preferences.likes where possible and match preferences.tastes.
@@ -27,7 +29,7 @@ const text = (value: unknown, limit: number) =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= limit;
 export function validate(tool: Tool, raw: any) {
   if (!text(raw?.summary, 1200) || !Array.isArray(raw.meals) || raw.unusable) throw Error('invalid');
-  const expected = { snack: 1, optimize: 1, swap: 2, fridge: 2, day: 3, week: 21, report: 0 }[tool];
+  const expected = { snack: 3, optimize: 1, swap: 2, fridge: 2, day: 3, week: 21, report: 0 }[tool];
   if (raw.meals.length < expected || raw.meals.length > expected + (tool === 'day' ? 1 : 0)) throw Error('incomplete');
   const inventory: string[] = tool === 'fridge' ? raw.inventory : [];
   if (!Array.isArray(inventory) || inventory.length > 40 || (tool === 'fridge' && !inventory.length)
@@ -127,7 +129,15 @@ export async function handle(req: Request) {
     if (check.item) return reply(check);
     if (!check.ready || tool === 'freeze') throw Error('order');
     const result = await generate(tool as Tool,context,photo);
-    if (tool === 'snack') checkSnack(result.meals[0],input?.preferences);
+    if (tool === 'snack') {
+      const names = new Set<string>();
+      for (const dish of result.meals) {
+        checkSnack(dish,input?.preferences);
+        const name = dish.name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+        if (!name || names.has(name)) throw Error('duplicate');
+        names.add(name);
+      }
+    }
     return reply(await order({...result,stats}));
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';

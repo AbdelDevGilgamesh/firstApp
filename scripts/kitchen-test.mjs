@@ -27,6 +27,11 @@ globalThis.fetch = async (url,options) => {
   providerCalls++;
   if(mode==='down')return new Response(null,{status:503});
   const result = {summary:'Example',inventory:['Rice'],meals:Array(count).fill(dish)};
+  if(count===3){
+    result.meals=[dish,{...dish,name:'Toast'},{...dish,name:'Fruit'}];
+    if(mode==='duplicate')result.meals[2].name=' RICE! ';
+    if(mode==='offTarget')result.meals[2].calories=350;
+  }
   if(mode==='bad')result.meals=[{...dish,calories:-1}];
   const text=JSON.stringify(result);
   return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]});
@@ -34,12 +39,13 @@ globalThis.fetch = async (url,options) => {
 async function request(tool){
   return serve(new Request('https://fixture.invalid/',{method:'POST',headers:{authorization:'Bearer fixture'},
     body:JSON.stringify({tool,profile:'profile',id:'id',today:'2026-12-22',
-      input:{preferences:{avoid:mode==='excluded'?'rice':'',snackKcal:mode==='offTarget'?350:130},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
+      input:{preferences:{avoid:mode==='excluded'?'fruit':'',snackKcal:130},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
 }
-for (const [key,n] of Object.entries({snack:1,swap:2,optimize:1,day:3,week:21,report:0,fridge:2,freeze:0})){
+for (const [key,n] of Object.entries({snack:3,swap:2,optimize:1,day:3,week:21,report:0,fridge:2,freeze:0})){
   count=n;
   const res=await request(key);
   assert.equal(res.status,200,key);
+  if(key==='snack')assert.equal((await res.json()).item.result.meals.length,3);
   if(key==='week')assert.equal((await res.json()).item.result.meals.at(-1).day,7);
 }
 assert.equal(commits,8);
@@ -50,7 +56,8 @@ for (mode of ['low','bad','down','incomplete']){
   assert.equal(commits,8);
 }
 assert.equal(providerCalls,10);
-for(mode of ['excluded','offTarget']){
+for(mode of ['excluded','offTarget','duplicate','incomplete']){
+  count=mode==='incomplete'?2:3;
   assert.equal((await request('snack')).status,422);
   assert.equal(commits,8);
 }

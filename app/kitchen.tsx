@@ -1,3 +1,4 @@
+import { SnackChoices } from '@/src/components/SnackChoices';
 import { SnackQuest, rememberSnack, type SnackInput } from '@/src/components/SnackQuest';
 import { useAppDialog } from '@/src/context/AppDialogContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -176,6 +177,9 @@ export default function Kitchen() {
             <Ionicons name="chevron-forward" color={theme.mutedText} size={17}/>
           </Pressable>)}
         </> : <>
+          {tool==='snack' && item ? <SnackChoices key={item.request_id} dishes={dishes}
+            summary={item.result.summary} consumed={days[6].calories} goal={dailyGoal}
+            onLog={log} onEdit={()=>show('snack')}/> : <>
           <View style={s.line}><GameBadge icon={tools[tool][0]} tone={tools[tool][1]} size={39}/>
             <Text style={[s.title,ink,{flex:1}]}>{title}</Text></View>
           {item ? <>
@@ -199,19 +203,11 @@ export default function Kitchen() {
               <Text style={[s.heading,ink]}>{d.name}</Text>
               <Text style={[s.body,muted]}>{d.portion}</Text>
               <Text style={[s.bold,accent]}>{d.calories} kcal · P {d.protein}g · C {d.carbs}g · F {d.fat}g</Text>
-              {tool==='snack' ? <>
-                <View style={{borderTopWidth:1,borderColor:theme.cardBorder,paddingVertical:6,gap:4}}>
-                  <Text style={[s.bold,ink]}>{t('today.title')} · {days[6].calories} → {days[6].calories+d.calories} kcal</Text>
-                  <Text style={muted}>{t('settings.dailyCalories')} · {dailyGoal} kcal</Text>
-                </View>
-                {button(t('meal.addToday')+' · +'+d.calories+' kcal',()=>log(d))}
-              </> : <Pressable accessibilityRole="button" style={{paddingVertical:9}} onPress={()=>log(d)}>
-                <Text style={[s.bold,{color:theme.primary}]}>＋ {t('meal.addToday')}</Text></Pressable>}
+              <Pressable accessibilityRole="button" style={{paddingVertical:9}} onPress={()=>log(d)}>
+                <Text style={[s.bold,{color:theme.primary}]}>＋ {t('meal.addToday')}</Text></Pressable>
             </View>)}
             <Text style={muted}>{t('k.caution')}</Text>
-            {tool==='snack' ? <Pressable accessibilityRole="button" onPress={back} style={{padding:12}}>
-              <Text style={[s.bold,muted,{textAlign:'center'}]}>{t('common.done')}</Text>
-            </Pressable> : button(t('common.done'),back)}
+            {button(t('common.done'),back)}
           </> : <>
             {tool==='snack' ? <SnackQuest consumed={days[6].calories} onChange={setSnack} busy={busy}/> : <>
             <Text style={[s.body,muted]}>{t('k.hint.'+tool)}</Text>
@@ -239,7 +235,8 @@ export default function Kitchen() {
             </>}
             </>}
             {!(tool==='freeze' && !eligible) && button(!walletReady?t('common.retry'):tokenBalance<price?t('ai.notEnoughTokens'):
-              t(tool==='freeze'?'k.freeze':'k.generate')+' · '+priceLabel(price),run,busy||missing)}
+              tool==='snack'?t('sn.generate'):t(tool==='freeze'?'k.freeze':'k.generate')+' · '+priceLabel(price),run,busy||missing)}
+          </>}
           </>}
         </>}
         {!!message && <Text accessibilityLiveRegion="polite" style={[s.body,{color:theme.danger}]}>{message}</Text>}
