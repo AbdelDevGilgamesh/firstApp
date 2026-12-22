@@ -15,7 +15,7 @@ import { useCalories } from '@/src/context/CalorieContext';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { getDateKey } from '@/src/date';
-import { SnackTargetError, prices, Tool, Order, Dish } from '@/src/services/kitchen';
+import { SnackSuggestionError, prices, Tool, Order, Dish } from '@/src/services/kitchen';
 import { loadNutritionProfile } from '@/src/storage';
 
 const tools: Record<Tool, [React.ComponentProps<typeof Ionicons>['name'],GameTone]> = {
@@ -112,7 +112,7 @@ export default function Kitchen() {
       if(tool==='snack' && snack) await rememberSnack(snack);
       show(tool,tool==='freeze'?undefined:result);
     } catch (error) {
-      if (error instanceof SnackTargetError) { setMessage(t('sn.targetError')); return; }
+      if (error instanceof SnackSuggestionError) { setMessage(t(error.key)); return; }
       setMessage(t('k.error'));
       await refreshKitchen();
       retryWallet();

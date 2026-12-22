@@ -14,6 +14,7 @@ export const APP_LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
 
 const en: TranslationMap = {
   'sn.targetError': 'Couldn’t match that calorie target. Try another amount or clear it for Auto. No token spent.',
+  'sn.choicesError': 'Couldn’t find three new snacks that fit. Try a different favorite or taste. No token spent.',
   'sn.pick': 'Pick a snack',
   'sn.edit': 'Change preferences',
   'sn.generate': '3 options · 1 token',
@@ -584,6 +585,7 @@ const en: TranslationMap = {
 
 const fr: TranslationMap = {
   'sn.targetError': 'Objectif non atteint. Modifiez les calories ou effacez le champ pour le mode auto. Aucun jeton dépensé.',
+  'sn.choicesError': 'Impossible de trouver trois nouvelles collations adaptées. Essayez un autre aliment préféré. Aucun jeton dépensé.',
   'sn.pick': 'Choisis un en-cas',
   'sn.edit': 'Modifier les préférences',
   'sn.generate': '3 options · 1 jeton',
@@ -906,6 +908,7 @@ const fr: TranslationMap = {
 
 const es: TranslationMap = {
   'sn.targetError': 'No se pudo ajustar la porción. Cambia las calorías o borra el valor para usar el modo automático. No se gastó ninguna ficha.',
+  'sn.choicesError': 'No se encontraron tres opciones nuevas. Prueba otro favorito. No se gastó ninguna ficha.',
   'sn.pick': 'Elige un tentempié',
   'sn.edit': 'Cambiar preferencias',
   'sn.generate': '3 opciones · 1 ficha',
@@ -1211,6 +1214,7 @@ const es: TranslationMap = {
 
 const ar: TranslationMap = {
   'sn.targetError': 'تعذّر ضبط الكمية. غيّر السعرات أو امسح الرقم للوضع التلقائي. لم يُخصم أي رمز.',
+  'sn.choicesError': 'لم نجد ثلاثة خيارات جديدة تناسبك. جرّب تغيير طعامك المفضل. لم يُخصم أي رمز.',
   'sn.pick': 'اختر وجبة خفيفة',
   'sn.edit': 'تعديل التفضيلات',
   'sn.generate': '٣ خيارات · رمز واحد',
@@ -1516,6 +1520,7 @@ const ar: TranslationMap = {
 
 const zh: TranslationMap = {
   'sn.targetError': '无法匹配目标热量。请更改数值或清空以自动选择。未扣除代币。',
+  'sn.choicesError': '未找到三款合适的新加餐。请换一种喜欢的食物。未扣除代币。',
   'sn.pick': '选择加餐',
   'sn.edit': '修改偏好',
   'sn.generate': '3 种选择 · 1 枚代币',
@@ -1821,6 +1826,7 @@ const zh: TranslationMap = {
 
 const pt: TranslationMap = {
   'sn.targetError': 'Não foi possível ajustar a porção. Altere as calorias ou limpe o campo para usar o modo automático. Nenhuma ficha gasta.',
+  'sn.choicesError': 'Não encontramos três opções novas. Experimente outro favorito. Nenhuma ficha gasta.',
   'sn.pick': 'Escolha um lanche',
   'sn.edit': 'Alterar preferências',
   'sn.generate': '3 opções · 1 ficha',
@@ -2126,6 +2132,7 @@ const pt: TranslationMap = {
 
 const de: TranslationMap = {
   'sn.targetError': 'Kalorienziel nicht erreicht. Ändere den Wert oder lösche ihn für den Automatikmodus. Kein Token verbraucht.',
+  'sn.choicesError': 'Keine drei neuen passenden Snacks gefunden. Versuche eine andere Vorliebe. Kein Token verbraucht.',
   'sn.pick': 'Snack wählen',
   'sn.edit': 'Vorlieben ändern',
   'sn.generate': '3 Optionen · 1 Token',

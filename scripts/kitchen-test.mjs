@@ -13,10 +13,18 @@ let mode = 'ok';
 let count;
 let target = 130;
 let attempts = 0;
+let recent=[];
+let likes='';
+let avoid='';
 const dish = {name:'Rice',portion:'100 g',calories:130,protein:3,carbs:28,fat:1};
 globalThis.fetch = async (url,options) => {
   if(url.endsWith('/auth/v1/user')) return Response.json({id:'owner'});
   const data=JSON.parse(options.body);
+  if(url.endsWith('/rpc/cq_kitchen_history')){
+    assert.equal(options.headers.Authorization,'Bearer fixture');
+    assert.equal(data.p_profile,'profile');
+    return Response.json({items:recent});
+  }
   if(url.endsWith('/rpc/cq_kitchen_order')){
     assert.equal(data.p_actor,'owner');
     if(mode==='low')return Response.json({message:'Insufficient tokens'},{status:400});
@@ -31,11 +39,19 @@ globalThis.fetch = async (url,options) => {
   const result = {summary:'Example',inventory:['Rice'],meals:Array(count).fill(dish)};
   if(count===3){
     result.meals=[dish,{...dish,name:'Toast'},{...dish,name:'Fruit'}];
+    result.meals=result.meals.map(m=>({...m,ingredients:[{name:m.name,english:m.name,grams:100}],preparation:'Serve.'}));
+    if(mode==='invented')result.meals[0].ingredients=[{name:'Moon crystals',english:'Moon crystals',grams:100}];
+    if(mode==='recover' && !data.systemInstruction.parts[0].text.includes('Previous set'))result.meals[1].ingredients=[{name:'Peanut butter',english:'Peanut butter',grams:20}];
+    if(mode==='sameFoods')result.meals[2].ingredients=result.meals[1].ingredients;
+    if(mode==='nonsense')result.meals[0].ingredients=[{name:'Gluten',english:'Gluten',grams:40}];
+    if(mode==='dairy')result.meals[2].ingredients=[{name:'Yaourt',english:'Greek yogurt',grams:120}];
+    if(mode==='badMacros')result.meals[1].protein=200;
+    if(mode==='recent')assert.equal(JSON.parse(data.contents[0].parts[0].text).recentSnacks.length,1);
     if(target===600){
       attempts++;
       assert.match(data.systemInstruction.parts[0].text,/each close to 600 kcal/);
-      result.meals=result.meals.map((m,i)=>({...m,calories:[500,750,600][i],protein:20,carbs:30,fat:25,
-        ingredients:[{name:m.name,grams:100},{name:'Seeds',grams:10}],preparation:'Mix.'}));
+      result.meals=result.meals.map((m,i)=>({...m,calories:[500,750,600][i],protein:20,carbs:30,fat:[30,60,45][i],
+        ingredients:[{name:m.name,english:m.name,grams:100},{name:'Seeds',english:'Seeds',grams:10}],preparation:'Mix.'}));
       if(mode==='retry' && attempts===1) delete result.meals[0].ingredients;
       if(mode==='broken') result.meals[1].ingredients[0].grams=-10;
     }
@@ -49,7 +65,7 @@ globalThis.fetch = async (url,options) => {
 async function request(tool){
   return serve(new Request('https://fixture.invalid/',{method:'POST',headers:{authorization:'Bearer fixture'},
     body:JSON.stringify({tool,profile:'profile',id:'id',today:'2026-12-22',
-      input:{preferences:{avoid:mode==='excluded'?'fruit':'',snackKcal:target},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
+      input:{preferences:{likes,avoid:mode==='excluded'?'fruit':avoid,snackKcal:target},notes:'Rice',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(16+i),count:i<2?1:0,calories:i<2?150:0}))},photo:tool==='fridge'?'/9j/fixture':undefined})}));
 }
 for (const [key,n] of Object.entries({snack:3,swap:2,optimize:1,day:3,week:21,report:0,fridge:2,freeze:0})){
   count=n;
@@ -80,7 +96,7 @@ assert.equal(sized.status,200);
 const choices=(await sized.json()).item.result.meals;
 assert.deepEqual(choices.map(m=>m.calories),[600,600,600]);
 assert.deepEqual(choices.map(m=>m.protein),[24,16,20]);
-assert.deepEqual(choices.map(m=>m.fat),[30,20,25]);
+assert.deepEqual(choices.map(m=>m.fat),[36,48,45]);
 assert.deepEqual(choices.map(m=>m.carbs),[36,24,30]);
 assert.equal(choices[0].portion,'120 g Rice, 12 g Seeds. Mix.');
 assert.equal(choices[1].portion,'80 g Toast, 8 g Seeds. Mix.');
@@ -96,6 +112,31 @@ target=undefined;
 mode='ok';
 assert.equal((await request('snack')).status,200);
 assert.equal(commits,10);
+likes='Gluten';
+assert.equal((await request('snack')).status,200); // ordinary toast qualifies
+likes='Strawberries';
+assert.equal((await request('snack')).status,422);
+likes='Rice';
+for (mode of ['invented','sameFoods','nonsense','badMacros','dairy','recent']){
+  avoid=mode==='dairy'?'Peanuts, dairy':'';
+  recent=mode==='recent'?[{tool:'snack',result:{meals:[{name:'Another title',foods:['Rice']}]}}]:[];
+  const res=await request('snack');
+  assert.equal(res.status,422,mode);
+  assert.equal((await res.json()).error,'snack_choices');
+}
+assert.equal(commits,11);
+recent=[];
+mode='ok';
+likes='Gluten';
+avoid='gluten';
+assert.equal((await request('snack')).status,422);
+assert.equal(commits,11);
+avoid='Peanuts, dairy';
+mode='recover';
+const before=providerCalls;
+assert.equal((await request('snack')).status,200);
+assert.equal(providerCalls,before+2);
+assert.equal(commits,12);
 const streak=source('src/services/streakService.ts').split('export async function loadLoggingStreak')[0].replace(/^import .*$/gm,'');
 const calculate=Function(stripTypeScriptTypes(streak).replaceAll('export ','')+';return [calculateLoggingStreak,getLocalDateKey,addDays]')();
 const [calc,today,shift]=calculate;

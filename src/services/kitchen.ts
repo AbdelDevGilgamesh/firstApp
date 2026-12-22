@@ -22,7 +22,9 @@ export async function kitchenHistory():Promise<KitchenHistory | null> {
   return !error && Array.isArray(data?.items) && Array.isArray(data?.frozen) ? data : null;
 }
 
-export class SnackTargetError extends Error {}
+export class SnackSuggestionError extends Error {
+  constructor(readonly key:'sn.targetError'|'sn.choicesError') { super(key); }
+}
 
 export async function kitchenOrder(request:Request) {
   const profile = await loadProfileId();
@@ -34,7 +36,8 @@ export async function kitchenOrder(request:Request) {
         && data.transaction?.amount===-prices[request.tool]) return data;
     if (request.tool==='snack' && error?.context?.status===422) {
       const detail = await error.context.json().catch(()=>null);
-      if (detail?.error==='snack_target') throw new SnackTargetError();
+      if (detail?.error==='snack_target') throw new SnackSuggestionError('sn.targetError');
+      if (detail?.error==='snack_choices') throw new SnackSuggestionError('sn.choicesError');
     }
     if (error?.context?.status && error.context.status<500) break;
   }
