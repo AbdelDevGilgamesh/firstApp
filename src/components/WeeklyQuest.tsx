@@ -1,5 +1,6 @@
 import { useEffect,useRef,useState } from 'react';
-import { Image,Pressable,ScrollView,StyleSheet,Text,TextInput,View } from 'react-native';
+import { useAppDialog } from '@/src/context/AppDialogContext';
+import { AppState,Image,Pressable,ScrollView,StyleSheet,Text,TextInput,View } from 'react-native';
 import Svg,{ Path,Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { GameScene } from './GameKit';
@@ -57,9 +58,9 @@ export function WeeklySetup({busy,onBusy,update,onOpen}:SetupProps){
   const [savedOK,setSavedOK]=useState(true);
   const [loaded,ready]=useState(false),[voice,speaking]=useState(false),[opening,setOpening]=useState(false);
   const [history,show]=useState(false),[error,fail]=useState(false);
-  const [saved,list]=useState<{start:string;id:string}[]>([]);
-  const local=kitchen.items.flatMap(o=>o.result.week?[{id:o.request_id,start:o.result.week.start}]:[]);
-  const plans=[...local,...saved.filter(v=>!local.some(o=>o.id===v.id))];
+  const [saved,list]=useState<{start:string;id:string;cancelled?:boolean}[]>([]);
+  const local=kitchen.items.flatMap(o=>o.result.week?[{id:o.request_id,start:o.result.week.start,cancelled:o.result.week.cancelled}]:[]);
+  const plans=[...saved,...local.filter(v=>!saved.some(o=>o.id===v.id))];
   useEffect(()=>{
     let active=true;
     weekly('list').then(data=>{if(active)list(data);}).catch(()=>{if(active)fail(true);});
@@ -108,7 +109,7 @@ export function WeeklySetup({busy,onBusy,update,onOpen}:SetupProps){
       <Ionicons name={history?'chevron-up':'chevron-down'} color={purple} size={17}/>
     </Pressable>}
     {history&&plans.map(o=><Pressable key={o.id} accessibilityRole="button" disabled={disabled||voice} onPress={()=>open(o.id)} style={[s.row,s.border,line]}>
-      <Text style={[s.bold,ink,{flex:1}]}>{range(o.start)}</Text><Ionicons name="chevron-forward" size={18} color={theme.primary}/>
+      <Text style={[s.bold,ink,{flex:1}]}>{range(o.start)}{o.cancelled?' · '+t('wp.archived'):''}</Text><Ionicons name="chevron-forward" size={18} color={theme.primary}/>
     </Pressable>)}
     {error&&<Pressable onPress={()=>weekly('list').then(v=>{list(v);fail(false);}).catch(()=>fail(true))}><Text style={{color:theme.danger}}>{t('wp.saved')} · {t('common.retry')}</Text></Pressable>}
     <View style={{gap:7}}>
@@ -207,17 +208,41 @@ export function WeeklyResults({item,onChange,onLog,onNew}:{item:WeeklyOrder;onCh
   const {entries}=useCalories(),{retryWallet,refreshKitchen}=useTokens();
   const {week:w,meals}=item.result;
   const swapsLeft=Math.min(3-w.swaps,w.reserve?Object.values(w.reserve).reduce((n,pool)=>n+pool.length,0):3);
-  const today=getDateKey(),id=item.request_id;
+  const {showDialog}=useAppDialog();
+  const [today,setToday]=useState(()=>getDateKey());
+  const id=item.request_id;
+  useEffect(()=>{
+    const tick=()=>setToday(getDateKey());
+    const timer=setInterval(tick,30000);
+    const sub=AppState.addEventListener('change',tick);
+    return ()=>{clearInterval(timer);sub.remove();};
+  },[]);
   const dayDate=(day:number)=>shift(w.start,day-1);
   const [day,select]=useState(days.find(n=>dayDate(n)===today)??1);
+  useEffect(()=>{select(days.find(n=>dayDate(n)===today)??1);},[today,w.start]);
   const [open,expand]=useState(0),[recipe,show]=useState(false);
   const [error,fail]=useState(false),[busy,wait]=useState(false);
   const lock=useRef(false),live=useRef(true);
   useEffect(()=>{live.current=true;return ()=>{live.current=false;};},[]);
   const logged=(m:Dish,when=dayDate(m.day))=>entries.some(e=>e.date===when&&e.foodKey===weeklyKey(id,m.day,m.slot!)&&e.calories===m.calories&&e.name===m.name);
   const group=(n:number)=>meals.filter(m=>m.day===n);
-  const complete=days.filter(n=>group(n).every(m=>logged(m)));
+  const complete=days.filter(n=>group(n).length>0&&group(n).every(m=>logged(m)));
   const dishes=group(day);
+  function cancelWeek(){
+    showDialog({title:t('wp.cancel')+'?',message:t('wp.confirm'),actions:[
+      {label:t('common.back'),variant:'secondary'},
+      {label:t('wp.cancel'),onPress:async()=>{
+        if(lock.current)return;
+        lock.current=true;wait(true);fail(false);
+        try{
+          await weekly('cancel',id);
+          void refreshKitchen();
+          if(live.current)onNew();
+        }catch{if(live.current)fail(true);}
+        finally{lock.current=false;if(live.current)wait(false);}
+      }},
+    ]});
+  }
   async function action(kind:'swap'|'claim',value:number){
     if(lock.current)return;
     lock.current=true;wait(true);fail(false);
@@ -232,16 +257,22 @@ export function WeeklyResults({item,onChange,onLog,onNew}:{item:WeeklyOrder;onCh
     }finally{lock.current=false;wait(false);}
   }
   return <>
-    <Hero chest title={range(w.start)} main={t('wp.progress',{n:complete.length})} detail={t('wp.left',{n:swapsLeft})}/>
+    <Hero chest title={range(w.start)} main={t('wp.progress',{n:complete.length})} detail={w.cancelled?t('wp.archived'):t('wp.left',{n:swapsLeft})}/>
+    <View style={[s.row,{justifyContent:'space-between',flexWrap:'wrap'}]}>
+      <View style={s.row}><Ionicons name="checkmark-circle" size={18} color={theme.primary}/><Text style={[s.small,{color:theme.primary}]}>{t(w.cancelled?'wp.archived':'wp.stored')}</Text></View>
+      {!w.cancelled&&<Pressable accessibilityRole="button" disabled={busy} onPress={cancelWeek} style={[s.row,{minHeight:44}]}>
+        <Ionicons name="close-circle-outline" size={17} color={theme.mutedText}/><Text style={[s.small,muted]}>{t('wp.cancel')}</Text>
+      </Pressable>}
+    </View>
     <View style={s.path}>
       <View style={[s.rail,{backgroundColor:theme.cardBorder}]}/>
       {days.map(n=>{
-        const d=date(dayDate(n)),active=n===day,done=complete.includes(n);
+        const d=date(dayDate(n)),active=n===day,done=complete.includes(n),past=dayDate(n)<today;
         return <Pressable key={n} onPress={()=>{select(n);expand(0);show(false);}} style={s.stop}
-          accessibilityRole="button" aria-selected={active} accessibilityLabel={short(dayDate(n))}>
+          accessibilityRole="button" aria-selected={active} accessibilityLabel={short(dayDate(n))+(done?' ✓':past?' · '+t('wp.past'):'')}>
           {done&&n<7&&complete.includes(n+1)&&<View style={[s.rail,{left:'50%',right:'-50%',backgroundColor:theme.primary}]}/>}
-          <View style={[s.node,{backgroundColor:active?'#7043BD':done?'#18805A':theme.chipBackground,borderColor:active?soft:theme.background}]}>
-            {done?<Ionicons name="checkmark" color="white" size={18}/>:<Text style={[s.small,active?{color:'white'}:ink]}>{d.getDate()}</Text>}
+          <View style={[s.node,{backgroundColor:done?'#18805A':past?'#D8F7E7':active?'#7043BD':theme.chipBackground,borderColor:active?purple:theme.background}]}>
+            {done?<Ionicons name="checkmark" color="white" size={18}/>:<Text style={[s.small,past?{color:'#146341'}:active?{color:'white'}:ink]}>{d.getDate()}</Text>}
           </View>
           <Text style={[s.small,active?{color:purple}:muted]}>{d.toLocaleDateString('en-US',{weekday:'short'})}</Text>
         </Pressable>;
@@ -250,6 +281,7 @@ export function WeeklyResults({item,onChange,onLog,onNew}:{item:WeeklyOrder;onCh
     <View style={s.row}><Text style={[s.heading,ink,{flex:1,fontSize:21}]}>{date(dayDate(day)).toLocaleDateString('en-US',{weekday:'long'})}</Text>
       <Text style={[s.bold,ink]}>{dishes.reduce((sum,m)=>sum+m.calories,0).toLocaleString('en-US')} kcal</Text>
     </View>
+    {dayDate(day)<today&&<Text style={[s.small,{color:theme.primary}]}>{t('wp.past')} · {dishes.filter(m=>logged(m)).length}/{dishes.length} {t('history.logged')}</Text>}
     {dayDate(day)!==today&&<Text style={[s.note,muted]}>{t('wp.rules')}</Text>}
     {dishes.map((m,i)=>{
       const added=logged(m,today),detail=readPortion(m.portion);
@@ -274,12 +306,12 @@ export function WeeklyResults({item,onChange,onLog,onNew}:{item:WeeklyOrder;onCh
           <View style={s.row}>
             <Pressable accessibilityRole="button" onPress={()=>show(!recipe)} style={s.macro}>
               <Text style={[s.bold,{color:theme.primary}]}>{t(recipe?'wp.hide':'wp.recipe')}</Text></Pressable>
-            <Pressable accessibilityRole="button" onPress={()=>onLog(m)} disabled={added||busy}
+            {!w.cancelled&&<Pressable accessibilityRole="button" onPress={()=>onLog(m)} disabled={added||busy}
               style={[s.add,{backgroundColor:added?soft:'#7043BD'}]}>
               <Text style={[s.bold,{color:added?purple:'white',textAlign:'center'}]}>{added?'✓ '+t('today.title'):'＋ '+t('meal.addToday')}</Text>
-            </Pressable>
+            </Pressable>}
           </View>
-          {!logged(m)&&!added&&swapsLeft>0&&(!w.reserve||!!w.reserve[m.slot!]?.length)&&<Pressable accessibilityRole="button" disabled={busy} style={s.center}
+          {!w.cancelled&&!logged(m)&&!added&&swapsLeft>0&&(!w.reserve||!!w.reserve[m.slot!]?.length)&&<Pressable accessibilityRole="button" disabled={busy} style={s.center}
             onPress={()=>action('swap',meals.indexOf(m))}><Ionicons name="swap-horizontal" size={18} color={purple}/><Text style={[s.small,{color:purple}]}>{t('wp.swap')} · {t('wp.left',{n:swapsLeft})}</Text></Pressable>}
         </>}
       </View>;

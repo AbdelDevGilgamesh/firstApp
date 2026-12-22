@@ -13,6 +13,7 @@ create table food_entries(user_id uuid,entry_date date,food_key text,name text,c
 create table cq_private.kitchen(profile uuid,request_id uuid,result jsonb,tool text,created_at date default current_date);
 insert into profiles values('${uid}','${uid}');insert into token_wallets values('${uid}','${uid}',0)`);
 await db.exec(readFileSync(new URL('../supabase/migrations/20261222124000_weekly_quest.sql',import.meta.url),'utf8'));
+await db.exec(readFileSync(new URL('../supabase/migrations/20261222190000_week_lifecycle.sql',import.meta.url),'utf8'));
 const dinner=name=>({name,slot:'Dinner',calories:500});
 const result={week:{start:'2025-01-01',swaps:0,reserve:{Dinner:['Chicken','Tuna','Beans'].map(dinner)},claimed:[]},meals:Array.from({length:7},(_,i)=>[{...dinner('Rice'),day:i+1},{slot:'Lunch',name:'Salad',calories:400,day:i+1}]).flat()};
 await db.query("insert into cq_private.kitchen(profile,request_id,result,tool)values($1,$2,$3,'week')",[uid,id,result]);
@@ -28,4 +29,17 @@ await db.exec(`insert into food_entries select profile,'2025-01-01'::date+(m->>'
 for(const n of [3,3,5,7,7])await act('claim',n);
 assert.equal((await db.query('select balance from token_wallets')).rows[0].balance,6);
 console.log('PASS permissions, swaps, stale requests, claim gating, rewards, replay');
+assert.equal((await act('current')).request_id,id);
+await assert.rejects(act('cancel',0,0,id),/Profile unavailable/);
+await act('cancel');await act('cancel');
+assert.equal(await act('current'),null);
+assert.equal((await act('list'))[0].cancelled,true);
+assert.equal((await act('read')).result.meals.length,14);
+await assert.rejects(act('swap'),/Plan cancelled/);
+assert.equal((await db.query('select balance from token_wallets')).rows[0].balance,6);
+const next='00111111-0000-4000-8000-000000000003';
+await db.query("insert into cq_private.kitchen values($1,$2,$3,'week',current_date+1)",[uid,next,result]);
+assert.equal((await act('current')).request_id,next);
+assert.equal((await act('list')).length,2);
+console.log('PASS current week, owner isolation, cancellation, retained history and replacement');
 await db.close();

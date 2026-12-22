@@ -1,5 +1,5 @@
 import { WeeklySetup, WeeklyResults } from '@/src/components/WeeklyQuest';
-import { weeklyKey, type WeekSetup, type WeeklyOrder } from '@/src/services/weekly';
+import { weekly, shift, weeklyKey, type WeekSetup, type WeeklyOrder } from '@/src/services/weekly';
 import { DailyQuest, DayResults, initialPlan } from '@/src/components/DailyQuest';
 import { RecipePhoto, RecipeResult } from '@/src/components/PhotoRecipe';
 import { MealDescription } from '@/src/components/MealDescription';
@@ -87,6 +87,15 @@ export default function Kitchen() {
     setVoiceBusy(false);setSnack(undefined);setTool(next);setItem(result);setDay(1);setPhoto(undefined);setMessage('');
     scroll.current?.scrollTo({y:0,animated:false});
   };
+  async function openWeek(){
+    if(lock.current)return;
+    lock.current=true;setBusy(true);setMessage('');
+    try{
+      const saved:WeeklyOrder|null=await weekly('current');
+      show('week',saved&&shift(saved.result.week.start,6)>=dateAt(0)?saved:undefined);
+    }catch{setMessage(t('wp.sync'));}
+    finally{lock.current=false;setBusy(false);}
+  }
   function back(){
     if (tool && !freeze) show(null);
     else if (router.canGoBack()) router.back();
@@ -211,11 +220,11 @@ export default function Kitchen() {
               <Text accessibilityRole="header" style={[s.section,accent]}>{t('k.'+section)}</Text>
               {keys.map((key,i)=>(
                 <Pressable key={key} accessibilityRole="button" accessibilityLabel={t('k.'+key)}
-                  onPress={()=>show(key)} style={({pressed})=>[s.row,pressed && {backgroundColor:theme.chipBackground}]}>
+                  disabled={busy} onPress={()=>key==='week'?openWeek():show(key)} style={({pressed})=>[s.row,pressed && {backgroundColor:theme.chipBackground}]}>
                   <Ionicons name={tools[key][0]} size={22} color={section==='ideas'?theme.primary:section==='plans'?accent.color:theme.isDark?'#91C5FF':'#3269BD'}/>
                   <View style={[s.rowText,{minHeight:height<740?48:54,borderColor:theme.cardBorder,borderTopWidth:i?StyleSheet.hairlineWidth:0}]}>
                     <Text style={[s.bold,ink,{flex:1,fontSize:16}]}>{t('k.'+key)}</Text>
-                    <Ionicons name="chevron-forward" color={theme.mutedText} size={16}/>
+                    {busy&&key==='week'?<ActivityIndicator color={theme.primary}/>:<Ionicons name="chevron-forward" color={theme.mutedText} size={16}/>}
                   </View>
                 </Pressable>
               ))}
