@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { I18nManager, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { GameBadge, GameScene } from './GameKit';
 
 export function KitchenLink({freeze=false}: {freeze?:boolean}) {
+  const {width,fontScale} = useWindowDimensions();
+  const showCastle = width >= 375 && fontScale <= 1.15;
   const theme = useAppTheme();
   const {t} = useLanguage();
   if (freeze) return (
@@ -18,12 +20,17 @@ export function KitchenLink({freeze=false}: {freeze?:boolean}) {
   );
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={t('k.title')} onPress={()=>router.push('/kitchen')}
-      style={({pressed})=>[s.banner,pressed && {opacity:0.85}]}>
-      <View style={s.scene}><GameScene world="keep"/></View>
+      style={({pressed})=>[s.banner,pressed && s.pressed]}>
       <Image accessible={false} source={require('../../assets/brand/mark.png')} style={s.knight}/>
       <View style={s.copy}>
         <Text style={[s.label,{color:'white',fontSize:18}]}>{t('k.title')}</Text>
         <Text style={s.hint}>{t('k.short')}</Text>
+      </View>
+      {showCastle && <View pointerEvents="none" style={s.scene}>
+        <View style={s.castle}><GameScene world="keep"/></View>
+      </View>}
+      <View pointerEvents="none" style={s.arrow}>
+        <Ionicons name={I18nManager.isRTL?'arrow-back':'arrow-forward'} size={23} color="#392058"/>
       </View>
     </Pressable>
   );
@@ -32,10 +39,14 @@ export function KitchenLink({freeze=false}: {freeze?:boolean}) {
 const s=StyleSheet.create({
   freeze:{flexDirection:'row',alignItems:'center',gap:9,padding:12,borderRadius:18},
   banner:{flexDirection:'row',alignItems:'center',gap:9,overflow:'hidden',backgroundColor:'#362060',
-    paddingStart:10,paddingEnd:15,paddingVertical:9,borderRadius:18,borderBottomWidth:3,borderColor:'#241345'},
-  scene:{position:'absolute',top:0,right:0,width:100,bottom:0,overflow:'hidden'},
+    paddingStart:10,paddingEnd:13,paddingVertical:9,borderRadius:18,borderBottomWidth:3,borderColor:'#241345'},
+  pressed:{opacity:0.9,transform:[{translateY:2},{scale:0.985}]},
+  scene:{width:74,alignSelf:'stretch',overflow:'hidden',marginVertical:-9,marginHorizontal:-4},
+  castle:{position:'absolute',width:100,height:104,top:-14,right:-13,transform:[{scale:0.73}]},
+  arrow:{width:38,height:38,borderRadius:19,alignItems:'center',justifyContent:'center',
+    backgroundColor:'#FFDA73',borderBottomWidth:3,borderColor:'#C8862D'},
   knight:{width:56,height:56,resizeMode:'contain'},
   label:{flexShrink:1,fontSize:16,fontWeight:'800'},
-  copy:{flex:1,gap:3,paddingEnd:81},
+  copy:{flex:1,gap:3},
   hint:{fontSize:13,fontWeight:'600',color:'#FFE8AB'},
 });
