@@ -1,8 +1,10 @@
-const weights={Breakfast:25,Lunch:30,Dinner:35,Snack:10};
-type Slot=keyof typeof weights;
+const dailyWeights={Breakfast:25,Lunch:30,Dinner:35,Snack:10};
+const weeklyWeights={...dailyWeights,'Snack 2':10,'Snack 3':10};
+type Slot=keyof typeof weeklyWeights;
 const nutrients=['calories','protein','carbs','fat'] as const;
 
-export function dailyContext(input:any) {
+export function dailyContext(input:any,weekly=false) {
+  const weights:Partial<typeof weeklyWeights>=weekly?weeklyWeights:dailyWeights;
   const {plan,targets,consumedToday}=input;
   if (typeof plan?.remainingOnly!=='boolean'||!Array.isArray(plan.slots)||!plan.slots.length||
       !Array.isArray(plan.options)||plan.options.some((v:string)=>!['quick','budget','prep','easy'].includes(v))||
@@ -16,10 +18,10 @@ export function dailyContext(input:any) {
     budget[k]=Math.max(0,Math.round(targets[k]-(plan.remainingOnly?consumedToday[k]:0)));
   }
   if(budget.calories<slots.length||budget.calories>6000)throw Error('budget');
-  const total=slots.reduce((n,s)=>n+weights[s],0);
+  const total=slots.reduce((n,s)=>n+weights[s]!,0);
   let left=budget.calories;
   const portions=slots.map((slot,i)=>{
-    const calories=i===slots.length-1?left:Math.round(budget.calories*weights[slot]/total);
+    const calories=i===slots.length-1?left:Math.round(budget.calories*weights[slot]!/total);
     left-=calories;
     return {slot,calories};
   });

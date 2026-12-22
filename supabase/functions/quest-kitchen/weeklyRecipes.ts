@@ -58,8 +58,8 @@ const mains:Recipe[]=[
   ['Chickpea rice salad',{rice:190,chickpeas:140,lemon:20,cucumber:80,oil:12},'Combine chickpeas and rice with diced cucumber. Add lemon juice and oil.'],
 ];
 export function reserveMeals(slot:string,kcal:number){
-  const list=slot==='Breakfast'||slot==='Snack'?light:mains;
-  const offset=slot==='Dinner'?11:slot==='Snack'?7:0;
+  const list=slot==='Breakfast'||slot.startsWith('Snack')?light:mains;
+  const offset=slot==='Dinner'?11:slot==='Snack'?7:slot==='Snack 2'?12:slot==='Snack 3'?4:0;
   return [...list.slice(offset),...list.slice(0,offset)].map(([name,weights,preparation])=>{
     let protein=0,carbs=0,fat=0;
     const ingredients=Object.entries(weights).map(([key,grams])=>{

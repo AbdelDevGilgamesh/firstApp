@@ -1,5 +1,5 @@
 import { useEffect,useRef,useState } from 'react';
-import { Image,Pressable,StyleSheet,Text,TextInput,View } from 'react-native';
+import { Image,Pressable,ScrollView,StyleSheet,Text,TextInput,View } from 'react-native';
 import Svg,{ Path,Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { GameScene } from './GameKit';
@@ -16,6 +16,8 @@ import { shift,weekly,weeklyKey,type WeekSetup,type WeeklyOrder } from '@/src/se
 import type { Dish,Order } from '@/src/services/kitchen';
 import { readPortion } from './dayPortion';
 
+const counts=[1,2,3,4,5,6];
+const slotLabel=(slot:string,t:(key:string)=>string)=>slot.startsWith('Snack ')?t('dp.Snack')+slot.slice(5):t('dp.'+slot);
 const key='weekly-choices-v1';
 const days=Array.from({length:7},(_,i)=>i+1);
 const date=(d:string)=>new Date(d+'T12:00:00');
@@ -66,7 +68,7 @@ export function WeeklySetup({busy,onBusy,update,onOpen}:SetupProps){
         const raw=await storage.getItem(key);
         const v=JSON.parse(raw||await storage.getItem('snack-preferences-v1')||'{}');
         if(active)set(prev=>({...prev,likes:v.likes||'',avoid:v.avoid||'',notes:v.notes||'',options:v.options||[],
-          count:v.count||3,leftovers:!!v.leftovers,start:v.start>=today&&v.start<=shift(today,28)?v.start:today}));
+          count:counts.includes(v.count)?v.count:3,leftovers:!!v.leftovers,start:v.start>=today&&v.start<=shift(today,28)?v.start:today}));
       }catch{}finally{if(active)ready(true);}
     })();
     return ()=>{active=false;};
@@ -84,7 +86,11 @@ export function WeeklySetup({busy,onBusy,update,onOpen}:SetupProps){
   const visible=expanded?dates:dates.slice(first,first+7);
   const label=(d:string)=>date(d).toLocaleDateString(language,{month:'short',day:'numeric'});
   const period=label(w.start)+' – '+label(shift(w.start,6));
-  const mealSlots=['Breakfast','Lunch','Dinner','Snack'].slice(w.count===2?1:0,w.count===4?4:3);
+  const mealSlots=['Breakfast','Lunch','Dinner','Snack','Snack 2','Snack 3'].slice(Math.max(0,3-w.count),Math.max(3,w.count));
+  const picker=useRef<ScrollView>(null);
+  useEffect(()=>{
+    if(loaded)picker.current?.scrollTo({x:Math.max(0,w.count-3)*48,animated:true});
+  },[loaded,w.count]);
   const chip=(label:string,selected:boolean,press:()=>void)=><Pressable key={label} accessibilityRole="button" aria-pressed={selected}
     disabled={disabled} onPress={press} style={[s.chip,{backgroundColor:selected?soft:theme.card,borderColor:selected?purple:theme.cardBorder}]}>
     {selected&&<Ionicons name="checkmark-circle" color={purple} size={16}/>}
@@ -136,14 +142,16 @@ export function WeeklySetup({busy,onBusy,update,onOpen}:SetupProps){
       <View style={[s.row,{flexWrap:'wrap'}]}>
         <Ionicons name="restaurant-outline" color={purple} size={19}/>
         <Text style={[s.heading,ink,{flexGrow:1}]}>{t('wp.count')}</Text>
-        <View accessibilityRole="radiogroup" style={[s.selector,{backgroundColor:theme.chipBackground}]}>
-          {[2,3,4].map(n=><Pressable key={n} accessibilityRole="radio" aria-checked={w.count===n} accessibilityLabel={t('wp.count')+' '+n}
+        <ScrollView horizontal ref={picker} accessibilityRole="radiogroup" keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator persistentScrollbar snapToInterval={48} decelerationRate="fast"
+          style={[s.selector,{backgroundColor:theme.chipBackground}]} contentContainerStyle={{padding:3}}>
+          {counts.map(n=><Pressable key={n} accessibilityRole="radio" aria-checked={w.count===n} accessibilityLabel={t('wp.count')+' '+n}
             disabled={disabled} onPress={()=>patch({count:n})} style={[s.choice,w.count===n&&{backgroundColor:'#7043BD'}]}>
             <Text style={[s.bold,{color:w.count===n?'white':theme.text}]}>{n}</Text>
           </Pressable>)}
-        </View>
+        </ScrollView>
       </View>
-      <Text accessibilityLiveRegion="polite" style={[s.small,muted]}>{mealSlots.map(v=>t('dp.'+v)).join(' · ')}</Text>
+      <Text accessibilityLiveRegion="polite" style={[s.small,muted]}>{mealSlots.map(v=>slotLabel(v,t)).join(' · ')}</Text>
     </View>
     <Text style={[s.heading,ink]}>{t('wp.style')}</Text>
     <View style={s.wrap}>{['quick','budget','prep'].map(v=>chip(t('dp.'+v),w.options.includes(v),()=>patch({options:w.options.includes(v)?w.options.filter(x=>x!==v):[...w.options,v]})))}</View>
@@ -198,6 +206,7 @@ export function WeeklyResults({item,onChange,onLog,onNew}:{item:WeeklyOrder;onCh
   const {t}=useLanguage(),{theme,ink,muted,line,purple,soft}=useColors();
   const {entries}=useCalories(),{retryWallet,refreshKitchen}=useTokens();
   const {week:w,meals}=item.result;
+  const swapsLeft=Math.min(3-w.swaps,w.reserve?Object.values(w.reserve).reduce((n,pool)=>n+pool.length,0):3);
   const today=getDateKey(),id=item.request_id;
   const dayDate=(day:number)=>shift(w.start,day-1);
   const [day,select]=useState(days.find(n=>dayDate(n)===today)??1);
@@ -223,7 +232,7 @@ export function WeeklyResults({item,onChange,onLog,onNew}:{item:WeeklyOrder;onCh
     }finally{lock.current=false;wait(false);}
   }
   return <>
-    <Hero chest title={range(w.start)} main={t('wp.progress',{n:complete.length})} detail={t('wp.left',{n:3-w.swaps})}/>
+    <Hero chest title={range(w.start)} main={t('wp.progress',{n:complete.length})} detail={t('wp.left',{n:swapsLeft})}/>
     <View style={s.path}>
       <View style={[s.rail,{backgroundColor:theme.cardBorder}]}/>
       {days.map(n=>{
@@ -248,7 +257,7 @@ export function WeeklyResults({item,onChange,onLog,onNew}:{item:WeeklyOrder;onCh
         <Pressable accessibilityRole="button" aria-expanded={open===i} style={s.row} onPress={()=>{expand(open===i?-1:i);show(false);}}>
           <FoodIcon name={m.name} size={50}/>
           <View style={{flex:1,gap:3}}>
-            <Text style={[s.small,{color:purple}]}>{t('dp.'+m.slot)} · {t('recipe.minutes',{n:m.minutes!})}</Text>
+            <Text style={[s.small,{color:purple}]}>{slotLabel(m.slot!,t)} · {t('recipe.minutes',{n:m.minutes!})}</Text>
             <Text style={[s.heading,ink]}>{m.name}</Text><Text style={[s.small,muted]}>{m.calories} kcal</Text>
           </View>
           {logged(m)&&<Ionicons name="checkmark-circle" size={22} color={theme.primary}/>}
@@ -270,8 +279,8 @@ export function WeeklyResults({item,onChange,onLog,onNew}:{item:WeeklyOrder;onCh
               <Text style={[s.bold,{color:added?purple:'white',textAlign:'center'}]}>{added?'✓ '+t('today.title'):'＋ '+t('meal.addToday')}</Text>
             </Pressable>
           </View>
-          {!logged(m)&&!added&&w.swaps<3&&<Pressable accessibilityRole="button" disabled={busy} style={s.center}
-            onPress={()=>action('swap',meals.indexOf(m))}><Ionicons name="swap-horizontal" size={18} color={purple}/><Text style={[s.small,{color:purple}]}>{t('wp.swap')} · {t('wp.left',{n:3-w.swaps})}</Text></Pressable>}
+          {!logged(m)&&!added&&swapsLeft>0&&(!w.reserve||!!w.reserve[m.slot!]?.length)&&<Pressable accessibilityRole="button" disabled={busy} style={s.center}
+            onPress={()=>action('swap',meals.indexOf(m))}><Ionicons name="swap-horizontal" size={18} color={purple}/><Text style={[s.small,{color:purple}]}>{t('wp.swap')} · {t('wp.left',{n:swapsLeft})}</Text></Pressable>}
         </>}
       </View>;
     })}
@@ -301,8 +310,8 @@ const s=StyleSheet.create({
   border:{borderBottomWidth:StyleSheet.hairlineWidth,paddingVertical:6},
   calendar:{flexDirection:'row',gap:4},
   date:{flex:1,alignItems:'center',justifyContent:'center',minHeight:62,borderRadius:13,borderBottomWidth:3,gap:2,paddingTop:5},
-  selector:{flexDirection:'row',borderRadius:15,padding:3},
-  choice:{minWidth:44,minHeight:42,alignItems:'center',justifyContent:'center',borderRadius:12},
+  selector:{width:198,flexGrow:0,flexShrink:0,borderRadius:15},
+  choice:{width:48,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:12},
   wrap:{flexDirection:'row',flexWrap:'wrap',gap:7},
   chip:{minHeight:40,paddingHorizontal:11,borderWidth:1,borderBottomWidth:2,borderRadius:14,flexDirection:'row',alignItems:'center',gap:4},
   input:{fontSize:16,minHeight:42},

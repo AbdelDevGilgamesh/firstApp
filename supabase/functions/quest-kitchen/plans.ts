@@ -29,7 +29,7 @@ function likes(meals:Candidate[],c:Context){
 function slotOf(m:any){return String(m?.slot??'').trim().toLowerCase();}
 function reason(e:unknown){
   const code=e instanceof Error?e.message:'';
-  return ['provider','incomplete','language','duration','meal','quality','target','excluded','repeat'].includes(code)?code:'format';
+  return ['provider','incomplete','language','duration','meal','quality','target','excluded','unusable','repeat'].includes(code)?code:'format';
 }
 
 // Weighed, single-serving alternatives for simple chicken requests only.
@@ -86,11 +86,13 @@ export async function makeDay(c:Context,generate:Generate,validate:Validate){
 
 export function weekContext(input:any,today:string){
   const w=input.week;
-  const slots=({2:['Lunch','Dinner'],3:['Breakfast','Lunch','Dinner'],4:['Breakfast','Lunch','Dinner','Snack']} as Record<number,string[]>)[w.count];
+  if(!Number.isInteger(w.count)||w.count<1||w.count>6)throw Error('count');
+  const slots=['Breakfast','Lunch','Dinner','Snack','Snack 2','Snack 3']
+    .slice(Math.max(0,3-w.count),Math.max(3,w.count));
   const offset=(Date.parse(w.start)-Date.parse(today))/86400000;
-  if(![2,3,4].includes(w.count)||!slots||!Number.isInteger(offset)||offset<0||offset>28||!/^\d{4}-\d\d-\d\d$/.test(w.start)||new Date(w.start).toISOString().slice(0,10)!==w.start||typeof w.leftovers!=='boolean')throw Error('date');
+  if(!Number.isInteger(offset)||offset<0||offset>28||!/^\d{4}-\d\d-\d\d$/.test(w.start)||new Date(w.start).toISOString().slice(0,10)!==w.start||typeof w.leftovers!=='boolean')throw Error('date');
   const context=dailyContext({...input,loggedFoods:[],consumedToday:{calories:0,protein:0,carbs:0,fat:0},
-    plan:{...w,style:'',slots,remainingOnly:false}});
+    plan:{...w,style:'',slots,remainingOnly:false}},true);
   return {context,start:w.start as string,leftovers:w.leftovers as boolean};
 }
 
@@ -105,7 +107,7 @@ export async function makeWeek(config:ReturnType<typeof weekContext>,generate:Ge
     const errors=new Set<string>();
     const accept=(m:any)=>{
       try{
-        if(m?.slot && slotOf(m)!==p.slot.toLowerCase())throw Error('format');
+        if(m?.slot && slotOf(m)!==p.slot.toLowerCase() && !(p.slot.startsWith('Snack ')&&slotOf(m)==='snack'))throw Error('format');
         const item=prepare(m,p,c,validate);
         if(!items.some(v=>v.name.toLowerCase()===item.name.toLowerCase()))items.push(item);
       }catch(e){errors.add(reason(e));}
@@ -114,7 +116,7 @@ export async function makeWeek(config:ReturnType<typeof weekContext>,generate:Ge
     const budget={calories:p.calories,protein:Math.round(share*c.budget.protein),
       carbs:Math.round(share*c.budget.carbs),fat:Math.round(share*c.budget.fat)};
     for(let attempt=0;attempt<2&&items.length<count+3;attempt++){
-      const needed=count+3-items.length;
+      const needed=count+3-items.length+(attempt?3:0);
       const data={...c,budget,portions:[p],alternatives:needed,alreadyUsed:items.map(m=>m.name),corrections:[...errors]};
       const prompt=`Create ${needed} independent ${p.slot} alternatives for different days, each about ${p.calories} kcal.
 Use budget as a guide for EACH single serving. Never sum the alternatives. Use simple, common foods.
@@ -128,7 +130,7 @@ If unsafe or impossible return {"unusable":true}. Otherwise JSON only, no markdo
 List all ingredients in grams. Estimate realistic macros for these exact weights. Use numbers, not strings.`;
       try{
         const raw=await generate(data,prompt);
-        if(raw?.unusable)throw Error('excluded');
+        if(raw?.unusable)throw Error('unusable');
         if(!Array.isArray(raw?.meals))throw Error('format');
         for(const m of raw.meals.slice(0,needed+3)){
           accept(m);
@@ -139,7 +141,7 @@ List all ingredients in grams. Estimate realistic macros for these exact weights
     // Only fill gaps when we can enforce the preferences without interpreting
     // free-text restrictions. Never turn an outage into a paid static plan.
     const aiCount=items.length;
-    if(items.length<count+3 && !c.notes.trim() && !errors.has('excluded') &&
+    if(items.length<count+3 && !c.notes.trim() && !errors.has('unusable') &&
        ['balanced','high_protein','bulking','cutting','vegetarian','mediterranean',undefined].includes(c.style)){
       for(const m of reserveMeals(p.slot,p.calories)){
         if(c.style==='high_protein'&&m.protein*4<m.calories*0.19)continue;
@@ -151,7 +153,8 @@ List all ingredients in grams. Estimate realistic macros for these exact weights
     if(c.likes.trim())items.sort((a,b)=>Number(likes([b],c))-Number(likes([a],c)));
     return {items,aiCount};
   }));
-  if(!pools.some(pool=>pool.aiCount)||pools.some(pool=>pool.items.length<count+3)){
+  // Missing optional swaps must never invalidate seven complete days.
+  if(!pools.some(pool=>pool.aiCount)||pools.some(pool=>pool.items.length<count)){
     console.warn('Incomplete weekly batches',{sizes:pools.map(pool=>pool.aiCount),reasons:[...counts]});
     throw Error('incomplete');
   }
@@ -166,7 +169,10 @@ List all ingredients in grams. Estimate realistic macros for these exact weights
     pool.splice(0,count,...first.slice(shift),...first.slice(0,shift));
   }
   const meals=Array.from({length:7},(_,d)=>choices.map(pool=>({...pool[leftovers?Math.floor(d/2):d],day:d+1}))).flat();
-  if(!likes(meals,c))throw Error('likes');
+  if(!likes(meals,c)){
+    console.warn('Weekly plan missing preferred foods');
+    throw Error('likes');
+  }
   const reserve=Object.fromEntries(choices.map(pool=>[pool[0].slot,pool.slice(count).map(display)]));
   return {summary:'Seven days of meals',inventory:[],meals:meals.map(display),week:{start,reserve,swaps:0,claimed:[]}};
 }

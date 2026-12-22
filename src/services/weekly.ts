@@ -4,7 +4,7 @@ import type { Order } from './kitchen';
 import { getDateKey } from '@/src/date';
 
 export type WeekSetup={start:string;count:number;leftovers:boolean;options:string[];likes:string;avoid:string;notes:string};
-export type WeekData={start:string;swaps:number;claimed:number[]};
+export type WeekData={start:string;swaps:number;reserve?:Record<string,unknown[]>;claimed:number[]};
 export function shift(date:string,n:number){
   const d=new Date(date+'T12:00:00');
   d.setDate(d.getDate()+n);

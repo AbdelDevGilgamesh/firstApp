@@ -22,6 +22,11 @@ globalThis.fetch=async(url,{body})=>{
       ingredients:[{english:label,grams:100}],preparation:'Serve.'};
   });
   if(mode==='partial')meals[tries===1?0:1].minutes=0;
+  if(mode==='logged' || mode==='missing'){
+    const limit=mode==='missing'?6:({Breakfast:7,Lunch:7,Dinner:7,Snack:9})[portions[0].slot];
+    meals.splice(limit);
+    meals.push({...meals[0],name:'Milk',ingredients:[{english:'Milk',grams:100}]});
+  }
   const text=JSON.stringify({summary:'Sample plan',meals:meals.reverse()});
   return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]});
 };
@@ -49,15 +54,16 @@ assert.equal((await request('week')).error,'week_plan');
 assert.equal(charges,2);
 plan.avoid='Dairy';
 plan.likes='Chicken';
-for(const count of [2,3,4]){
-  plan.count=count;plan.leftovers=count===4;
+for(const count of [1,2,3,4,5,6]){
+  plan.likes=count===1?'Rice':'Chicken';plan.count=count;plan.leftovers=count===4;
   const {meals,week}=await request('week');
   assert.equal(meals.length,7*count);
+  assert.equal(new Set(meals.map(m=>m.day+'-'+m.slot)).size,7*count);
   for(let n=1;n<=7;n++)assert.equal(meals.filter(m=>m.day===n).reduce((v,m)=>v+m.calories,0),3350);
   assert.equal(meals[0].name===meals[count].name,plan.leftovers);
   for(const m of meals)assert.ok(week.reserve[m.slot].length===3 && week.reserve[m.slot].every(r=>r.calories===m.calories));
 }
-assert.equal(charges,5);
+assert.equal(charges,8);
 console.log('PASS daily chicken, partial retry, exclusions, weekly budgets, leftovers and swaps');
 
 mode='short';
@@ -71,5 +77,19 @@ for(const slot of ['Breakfast','Lunch','Dinner']){
 }
 mode='down';
 assert.equal((await request('week')).error,'week_plan');
-assert.equal(charges,6);
+assert.equal(charges,9);
 console.log('PASS: partial weekly responses, 21 meals, swaps, provider outage');
+mode='logged';
+Object.assign(plan,{count:4,notes:'Simple meals',avoid:'Milk'});
+const full=await request('week');
+assert.equal(full.meals.length,28);
+assert.deepEqual(Object.values(full.week.reserve).map(a=>a.length),[0,0,0,2]);
+assert.ok(full.meals.every(m=>!m.portion.includes('Milk')));
+assert.equal(charges,10);
+mode='missing';
+for(const count of [4,0,7,2.5]){
+  plan.count=count;
+  assert.equal((await request('week')).error,'week_plan');
+}
+assert.equal(charges,10);
+console.log('PASS 1–6 slots, complete week with missing swaps, no charge on incomplete or invalid requests');
