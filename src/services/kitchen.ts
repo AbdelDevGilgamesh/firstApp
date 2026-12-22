@@ -6,7 +6,7 @@ import { loadProfileId } from './sessionProfile';
 export const prices = {snack:1, optimize:2, recipe:5, day:5, report:5, week:20, freeze:10} as const;
 export type Tool = keyof typeof prices;
 export type Dish = {
-  change?:string; name:string; portion:string; day:number; calories:number; protein:number; carbs:number; fat:number;
+  slot?:string; minutes?:number; change?:string; name:string; portion:string; day:number; calories:number; protein:number; carbs:number; fat:number;
 };
 export type Recipe = {
   ingredients: {name:string; amount:string; visible:boolean}[];
@@ -27,7 +27,7 @@ export async function kitchenHistory():Promise<KitchenHistory | null> {
 }
 
 export class KitchenError extends Error {
-  constructor(readonly key:'sn.targetError'|'sn.choicesError'|'opt.error'|'recipe.unclear'|'recipe.failed') { super(key); }
+  constructor(readonly key:'sn.targetError'|'sn.choicesError'|'opt.error'|'recipe.unclear'|'recipe.failed'|'dp.failed') { super(key); }
 }
 
 export async function kitchenOrder(request:Request) {
@@ -38,8 +38,9 @@ export async function kitchenOrder(request:Request) {
     const {data,error} = await supabase.functions.invoke('quest-kitchen',{body});
     if (!error && data?.item?.request_id===body.id && Number.isInteger(data.balance)
         && data.transaction?.amount===-prices[request.tool]) return data;
-    if ((request.tool==='snack'||request.tool==='optimize'||request.tool==='recipe') && error?.context?.status===422) {
+    if ((request.tool==='snack'||request.tool==='optimize'||request.tool==='recipe'||request.tool==='day') && error?.context?.status===422) {
       const detail = await error.context.json().catch(()=>null);
+      if (detail?.error==='day_plan') throw new KitchenError('dp.failed');
       if (detail?.error==='unclear_dish') throw new KitchenError('recipe.unclear');
       if (detail?.error==='recipe_incomplete') throw new KitchenError('recipe.failed');
       if (detail?.error==='meal_choices') throw new KitchenError('opt.error');

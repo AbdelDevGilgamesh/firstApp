@@ -10,9 +10,9 @@ import { transcribeMealVoiceRecording, MealVoiceTranscriptionError } from '@/src
 import { useAppTheme } from '@/src/theme/appTheme';
 
 type Phase = 'idle'|'starting'|'recording'|'stopping'|'transcribing';
-type Props = {value:string; onChange:(value:string)=>void; disabled:boolean; onBusy:(value:boolean)=>void};
+type Props = {daily?:boolean; value:string; onChange:(value:string)=>void; disabled:boolean; onBusy:(value:boolean)=>void};
 
-export function MealDescription({value,onChange,disabled,onBusy}:Props) {
+export function MealDescription({daily,value,onChange,disabled,onBusy}:Props) {
   const theme=useAppTheme();
   const {t,language}=useLanguage();
   const recorder=useMealRecorder();
@@ -135,11 +135,11 @@ export function MealDescription({value,onChange,disabled,onBusy}:Props) {
   }
 
   return <View style={{gap:9}}>
-    <Text style={[s.label,{color:theme.text}]}>{t('opt.meal')}</Text>
+    <Text style={[s.label,{color:theme.text}]}>{t(daily?'dp.notes':'opt.meal')}</Text>
     <View style={[s.field,{backgroundColor:theme.card,borderColor:recording?accent:theme.cardBorder}]}>
-      <TextInput accessibilityLabel={t('opt.meal')} multiline maxLength={500} editable={idle&&!disabled}
-        value={value} onChangeText={next=>{setError('');onChange(next);}} placeholder={t('opt.example')}
-        placeholderTextColor={theme.mutedText} style={[s.input,{color:theme.text}]}/>
+      <TextInput accessibilityLabel={t(daily?'dp.notes':'opt.meal')} multiline maxLength={500} editable={idle&&!disabled}
+        value={value} onChangeText={next=>{setError('');onChange(next);}} placeholder={t(daily?'dp.example':'opt.example')}
+        placeholderTextColor={theme.mutedText} style={[s.input,daily&&{minHeight:46},{color:theme.text}]}/>
       <View style={s.line}>
         {recording ? <>
           <Pressable accessibilityRole="button" accessibilityLabel={t('common.cancel')}
