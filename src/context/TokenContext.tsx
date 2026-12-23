@@ -16,7 +16,7 @@ import { changeWallet, readWallet, claimStreakReward } from '@/src/services/toke
 
 export type TokenTransaction = {
   id: string;
-  type: 'initial' | 'spend' | 'purchase_test' | 'badge_reward' | 'ad_reward';
+  type: 'initial' | 'spend' | 'purchase_test' | 'badge_reward' | 'ad_reward' | 'pack_purchase' | 'monthly_credit' | 'store_refund' | 'refund_reversed';
   amount: number;
   reason: string;
   createdAt: string;
@@ -297,17 +297,6 @@ export function TokenProvider({ children }: PropsWithChildren) {
   }
 
   async function addTokens(amount: number) {
-    if (!isSupabaseConfigured && (amount === 300 || amount === 600)) {
-      if (!ready || busy.current) return false;
-      busy.current = true;
-      try {
-        const preview = createTransaction('purchase_test', amount, 'Subscription preview');
-        await commit(current.current.balance + amount, [preview, ...current.current.history]);
-        return true;
-      } finally {
-        busy.current = false;
-      }
-    }
     if (!canAddTestTokens || (amount !== 100 && amount !== 200)) return false;
     return mutate(amount, amount === 100 ? 'test_100' : 'test_200');
   }
