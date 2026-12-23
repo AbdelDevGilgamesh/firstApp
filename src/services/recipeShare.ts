@@ -10,7 +10,7 @@ export type SharedRecipe=
 const tooBig='Choose a video up to 5 minutes and 50 MB.';
 const fileHint='Couldn’t read the shared video. Choose the original clip below.';
 export function instagramURL(link:string){
-  const match=link.match(/^https?:\/\/(?:(?:www|m)\.)?instagram\.com\/((?:share\/(?:reels?\/)?|(?:reels?|p|tv)\/)[\w-]{3,80})\/?(?:[?#].*)?$/i);
+  const match=link.trim().match(/^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/(?:(?!share\/)[\w.]{1,30}\/(?=(?:reels?|p|tv)\/))?((?:share\/(?:reels?\/)?|(?:reels?|p|tv)\/)[\w-]{3,80})\/?(?:[?#][^\s]*)?$/i);
   return match?'https://www.instagram.com/'+match[1]+'/':undefined;
 }
 export function recipeShare(intent:ShareIntent):SharedRecipe{

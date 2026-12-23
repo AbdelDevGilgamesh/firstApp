@@ -1,13 +1,23 @@
 import {instagramURL} from './recipeShare';
 import type {Clip} from './recipeVideo';
 
-// Only accept a public Open Graph video on Instagram's media hosts.
-// Private posts, login pages and links without a direct video use the picker.
+function mediaURL(value:unknown):value is string{
+  return typeof value==='string'&&/^https:\/\/(?:[a-z0-9-]+\.)+(?:cdninstagram\.com|fbcdn\.net)\/[^\s\\]+$/i.test(value);
+}
+
+// Use only video metadata for this public post. Ignore embeds and recommendations.
 function publicVideo(html:string){
   for(const tag of html.match(/<meta\b[^>]*>/gi)??[]){
     if(!/\bproperty\s*=\s*["']og:video(?::(?:secure_)?url)?["']/i.test(tag))continue;
     const url=tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1].replace(/&amp;|&#38;/gi,'&');
-    if(url&&/^https:\/\/(?:[a-z0-9-]+\.)+(?:cdninstagram\.com|fbcdn\.net)\/[^\s\\]+$/i.test(url))return url;
+    if(mediaURL(url))return url;
+  }
+  for(const script of html.matchAll(/<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){
+    try{
+      const post=JSON.parse(script[1]);
+      const video=post?.['@type']==='VideoObject'?post:post?.video;
+      if(video?.['@type']==='VideoObject'&&mediaURL(video.contentUrl))return video.contentUrl;
+    }catch{ /* Other metadata on the page may be malformed. */ }
   }
   throw Error('unavailable');
 }
@@ -45,7 +55,11 @@ async function download(read:Read,url:string,limit:number,signal:AbortSignal,red
     if(!next||next===url)throw Error('redirect');
     return download(read,next,limit,signal,redirects-1);
   }
-  if(!res.ok||res.redirected||!res.body||Number(res.headers.get('content-length'))>limit)throw Error('unavailable');
+  if(!res.ok||res.redirected||!res.body)throw Error('unavailable');
+  if(Number(res.headers.get('content-length'))>limit){
+    await res.body.cancel();
+    throw Error(limit===50000000?'size':'unavailable');
+  }
   const reader=res.body.getReader();
   const chunks:Uint8Array[]=[];
   let length=0;

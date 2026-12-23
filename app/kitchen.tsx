@@ -51,7 +51,6 @@ export default function Kitchen() {
   const {kitchen,order,refreshKitchen,tokenBalance,walletReady,retryWallet}=useTokens();
   const {entries,addFood,dailyGoal,macroGoals,waterIntakeUnlocked,waterGoalGlasses}=useCalories();
   const {freeze,share}=useLocalSearchParams<{freeze?:string;share?:string}>();
-  const [instagram,setInstagram]=useState<string>();
   const [tool,setTool]=useState<Tool|null>(freeze==='1'?'freeze':null);
   const [snack,setSnack]=useState<SnackInput>();
   const [week,setWeek]=useState<WeekSetup>();
@@ -59,6 +58,11 @@ export default function Kitchen() {
   const [notes,setNotes]=useState('');
   const [mode,setMode]=useState<RecipeMode>('photo');
   const [clip,setClip]=useState<Clip>();
+  const [instagram,setInstagram]=useState<{link:string;video?:Clip}>({link:''});
+  const onReel=useCallback((link:string,video:Clip)=>{
+    setInstagram(current=>current.link===link?{link,video}:current);
+  },[]);
+  const activeClip=mode==='instagram'?instagram.video:mode==='clip'?clip:undefined;
   const [link,setLink]=useState('');
   const youtube=mode==='youtube'?youtubeID(link):undefined;
   const [photo,setPhoto]=useState<{uri:string;base64:string}>();
@@ -86,8 +90,8 @@ export default function Kitchen() {
   const eligible=!!days[4].count && !days[5].count && !protectedDay;
   const logged=days.filter(d=>d.count);
   const priceLabel=(n:number)=>n===1?t('meal.saveCost'):t('today.tokens',{count:n});
-  const price=tool==='recipe'&&mode!=='photo'?(mode==='youtube'?15:videoPrice(clip?.seconds??0)):tool?prices[tool]:0;
-  const hasSource=mode==='clip'?!!clip:mode==='youtube'?!!youtube:!!photo;
+  const price=tool==='recipe'&&mode!=='photo'?(mode==='youtube'?15:videoPrice(activeClip?.seconds??0)):tool?prices[tool]:0;
+  const hasSource=mode==='photo'?!!photo:mode==='youtube'?!!youtube:!!activeClip;
   const personalized=tool==='snack'||tool==='optimize';
   const missing=tool==='week'?(!week||voiceBusy):tool==='day'?(voiceBusy||!plan.slots.length||(plan.remainingOnly&&days[6].calories>=dailyGoal)):tool==='snack'?!snack:tool==='optimize'?(voiceBusy||!notes.trim()):tool==='freeze'?!eligible:tool==='recipe'?!hasSource:tool==='report'&&!logged.length;
   const dishes=item?.result.meals.filter(m=>m.day===day)??[];
@@ -95,7 +99,7 @@ export default function Kitchen() {
   const show=(next:Tool|null,result?:Order)=>{
     if(next!=='optimize'||tool!=='optimize')setNotes('');
     if(next==='day'&&tool!=='day')setPlan(initialPlan(labels));
-    setInstagram(undefined);setClip(undefined);setLink('');setMode('photo');
+    setInstagram({link:''});setClip(undefined);setLink('');setMode('photo');
     setVoiceBusy(false);setSnack(undefined);setTool(next);setItem(result);setDay(1);setPhoto(undefined);setMessage('');
     scroll.current?.scrollTo({y:0,animated:false});
   };
@@ -106,9 +110,10 @@ export default function Kitchen() {
     show('recipe');
     if(incoming.kind==='youtube'){
       setMode('youtube');setLink(incoming.link);
+    }else if(incoming.kind==='instagram'){
+      setMode('instagram');setInstagram({link:incoming.link});
     }else{
       setMode('clip');
-      if(incoming.kind==='instagram')setInstagram(incoming.link);
       if(incoming.kind==='clip')setClip(incoming.clip);
       if(incoming.kind==='error')setMessage(incoming.message);
     }
@@ -164,7 +169,7 @@ export default function Kitchen() {
         }}:{}),
         ...(tool==='report'?{days,coach:await coachInput(entries,days[0].date,waterIntakeUnlocked?waterGoalGlasses*250:0)}:tool==='snack'||tool==='optimize'?{consumedToday:days[6]}:{}),
       };
-      const result=await order({tool,input,clip:tool==='recipe'&&mode==='clip'?clip:undefined,photo:tool==='recipe'&&mode==='photo'?photo?.base64:undefined});
+      const result=await order({tool,input,clip:tool==='recipe'?activeClip:undefined,photo:tool==='recipe'&&mode==='photo'?photo?.base64:undefined});
       if(!result)throw Error();
       if(tool==='snack' && snack) await rememberSnack(snack);
       show(tool,tool==='freeze'?undefined:result);
@@ -297,7 +302,9 @@ export default function Kitchen() {
               goal={{calories:dailyGoal,...macroGoals}} busy={busy} onBusy={setVoiceBusy}/> :
             tool==='recipe' ? <>
               <VideoRecipeInput mode={mode} change={next=>{setMode(next);setMessage('');}}
-                instagram={instagram} clip={clip} onClip={v=>{setInstagram(undefined);setClip(v);setMessage('');}} link={link} onLink={v=>{setLink(v);setMessage('');}}
+                clip={activeClip} onClip={v=>{setClip(v);setMode('clip');setMessage('');}}
+                link={mode==='instagram'?instagram.link:link} onReel={onReel}
+                onLink={v=>{if(mode==='instagram')setInstagram({link:v});else setLink(v);setMessage('');}}
                 busy={busy} onOpen={saved=>show('recipe',saved)}/>
               {mode==='photo'&&<RecipePhoto uri={photo?.uri} busy={busy} onPick={pick}/>}
             </> :

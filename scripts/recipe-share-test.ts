@@ -1,7 +1,7 @@
 // Run with node --import tsx scripts/recipe-share-test.ts
 import assert from 'node:assert/strict';
 import {redirectSystemPath} from '../app/+native-intent';
-import {recipeShare,queueRecipe,takeRecipe} from '../src/services/recipeShare';
+import {instagramURL,recipeShare,queueRecipe,takeRecipe} from '../src/services/recipeShare';
 import {instagramClip,mp4Duration} from '../src/services/instagramClip';
 
 const fromText=(text:string)=>recipeShare({type:'text',text,files:null,webUrl:null});
@@ -13,6 +13,11 @@ const reel='https://www.instagram.com/reel/abc123/';
 assert.deepEqual(fromText('Try this (https://instagram.com/reel/abc123/?igsh=private)'),{kind:'instagram',link:reel});
 assert.equal(fromText('https://instagram.com.other.org/reel/abc123/').kind,'error');
 assert.equal(fromText('https://youtube.com@other.org/watch?v=AbC_123-zXY').kind,'error');
+assert.equal(instagramURL(' instagram.com/chef.test/reel/abc123/?igsh=x '),reel);
+assert.equal(instagramURL('https://www.instagram.com/p/ABC_1-2/?utm_source=a'),'https://www.instagram.com/p/ABC_1-2/');
+assert.equal(instagramURL('https://www.instagram.com/chef/'),undefined);
+assert.equal(instagramURL('https://www.instagram.com@other.org/reel/abc123'),undefined);
+assert.equal(instagramURL('https://youtu.be/AbC_123-zXY'),undefined);
 const file={fileName:'dish.mp4',path:'/cache/dish.mp4',mimeType:'video/mp4',size:4096,duration:42000,width:null,height:null};
 const shareFile=(changes:Partial<typeof file>)=>recipeShare({type:'media',files:[{...file,...changes}],webUrl:null});
 const clip=shareFile({});
@@ -45,8 +50,16 @@ async function testReel(){
   },signal);
   assert.equal(video.seconds,42);
   assert.deepEqual(await video.file?.arrayBuffer(),bytes.buffer);
+  const metadata=JSON.stringify({'@type':'VideoObject',contentUrl:media});
+  const page='<script type="application/ld+json">'+metadata+'</script>';
+  const linked=await instagramClip(reel,async url=>url===reel?new Response(page):new Response(bytes),signal);
+  assert.equal(linked.seconds,42);
+  await assert.rejects(instagramClip(reel,async url=>url===reel?new Response(page):
+    new Response('oversized',{headers:{'content-length':'50000001'}}),signal),/size/);
   for(const invalid of [
     new Response('Please log in'),
+    new Response(page.replace('VideoObject','ImageObject')),
+    new Response(page.replace('media.cdninstagram.com','media.example.net')),
     Response.redirect('https://other.org/reel/123/'),
     new Response('<meta property="og:video" content="https://cdninstagram.com.bad.example/clip.mp4">'),
     new Response('too big',{headers:{'content-length':'3000001'}}),
