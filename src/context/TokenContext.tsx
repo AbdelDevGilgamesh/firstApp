@@ -16,7 +16,7 @@ import { changeWallet, readWallet, claimStreakReward } from '@/src/services/toke
 
 export type TokenTransaction = {
   id: string;
-  type: 'initial' | 'spend' | 'purchase_test' | 'badge_reward';
+  type: 'initial' | 'spend' | 'purchase_test' | 'badge_reward' | 'ad_reward';
   amount: number;
   reason: string;
   createdAt: string;
@@ -39,6 +39,7 @@ type TokenContextValue = {
   walletReady: boolean;
   guestLost: boolean;
   retryWallet: () => void;
+  syncReward: (tx: string) => Promise<boolean>;
   canAddTestTokens: boolean;
   addTokens: (amount: number) => Promise<boolean>;
   canSpendTokens: (amount: number) => boolean;
@@ -216,6 +217,22 @@ export function TokenProvider({ children }: PropsWithChildren) {
     return ready && !busy.current && Number.isSafeInteger(amount) && amount > 0 && current.current.balance >= amount;
   }
 
+  async function syncReward(tx: string) {
+    if (current.current.history.some(item => item.id === tx)) return true;
+    if (busy.current || !ready || isLoading) return false;
+    busy.current = true;
+    try {
+      const remote = await readWallet();
+      if (!remote?.transactions.some(item => item.id === tx)) return false;
+      await commit(remote.balance, remote.transactions.map(mapDbTransaction));
+      return true;
+    } catch {
+      return false;
+    } finally {
+      busy.current = false;
+    }
+  }
+
   async function mutate(amount: number, action: SpendReason | 'test_100' | 'test_200') {
     if (!ready || busy.current) return false;
     busy.current = true;
@@ -306,6 +323,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
       claimBadge,
       walletReady: ready,
       guestLost,
+      syncReward,
       retryWallet: () => { setIsLoading(true); retry(n => n + 1); },
       canAddTestTokens,
       addTokens,

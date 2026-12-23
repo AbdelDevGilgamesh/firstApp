@@ -30,6 +30,7 @@ import { APP_LANGUAGES } from '@/src/i18n';
 import { updateProfileNutrition } from '@/src/services/nutritionProfileDbService';
 import { loadNutritionProfile, saveNutritionProfile } from '@/src/storage';
 import { useAppTheme } from '@/src/theme/appTheme';
+import { DailyTreasure } from '@/src/components/DailyTreasure';
 import { StarCoin } from '@/src/components/StarCoin';
 import {
   ActivityLevel,
@@ -586,6 +587,7 @@ export default function SettingsScreen() {
               <Text style={[styles.sectionTitle, { color: theme.success }]}>{t('scanProduct.tryAgain')}</Text>
             </Pressable>
           )}
+        {walletReady && <DailyTreasure />}
         <View style={styles.walletSection}>
           <View style={styles.walletHeading}>
             <Text style={[styles.walletTitle, { color: theme.text }]}>{t('wallet.plans')}</Text>
@@ -615,7 +617,8 @@ export default function SettingsScreen() {
             )}
             {transactions.slice(0, 8).map((transaction, index) => {
               const credit = transaction.amount > 0;
-              const reason = transaction.type === 'purchase_test' && transaction.reason === 'Subscription preview'
+              const reason = transaction.type === 'ad_reward' ? t('treasure.title')
+                : transaction.type === 'purchase_test' && transaction.reason === 'Subscription preview'
                 ? t('wallet.preview') : formatTransactionReason(transaction);
               const date = new Date(transaction.createdAt);
               return (
