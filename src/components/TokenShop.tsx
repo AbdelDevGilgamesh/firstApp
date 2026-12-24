@@ -1,11 +1,11 @@
 import { useIsFocused } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAccount } from '@/src/context/AccountContext';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { useTokens } from '@/src/context/TokenContext';
 import { catalog, matchProduct, type Item } from '@/src/services/tokenCatalog';
-import { checkout, hasStore, manage, openShop, privacy, sandbox, storeLedger, terms, type Shop } from '@/src/services/tokenStore';
+import { checkout, hasStore, manage, openShop, playProducts, privacy, sandbox, storeLedger, terms, testStore, type Shop } from '@/src/services/tokenStore';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { StarCoin } from './StarCoin';
 
@@ -56,7 +56,7 @@ export function TokenShop() {
   }, [focused, load]);
 
   useEffect(() => {
-    if (!focused || !hasStore || !walletReady) return;
+    if (testStore || !focused || !hasStore || !walletReady) return;
     let mounted = true;
     let checking = false;
     async function poll() {
@@ -100,16 +100,19 @@ export function TokenShop() {
       if (result === 'pending') {
         setDelayed(false);
         setPending(item);
-      } else setMessage(result);
+      } else {
+        setMessage(result);
+        if (result === 'testSuccess' && item.monthly) setShop({ ...shop, active: item.id });
+      }
     } catch { setMessage('failed'); }
     finally { locked.current = false; setBusy(''); }
   }
 
   const choices = catalog.filter(i => i.monthly === monthly);
   const existing = monthly && !!shop?.active;
-  const unavailable = !ready || !privacy || !terms || !shop?.products.length;
+  const unavailable = !ready || (!testStore && (!privacy || !terms)) || !shop?.products.length;
   const notice = linked ? 'owner' : pending ? 'pending' : message || (busy ? 'loading' :
-    existing ? 'active' : unavailable ? 'offline' : device ? 'device' : '');
+    existing ? 'active' : unavailable ? 'offline' : device && !testStore ? 'device' : '');
   function action(label: string, fn: () => void) {
     return <Pressable accessibilityRole="button" disabled={!!busy} onPress={fn} style={s.link}>
       <Text style={[s.linkText, { color: theme.success }]}>{label}</Text>
@@ -118,6 +121,7 @@ export function TokenShop() {
 
   return (
     <View style={s.shop}>
+      {testStore && <Text style={[s.note, { color: accent, fontWeight: '800' }]}>{t('store.testMode')}</Text>}
       <View style={[s.switch, { backgroundColor: theme.surfaceMuted }]}>
         {[false, true].map(value => (
           <Pressable key={String(value)} accessibilityRole="tab" accessibilityState={{ selected: monthly === value }}
@@ -130,7 +134,7 @@ export function TokenShop() {
       </View>
       <View style={s.row}>
         {choices.map(item => {
-          const product = shop?.products.find(p => matchProduct(item, p, Platform.OS === 'android'));
+          const product = shop?.products.find(p => matchProduct(item, p, playProducts));
           const disabled = unavailable || !product || !!busy || !!pending || existing;
           const price = product?.priceString ?? (!hasStore ? '$' + item.usd : '—');
           const label = t('today.tokens', { count: item.amount });
@@ -160,14 +164,14 @@ export function TokenShop() {
           );
         })}
       </View>
-      <Text style={[s.note, { color: theme.mutedText }]}>{t(monthly ? 'store.recurring' : 'store.once')}</Text>
+      {!testStore && <Text style={[s.note, { color: theme.mutedText }]}>{t(monthly ? 'store.recurring' : 'store.once')}</Text>}
       {sandbox && hasStore && <Text style={[s.note, { color: theme.mutedText }]}>{t('store.sandbox')}</Text>}
       {!!notice && <Text accessibilityLiveRegion="polite" style={[s.note, { color: accent }]}>{t('store.' + notice)}</Text>}
       {ready && <View style={s.actions}>
         {delayed && pending && action(t('store.return'), () => { setPending(undefined); setMessage(''); void load(); })}
         {!busy && !pending && (message === 'failed' || !shop?.products.length) && action(t('common.retry'), () => void load())}
-        {monthly && action(t('store.restore'), () => void load(true))}
-        {monthly && action(t('store.manage'), () => void manage(shop).catch(() => setMessage('failed')))}
+        {monthly && !testStore && action(t('store.restore'), () => void load(true))}
+        {monthly && !testStore && action(t('store.manage'), () => void manage(shop).catch(() => setMessage('failed')))}
         {terms && action(t('settings.termsConditions'), () => void Linking.openURL(terms!).catch(() => setMessage('failed')))}
         {privacy && action(t('settings.privacy'), () => void Linking.openURL(privacy!).catch(() => setMessage('failed')))}
       </View>}
