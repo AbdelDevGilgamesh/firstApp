@@ -7,7 +7,9 @@ const plist=require('@expo/plist').default;
 
 module.exports=function withRecipeExtension(config){
   return withXcodeProject(config,mod=>{
-    const group='CalorisQuestRecipes';
+    // expo-share-intent strips spaces and punctuation from the display name.
+    const plugin=config.plugins?.find(entry=>Array.isArray(entry)&&entry[0]==='expo-share-intent');
+    const group=plugin?.[1]?.iosShareExtensionName?.replace(/[^a-zA-Z0-9]/g,'') || 'ShareExtension';
     const project=mod.modResults;
     const refs=project.hash.project.objects.PBXFileReference;
     const files=Object.values(project.hash.project.objects.PBXGroup)

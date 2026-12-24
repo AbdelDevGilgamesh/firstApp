@@ -1,3 +1,5 @@
+import { expo } from '../../app.json';
+
 export type AppLanguage = 'en' | 'fr' | 'es' | 'ar' | 'zh' | 'pt' | 'de';
 
 type TranslationMap = Record<string, string>;
@@ -533,7 +535,7 @@ const en: TranslationMap = {
   'settings.waterUnlockedMessage': 'Hydration tracking is now enabled.',
   'settings.offlineFirstSync': 'Offline-first sync',
   'settings.syncDescription': 'Food entries and tokens use Supabase when available and keep AsyncStorage as the local fallback.',
-  'settings.appName': 'Calorie Tracker',
+  'settings.appName': expo.name,
   'settings.testModeDescription': 'MVP test mode. Token purchases are simulated locally.',
   'nutritionProfile.title': 'Nutrition profile',
   'nutritionProfile.stepGoal': 'Goal',

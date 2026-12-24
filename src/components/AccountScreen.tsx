@@ -1,3 +1,4 @@
+import { AppWordmark } from './AppWordmark';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -104,8 +105,7 @@ function SignIn({ initialName, notice, onStart }: Props) {
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.brand}>
           <Image source={require('../../assets/brand/mark.png')} style={{ width: size, height: size }} accessible={false} />
-          <Text allowFontScaling={false} style={styles.name}>Caloris</Text>
-          <View style={styles.ribbon}><View style={styles.rule} /><Text allowFontScaling={false} style={styles.quest}>QUEST</Text><View style={styles.rule} /></View>
+          <AppWordmark size={45} />
         </View>
         {form}
       </ScrollView>
@@ -118,11 +118,6 @@ const styles = StyleSheet.create({
   trail: { position: 'absolute', width: '100%', height: '100%' },
   page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingTop: 48, paddingBottom: '20%', gap: 26 },
   brand: { alignItems: 'center' },
-  name: { fontSize: 45, color: '#FFFAE9', fontWeight: '900', letterSpacing: -1.5,
-    textShadowOffset: { width: 0, height: 4 }, textShadowColor: '#061F36', textShadowRadius: 1 },
-  ribbon: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rule: { height: 2, width: 28, borderRadius: 2, backgroundColor: '#E9AD42' },
-  quest: { fontSize: 18, color: '#FFDC76', fontWeight: '900', letterSpacing: 5, paddingStart: 5 },
   panel: { width: '100%', maxWidth: 388, padding: 18, gap: 13, borderRadius: 24, backgroundColor: '#063C43',
     borderWidth: 2, borderBottomWidth: 6, borderColor: '#3D9489', borderBottomColor: '#022B35' },
   title: { fontSize: 21, fontWeight: '900', color: '#F1FFF9', textAlign: 'center' },

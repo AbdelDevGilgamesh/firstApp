@@ -1,3 +1,4 @@
+import { AppWordmark } from './AppWordmark';
 import Constants from 'expo-constants';
 import * as SplashScreen from 'expo-splash-screen';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -83,13 +84,8 @@ export function LaunchScreen({ ready, accountLoading }: { ready: boolean; accoun
         showsVerticalScrollIndicator={false}>
         <Image source={require('../../assets/brand/mark.png')} resizeMode="contain" accessible={false}
           style={{ width: size, height: size }} onLoadEnd={() => void SplashScreen.hideAsync()} />
-        <View accessible accessibilityLabel="Caloris Quest" style={styles.wordmark}>
-          <Text allowFontScaling={false} style={[styles.title, { fontSize: compact ? 40 : 48 }]}>Caloris</Text>
-          <View style={styles.ribbon}>
-            <View style={styles.rule} />
-            <Text allowFontScaling={false} style={styles.quest}>QUEST</Text>
-            <View style={styles.rule} />
-          </View>
+        <View style={styles.wordmark}>
+          <AppWordmark size={compact ? 40 : 48} />
         </View>
         {release && ready ? (
           <View style={styles.notice}>
@@ -118,11 +114,6 @@ const styles = StyleSheet.create({
   trail: { position: 'absolute', width: '100%', height: '100%' },
   content: { flexGrow: 1, paddingTop: 42, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   wordmark: { alignItems: 'center', marginTop: -4 },
-  title: { color: '#FFFAE9', fontWeight: '900', letterSpacing: -1.5,
-    textShadowOffset: { width: 0, height: 4 }, textShadowColor: '#061F36', textShadowRadius: 1 },
-  ribbon: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rule: { height: 2, width: 28, borderRadius: 2, backgroundColor: '#E9AD42' },
-  quest: { color: '#FFDC76', fontSize: 19, fontWeight: '900', letterSpacing: 5, paddingStart: 5 },
   status: { marginTop: 24, gap: 11, alignItems: 'center', maxWidth: '100%',
     backgroundColor: '#002338DB', borderRadius: 20, paddingHorizontal: 20, paddingVertical: 14 },
   track: { width: 192, maxWidth: '100%', height: 8, borderRadius: 5, overflow: 'hidden',

@@ -1,4 +1,4 @@
-# Calorie Tracker
+# caloris traker
 
 ## Generate Food Data
 

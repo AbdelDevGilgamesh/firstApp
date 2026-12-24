@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Caloris Quest",
+    "name": "caloris traker",
     "slug": "firstApp",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -31,7 +31,7 @@
       "./plugins/withRecipeExtension",
       ["expo-share-intent", {
         "androidIntentFilters": ["text/plain", "video/*"],
-        "iosShareExtensionName": "Caloris Quest Recipes",
+        "iosShareExtensionName": "caloris traker Recipes",
         "iosActivationRules": {
           "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
           "NSExtensionActivationSupportsText": true,

@@ -1,6 +1,6 @@
-# Share a cooking video with Caloris Quest
+# Share a cooking video with caloris traker
 
-In YouTube or Instagram, tap **Share** and open the system share sheet (sometimes under **More**). Select **Caloris Quest** on Android or **Caloris Quest Recipes** on iOS. Finish sign-in and setup if prompted. Check the source and price in **Photo & Video to Recipe**. Only **Create recipe** starts the paid scan.
+In YouTube or Instagram, tap **Share** and open the system share sheet (sometimes under **More**). Select **caloris traker** on Android or **caloris traker Recipes** on iOS. Finish sign-in and setup if prompted. Check the source and price in **Photo & Video to Recipe**. Only **Create recipe** starts the paid scan.
 
 - YouTube videos and Shorts open with a clean link. The scanner uses the first ten minutes of a public video.
 - For a pasted Reel, open **Quest kitchen → Photo & Video to Recipe → Instagram**. Sharing a Reel directly opens the same tab. The app checks for a public video on the device without signing in to Instagram. If the page requires login or has no usable video, select **Choose video** and pick a copy you have permission to use.

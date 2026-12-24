@@ -6,6 +6,8 @@ import { AccountGate, useAccount } from '@/src/context/AccountContext';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
+import Head from 'expo-router/head';
+import { expo } from '../app.json';
 import { router, Stack, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
@@ -54,6 +56,7 @@ export default function RootLayout() {
     <ShareIntentProvider options={{scheme:'firstapp',resetOnBackground:false,
       disabled:Platform.OS==='web'||Constants.appOwnership==='expo'}}>
     <LanguageProvider>
+      {Platform.OS === 'web' && <Head><title>{expo.name}</title></Head>}
       {loaded && <AccountGate onLoadingChange={setAccountLoading}><RootLayoutNav /></AccountGate>}
       <LaunchScreen ready={loaded} accountLoading={accountLoading} />
     </LanguageProvider>

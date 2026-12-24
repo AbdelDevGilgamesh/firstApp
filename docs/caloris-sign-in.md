@@ -1,4 +1,4 @@
-# Caloris Quest player identity
+# caloris traker player identity
 
 ## Device players
 

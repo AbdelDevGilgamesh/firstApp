@@ -1,4 +1,4 @@
-# Caloris Quest token store
+# caloris traker token store
 
 **Settings → Tokens** has two tabs for one-time packs and monthly subscriptions. A purchase opens the platform's checkout. RevenueCat verifies store purchases. Supabase posts the token credit after receiving a signed payment event. Neither a successful client call nor a subscription restore mints tokens on the phone.
 
