@@ -1,8 +1,9 @@
-import { appFor, authentic, purchaseEvent } from './verify.ts';
+import { appFor, verifyWebhook, purchaseEvent } from './verify.ts';
 
 Deno.serve(async request => {
   const config = {
     signingKey: Deno.env.get('RC_WEBHOOK_SIGNING_KEY') ?? '',
+    authorization: Deno.env.get('RC_WEBHOOK_AUTHORIZATION') ?? '',
     environment: Deno.env.get('RC_STORE_ENVIRONMENT') ?? '',
     android: Deno.env.get('RC_ANDROID_APP_ID') ?? '',
     ios: Deno.env.get('RC_IOS_APP_ID') ?? '',
@@ -20,8 +21,7 @@ Deno.serve(async request => {
   }
   if (request.method !== 'POST') return new Response(null, { status: 405 });
   const raw = new Uint8Array(await request.arrayBuffer());
-  if (!authentic(raw, request.headers.get('X-RevenueCat-Webhook-Signature') ?? '', config.signingKey))
-    return new Response(null, { status: 401 });
+  if (!verifyWebhook(raw, request.headers, config)) return new Response(null, { status: 401 });
   let args;
   try {
     args = purchaseEvent(JSON.parse(new TextDecoder().decode(raw)).event, config);

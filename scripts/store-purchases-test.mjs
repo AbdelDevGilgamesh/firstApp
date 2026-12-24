@@ -1,12 +1,12 @@
 // Node 24 with @electric-sql/pglite. No payment service or real wallet is used.
 import assert from 'node:assert/strict';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { authentic, purchaseEvent } from '../supabase/functions/store-purchases/verify.ts';
+import { appFor, authentic, purchaseEvent, verifyWebhook } from '../supabase/functions/store-purchases/verify.ts';
 import { catalog, matchProduct, activePlan } from '../src/services/tokenCatalog.ts';
 
-const config = { environment: 'PRODUCTION', signingKey: 'fixture', android: 'appAndroid', ios: 'appIos' };
+const config = { environment: 'PRODUCTION', signingKey: 'fixture', authorization: '', android: 'appAndroid', ios: 'appIos' };
 const profile = randomUUID(), owner = randomUUID(), device = randomUUID();
 const db = new PGlite();
 await db.exec(`
@@ -52,6 +52,28 @@ assert.ok(!authentic(raw,sig+'0',config.signingKey));
 assert.ok(!authentic(Buffer.concat([raw,Buffer.from(' ')]),sig,config.signingKey));
 assert.ok(!authentic(raw,sig,config.signingKey,(t+301)*1000));
 assert.ok(!authentic(raw,sig,''));
+const authorization = 'Bearer '+randomBytes(32).toString('hex');
+const headerConfig = {...config, signingKey:'', authorization};
+const headers = new Headers({authorization});
+assert.equal(appFor('PLAY_STORE',headerConfig),config.android);
+assert.ok(verifyWebhook(raw,headers,headerConfig));
+assert.deepEqual(purchaseEvent(paid,headerConfig),purchaseEvent(paid,config));
+assert.equal(purchaseEvent(event({environment:'SANDBOX'}),headerConfig),null);
+assert.ok(!verifyWebhook(raw,new Headers(),headerConfig));
+assert.ok(!verifyWebhook(raw,new Headers({authorization:'Bearer '+randomBytes(32).toString('hex')}),headerConfig));
+assert.ok(!verifyWebhook(raw,new Headers({authorization:authorization.slice(7)}),headerConfig));
+for(const invalid of ['', 'Bearer short', 'Bearer '+'z'.repeat(64)]) {
+  const incomplete = {...headerConfig,authorization:invalid};
+  assert.equal(appFor('PLAY_STORE',incomplete),'');
+  assert.ok(!verifyWebhook(raw,new Headers({authorization:invalid}),incomplete));
+}
+const both = {...config, authorization};
+assert.ok(!verifyWebhook(raw,headers,both));
+headers.set('X-RevenueCat-Webhook-Signature','invalid');
+assert.ok(!verifyWebhook(raw,headers,both));
+headers.set('X-RevenueCat-Webhook-Signature',sig);
+assert.ok(verifyWebhook(raw,headers,both));
+console.log('PASS webhook authorization, configuration checks and HMAC precedence');
 for(const bad of [{store:'TEST_STORE'},{environment:'SANDBOX'},{app_id:'unknown'},{is_family_share:true},
   {product_id:'cq_pack_900'}, {type:'RENEWAL'}, {type:'TEST'}, {period_type:'TRIAL'}, {price:0}, {price:null},
   {type:'CANCELLATION',product_id:'cq_monthly_600:monthly',cancel_reason:'UNSUBSCRIBE'},
@@ -148,6 +170,27 @@ try {
   assert.equal(await one('(select balance from token_wallets)'),317);
   assert.equal((await status('retry')).tx,(await state()).latest);
   console.log('PASS webhook through receipt status, retry after delivery failure, single 300-token credit');
+  delete env.RC_WEBHOOK_SIGNING_KEY;
+  assert.equal((await (await handler(new Request(url))).json()).ready,false);
+  env.RC_WEBHOOK_AUTHORIZATION=authorization;
+  assert.equal((await (await handler(new Request(url))).json()).ready,true);
+  const viaHeader=async (payload,value=authorization)=>(await handler(new Request(url,{
+    method:'POST',headers:{Authorization:value},body:JSON.stringify({event:payload}),
+  }))).status;
+  const next=event({transaction_id:'header-receipt'});
+  await db.exec('set role service_role');
+  const before=rpcCalls;
+  assert.equal(await viaHeader(next,'Bearer invalid'),401);
+  assert.equal(await deliver(next),401);
+  assert.equal(await viaHeader({...next,environment:'SANDBOX'}),200);
+  assert.equal(await viaHeader({...next,app_id:'wrong'}),200);
+  assert.equal(rpcCalls,before);
+  assert.equal(await viaHeader(next),200);
+  assert.equal(await viaHeader(next),200);
+  await db.exec('reset role');
+  assert.equal(await one('(select balance from token_wallets)'),617);
+  assert.equal((await status('header-receipt')).tx,(await state()).latest);
+  console.log('PASS header webhook through wallet, rejects wrong credentials, ignores unrelated events and deduplicates delivery');
 } finally {
   globalThis.fetch=originalFetch;
   delete globalThis.Deno;

@@ -2,14 +2,31 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export type Config = {
   signingKey: string;
+  authorization: string;
   environment: string;
   android: string;
   ios: string;
 };
 
+function hasHeaderSecret(config: Config) {
+  return /^Bearer [a-fA-F0-9]{64}$/.test(config.authorization);
+}
+
 export function appFor(store: string, config: Config) {
-  if (!config.signingKey || !['PRODUCTION', 'SANDBOX'].includes(config.environment)) return '';
+  if (!(config.signingKey || hasHeaderSecret(config)) || !['PRODUCTION', 'SANDBOX'].includes(config.environment)) return '';
   return store === 'PLAY_STORE' ? config.android : store === 'APP_STORE' ? config.ios : '';
+}
+
+export function verifyWebhook(raw: Uint8Array, headers: Headers, config: Config) {
+  // Only server settings select the method. A missing or invalid signature cannot downgrade HMAC.
+  if (config.signingKey) {
+    return authentic(raw, headers.get('X-RevenueCat-Webhook-Signature') ?? '', config.signingKey);
+  }
+  if (!hasHeaderSecret(config)) return false;
+  const encoder = new TextEncoder();
+  const expected = encoder.encode(config.authorization);
+  const supplied = encoder.encode(headers.get('Authorization') ?? '');
+  return expected.length === supplied.length && timingSafeEqual(expected, supplied);
 }
 
 export function authentic(raw: Uint8Array, signature: string, secret: string, now = Date.now()) {
