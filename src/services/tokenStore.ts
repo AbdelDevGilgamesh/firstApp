@@ -10,7 +10,9 @@ import { activePlan, catalog, matchProduct, type Item } from './tokenCatalog';
 const android = Platform.OS === 'android';
 const environment = 'PRODUCTION';
 const requestedEnvironment = process.env.EXPO_PUBLIC_RC_ENVIRONMENT?.trim();
-const apiKey = (android ? process.env.EXPO_PUBLIC_RC_ANDROID_KEY
+// RevenueCat public SDK key for com.calorisquest.app. A blank override disables billing.
+const playKey = process.env.EXPO_PUBLIC_RC_ANDROID_KEY ?? 'goog_xMZqNTeINgCXoRqivXAkKWjjhvV';
+const apiKey = (android ? playKey
   : Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_RC_IOS_KEY : '')?.trim();
 export const playProducts = android;
 const store = android ? 'PLAY_STORE' : 'APP_STORE';

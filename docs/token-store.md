@@ -16,7 +16,7 @@ Use the application ID and iOS bundle ID `com.calorisquest.app`. Create these pr
 | cq_monthly_600 | Monthly auto-renewing subscription | $25.00 | 600 per paid month |
 
 - Create a single base plan named `monthly` under each Google subscription. In RevenueCat the resulting IDs are `cq_monthly_300:monthly` and `cq_monthly_600:monthly`. On iOS use the table IDs and put both plans in one subscription group. No free trials, introductory offers, family sharing or multi-quantity purchases in this version.
-- Choose the approved price points in each storefront. If a requested price point is missing, agree on the alternative before publishing. Checkout uses the store's localized price. Unconfigured builds display the requested US prices and disable payment.
+- Choose the approved price points in each storefront. If a requested price point is missing, agree on the alternative before publishing. Checkout uses the store's localized price. Products without store prices cannot be purchased.
 - Tokens carry over. Canceling stops future renewal credits. The app blocks starting another plan while a plan is active. It links to store subscription management for cancellation. Review recurring benefits and disclosures against [Play subscription requirements](https://support.google.com/googleplay/android-developer/answer/9900533) and [Apple review guidelines](https://developer.apple.com/app-store/review/guidelines/) before submission.
 - Paid access follows the wallet profile. Paired devices can view the updated wallet. Buy from the profile owner. A device-only guest can lose the wallet on reinstall. Test with a recoverable login and establish a support and recovery process before accepting real payments. Restore reconciles eligible subscriptions. It cannot recover a lost device-only wallet or replay consumables.
 
@@ -48,14 +48,13 @@ Omit the app ID for a platform that is not enabled. The public readiness check v
 Set the matching Supabase URL and public client key. Add these public variables to the local build environment, replacing all placeholders. Use your actual published privacy policy and terms URLs. Missing legal links disable checkout.
 
 ```dotenv
-EXPO_PUBLIC_RC_ANDROID_KEY=goog_REPLACE_ME
 EXPO_PUBLIC_RC_IOS_KEY=appl_REPLACE_ME
 EXPO_PUBLIC_RC_ENVIRONMENT=PRODUCTION
 EXPO_PUBLIC_TERMS_URL=https://example.org/terms
 EXPO_PUBLIC_PRIVACY_URL=https://example.org/privacy
 ```
 
-Use the platform-specific **public SDK key**. Omit the unused platform's key. Google Play and Apple checkout require a native build. Expo Go cannot charge a customer. Keep existing local Android SDK paths intact.
+Android uses the RevenueCat public SDK key for `com.calorisquest.app` by default. Remove any old `EXPO_PUBLIC_RC_ANDROID_KEY` placeholder to use it. Set that variable only to override the public key, or leave it explicitly empty to disable Android billing. For Android alone, omit the iOS key. Never include a secret key in the app. Google Play and Apple checkout require a native build. Expo Go cannot charge a customer.
 
 ```powershell
 npm ci

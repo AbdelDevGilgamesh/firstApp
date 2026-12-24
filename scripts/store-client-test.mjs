@@ -5,7 +5,7 @@ import * as catalog from '../src/services/tokenCatalog.ts';
 
 const source = readFileSync(new URL('../src/services/tokenStore.ts',import.meta.url),'utf8');
 const js = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-let customer='buyer1', account, linked=false, enabled=true, calls=0, result='success', subscriptions=[];
+let customer='buyer1', account, configuredKey, linked=false, enabled=true, calls=0, result='success', subscriptions=[];
 const memory=new Map();
 const storage={
   getItem:async key=>memory.get(key)??null,
@@ -15,7 +15,7 @@ const storage={
 const sdk={
   PRODUCT_CATEGORY:{SUBSCRIPTION:'SUBSCRIPTION',NON_SUBSCRIPTION:'NON_SUBSCRIPTION'},
   PURCHASES_ERROR_CODE:{PURCHASE_CANCELLED_ERROR:'1',PAYMENT_PENDING_ERROR:'20'},
-  isConfigured:async()=>!!account, configure:({appUserID})=>{account=appUserID;},
+  isConfigured:async()=>!!account, configure:({appUserID,apiKey})=>{account=appUserID;configuredKey=apiKey;},
   getAppUserID:async()=>account,logIn:async id=>{account=id;},
   getCustomerInfo:async()=>({activeSubscriptions:subscriptions,managementURL:null}),
   restorePurchases:async()=>({activeSubscriptions:['cq_monthly_300:monthly'],managementURL:null}),
@@ -54,8 +54,10 @@ const prod={
   EXPO_PUBLIC_RC_ANDROID_KEY:'goog_test', EXPO_PUBLIC_RC_ENVIRONMENT:'PRODUCTION',
   EXPO_PUBLIC_TERMS_URL:'https://example.org/terms',EXPO_PUBLIC_PRIVACY_URL:'https://example.org/privacy',
 };
-const api=loadClient(prod);
+const api=loadClient({...prod, EXPO_PUBLIC_RC_ANDROID_KEY:undefined});
+assert.equal(api.hasStore,true);
 const shop=await api.openShop();
+assert.match(configuredKey,/^goog_[A-Za-z0-9]{27}$/);
 assert.equal(shop.products.length,4);
 assert.equal(shop.products[0].priceString,'199 MAD');
 const buy=()=>api.checkout(shop,catalog.catalog[0],()=>true);
@@ -99,6 +101,9 @@ for (const env of ['TEST_STORE','SANDBOX']) {
 assert.equal(loadClient({...prod,EXPO_PUBLIC_RC_ANDROID_KEY:'test_disabled'},true).hasStore,false);
 assert.equal(loadClient({...prod,EXPO_PUBLIC_RC_ANDROID_KEY:''}).hasStore,false);
 assert.equal(loadClient({...prod,EXPO_PUBLIC_RC_ENVIRONMENT:undefined}).hasStore,true);
+deps['react-native'].Platform.OS='ios';
+assert.equal(loadClient({}).hasStore,false);
+deps['react-native'].Platform.OS='android';
 const missingPolicy=loadClient({...prod,EXPO_PUBLIC_PRIVACY_URL:'http://invalid.invalid/'});
 await assert.rejects(missingPolicy.checkout(shop,catalog.catalog[0],()=>true));
 deps.expo.isRunningInExpoGo=()=>true;
