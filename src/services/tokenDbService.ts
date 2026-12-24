@@ -5,17 +5,15 @@ export async function readWallet() {
   if (!supabase) return null;
   const profile = await loadProfileId();
   if (!profile) return null;
-  const [wallet, history, session] = await Promise.all([
+  const [wallet, history] = await Promise.all([
     supabase.from('token_wallets').select('balance').eq('user_id', profile).single(),
     supabase.from('token_transactions').select('id,type,amount,reason,created_at')
       .eq('user_id', profile).order('created_at', { ascending: false }),
-    supabase.auth.getSession(),
   ]);
   if (wallet.error || history.error || !wallet.data || !history.data) return null;
   return {
     balance: wallet.data.balance as number,
     transactions: history.data,
-    tester: !isLinkedProfile(profile) && session.data.session?.user.app_metadata?.firstapp_tester === true,
   };
 }
 

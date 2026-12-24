@@ -2,19 +2,7 @@
 
 **Settings → Tokens** has two tabs for one-time packs and monthly subscriptions. A purchase opens the platform's checkout. RevenueCat verifies store purchases. Supabase posts the token credit after receiving a signed payment event. Neither a successful client call nor a subscription restore mints tokens on the phone.
 
-## Try checkout before Google Play verification
-
-Use the [RevenueCat Test Store](https://www.revenuecat.com/docs/test-and-launch/sandbox/test-store) in Expo Go or a native development build. In the `tokens` offering, create four custom packages. Each package ID and its attached Test Store product ID should match the same row in the table below. Use one-month subscriptions without the Play base-plan suffix. The offering can stay separate from the default offering.
-
-Keep the existing Supabase configuration. Expo loads the public Test Store SDK key and `EXPO_PUBLIC_RC_ENVIRONMENT=TEST_STORE` from the tracked `.env.development` file. No manual key setup is needed. Remove stale RevenueCat overrides from your shell, `.env.local` or `.env.development.local` if the Test Store notice is missing. Keep all secret API keys and webhook signing keys on the server.
-
-Stop Metro and fully close the app before switching stores. For Expo Go, run `npx expo start --go --clear` and scan the new QR code. RevenueCat uses its JavaScript adapter in Expo Go to simulate purchases. For native Android testing, use `npx expo run:android --device` to install a build containing react-native-purchases.
-
-1. Open Settings → Tokens on the wallet owner's device. Confirm the separate Test balance card appears. The main balance remains spendable and is never mixed with test credits.
-2. Record the test balance. A successful 300-token pack should add 300 to that balance only. Cancel or fail a purchase and reopen Tokens to confirm there is no additional credit. Check the test customer under RevenueCat sandbox data. Try a monthly plan and check that the second plan is blocked while the first is active.
-3. The app uses a separate customer ID prefixed with `rc-test-`. It counts unique pack transactions in RevenueCat customer history. The device also remembers distinct test subscription periods it has observed, refreshing every 30 seconds while Tokens is open. Periods missed while offline may be absent because the SDK only returns the latest subscription period. Test tokens cannot be spent. Use the staging setup below to test actual token delivery, refunds and renewals.
-
-Production bundles skip `.env.development`. Keep test settings out of release profiles. A release build explicitly configured for TEST_STORE disables checkout.
+This app accepts production purchases only. Expo Go and web show a billing explanation without checkout controls. Use the native store build with the registered package. Remove old local overrides for `EXPO_PUBLIC_RC_TEST_KEY` and `EXPO_PUBLIC_RC_ENVIRONMENT`. An explicit non-production environment disables purchases.
 
 ## 1. Create the products
 
@@ -35,15 +23,8 @@ Use the application ID and iOS bundle ID `com.calorisquest.app`. Create these pr
 ## 2. Connect RevenueCat
 
 1. Create a project in [RevenueCat](https://app.revenuecat.com/). Connect the store credentials, import the four products and configure store server notifications for renewals and refunds. No RevenueCat offering or paywall is needed. Use the restore setting that keeps purchases with their original App User ID. The app supplies a server-issued opaque customer ID.
-2. First create an isolated staging Supabase project and deploy the migrations. Use a separate test build and webhook. Never send sandbox events to a production wallet. This repository's existing production project blocks sandbox checkout.
-3. Deploy the Edge Function with `supabase functions deploy store-purchases --no-verify-jwt` to the staging project. RevenueCat authenticates using its [HMAC webhook signature](https://www.revenuecat.com/docs/integrations/webhooks). The production migration and function are already deployed.
-4. Under RevenueCat integrations, create a webhook for the matching environment and apps. Include non-renewing purchases, initial purchases, renewals, cancellations and refund reversals. Enable **HMAC signing**. Copy the signing secret directly to Edge Function secrets. Keep private keys out of the app and Git. A generic TEST event returns 200 without a wallet credit.
-
-Staging endpoint, replacing the placeholder with the staging project reference
-
-```text
-https://YOUR_STAGING_PROJECT.supabase.co/functions/v1/store-purchases
-```
+2. Deploy the wallet and receipt migrations and the `store-purchases` Edge Function. This project's live database and function are already deployed. The function authenticates RevenueCat directly using [signed webhook deliveries](https://www.revenuecat.com/docs/integrations/webhooks).
+3. In RevenueCat integrations, configure a production-only webhook for the live apps. Include non-renewing purchases, initial purchases, renewals, cancellations and refund reversals. Enable **HMAC signing**. Copy the signing secret directly to Supabase Edge Function secrets. Keep private keys out of the app and Git.
 
 Production endpoint
 
@@ -56,11 +37,11 @@ Configure these **server-only** settings for each environment under Supabase →
 | Name | Value |
 | --- | --- |
 | RC_WEBHOOK_SIGNING_KEY | Signing secret generated by that RevenueCat webhook |
-| RC_STORE_ENVIRONMENT | SANDBOX on staging or PRODUCTION on the live project |
+| RC_STORE_ENVIRONMENT | PRODUCTION |
 | RC_ANDROID_APP_ID | RevenueCat Android app ID from its app settings |
 | RC_IOS_APP_ID | RevenueCat iOS app ID from its app settings |
 
-Omit the app ID for a platform that is not enabled. The public readiness check verifies configuration presence. Only a sandbox purchase can verify the complete delivery path.
+Omit the app ID for a platform that is not enabled. The public readiness check verifies configuration presence. A ready response alone does not confirm delivery. Verify signed receipt processing and the matching wallet entry before general release.
 
 ## 3. Build the app
 
@@ -69,19 +50,19 @@ Set the matching Supabase URL and public client key. Add these public variables 
 ```dotenv
 EXPO_PUBLIC_RC_ANDROID_KEY=goog_REPLACE_ME
 EXPO_PUBLIC_RC_IOS_KEY=appl_REPLACE_ME
-EXPO_PUBLIC_RC_ENVIRONMENT=SANDBOX
+EXPO_PUBLIC_RC_ENVIRONMENT=PRODUCTION
 EXPO_PUBLIC_TERMS_URL=https://example.org/terms
 EXPO_PUBLIC_PRIVACY_URL=https://example.org/privacy
 ```
 
-Use the platform-specific **public SDK key**. Omit the unused platform's key. Google Play and Apple checkout require a native build. Expo Go supports only the development Test Store. Keep existing local Android SDK paths intact.
+Use the platform-specific **public SDK key**. Omit the unused platform's key. Google Play and Apple checkout require a native build. Expo Go cannot charge a customer. Keep existing local Android SDK paths intact.
 
 ```powershell
 npm ci
 npx expo run:android --device
 ```
 
-Use a Play internal testing build and a license tester for Android billing. Use a sandbox account or TestFlight on iOS. For production use the live Supabase URL, public client key and PRODUCTION environment. Review store agreements, tax, payout settings and subscription disclosures before release.
+Distribute the signed production build via the registered store. Keep the release signing key private. Review store agreements, tax, payout settings and subscription disclosures before enabling sales.
 
 ## 4. Acceptance checks
 

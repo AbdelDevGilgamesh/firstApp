@@ -12,7 +12,7 @@ export default function ModalScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: t('settings.title') }} />
-      <GameTitle icon="construct-outline" tone="violet">{t('settings.developerTestMode')}</GameTitle>
+      <GameTitle icon="construct-outline" tone="violet">{t('settings.title')}</GameTitle>
       <EditScreenInfo path="app/modal.tsx" />
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
     </Screen>

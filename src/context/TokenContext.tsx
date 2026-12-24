@@ -40,8 +40,6 @@ type TokenContextValue = {
   guestLost: boolean;
   retryWallet: () => void;
   syncReward: (tx: string) => Promise<boolean>;
-  canAddTestTokens: boolean;
-  addTokens: (amount: number) => Promise<boolean>;
   canSpendTokens: (amount: number) => boolean;
   getTokenBalance: () => number;
   isLoading: boolean;
@@ -155,7 +153,6 @@ export function TokenProvider({ children }: PropsWithChildren) {
   const [attempt, retry] = useState(0);
   const [guestLost, setGuestLost] = useState(false);
   const [ready, setReady] = useState(false);
-  const [canAddTestTokens, setTester] = useState(!isSupabaseConfigured);
   const current = useRef({ balance: 0, history: [] as TokenTransaction[] });
   const busy = useRef(false);
 
@@ -187,7 +184,6 @@ export function TokenProvider({ children }: PropsWithChildren) {
         if (!mounted || !remote) return;
         verified = true;
         setGuestLost(false);
-        setTester(remote.tester);
         void refreshKitchen();
         await commit(remote.balance, remote.transactions.map(mapDbTransaction));
         if (mounted) setReady(true);
@@ -233,12 +229,11 @@ export function TokenProvider({ children }: PropsWithChildren) {
     }
   }
 
-  async function mutate(amount: number, action: SpendReason | 'test_100' | 'test_200') {
+  async function mutate(amount: number, action: SpendReason) {
     if (!ready || busy.current) return false;
     busy.current = true;
     try {
-      const local = createTransaction(amount > 0 ? 'purchase_test' : 'spend', amount,
-        action === 'test_100' || action === 'test_200' ? 'Test purchase' : SPEND_REASON_LABELS[action]);
+      const local = createTransaction('spend', amount, SPEND_REASON_LABELS[action]);
       if (!isSupabaseConfigured) {
         await commit(current.current.balance + amount, [local, ...current.current.history]);
         return true;
@@ -296,11 +291,6 @@ export function TokenProvider({ children }: PropsWithChildren) {
     }
   }
 
-  async function addTokens(amount: number) {
-    if (!canAddTestTokens || (amount !== 100 && amount !== 200)) return false;
-    return mutate(amount, amount === 100 ? 'test_100' : 'test_200');
-  }
-
   async function spendTokens(amount: number, reason: SpendReason) {
     if (!canSpendTokens(amount)) return false;
     return mutate(-amount, reason);
@@ -314,8 +304,6 @@ export function TokenProvider({ children }: PropsWithChildren) {
       guestLost,
       syncReward,
       retryWallet: () => { setIsLoading(true); retry(n => n + 1); },
-      canAddTestTokens,
-      addTokens,
       canSpendTokens,
       getTokenBalance,
       isLoading,
@@ -324,7 +312,7 @@ export function TokenProvider({ children }: PropsWithChildren) {
       tokenBalance,
       transactions,
     }),
-    [kitchen, isLoading, ready, guestLost, canAddTestTokens, tokenBalance, transactions],
+    [kitchen, isLoading, ready, guestLost, tokenBalance, transactions],
   );
 
   return <TokenContext.Provider value={value}>{children}</TokenContext.Provider>;

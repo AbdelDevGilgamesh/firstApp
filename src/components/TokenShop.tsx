@@ -7,14 +7,14 @@ import { useTokens } from '@/src/context/TokenContext';
 import { catalog, matchProduct, type Item } from '@/src/services/tokenCatalog';
 import {
   checkout, forgetOrder, hasStore, manage, openShop, playProducts, privacy, receiptStatus,
-  refreshPreview, sandbox, storeLedger, terms, testStore, type Order, type Shop,
+  needsNativeStore, storeLedger, terms, type Order, type Shop,
 } from '@/src/services/tokenStore';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { StarCoin } from './StarCoin';
 
 export function TokenShop() {
   const theme = useAppTheme();
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { linked, device } = useAccount();
   const { walletReady, syncReward } = useTokens();
   const focused = useIsFocused();
@@ -58,23 +58,8 @@ export function TokenShop() {
     return () => { visible.current = false; listener.remove(); };
   }, [focused, load]);
 
-  const customer = shop?.customer;
   useEffect(() => {
-    if (!testStore || !focused || !ready || !customer) return;
-    let current = true;
-    const timer = setInterval(async () => {
-      if (locked.current || AppState.currentState !== 'active') return;
-      try {
-        const info = await refreshPreview(customer);
-        if (!current || locked.current) return;
-        setShop(old => old?.customer === customer ? { ...old, ...info } : old);
-      } catch { /* Keep the last preview until the next refresh. */ }
-    }, 30000);
-    return () => { current = false; clearInterval(timer); };
-  }, [customer, ready, focused]);
-
-  useEffect(() => {
-    if (testStore || !focused || !hasStore || !walletReady) return;
+    if (!focused || !walletReady) return;
     let mounted = true;
     let checking = false;
     async function poll() {
@@ -116,39 +101,37 @@ export function TokenShop() {
     try {
       const result = await checkout(shop, item, () => visible.current && AppState.currentState === 'active');
       if (typeof result === 'string') setMessage(result);
-      else if ('testBalance' in result) {
-        setShop({ ...shop, ...result });
-        setMessage('testSuccess');
-      } else {
+      else {
         setDelayed(false);
         setPending(result);
       }
-    } catch { setMessage(testStore ? 'testFailed' : 'failed'); }
+    } catch { setMessage('failed'); }
     finally { locked.current = false; setBusy(''); }
   }
 
   const choices = catalog.filter(i => i.monthly === monthly);
   const existing = monthly && !!shop?.active;
-  const unavailable = !ready || (!testStore && (!privacy || !terms)) || !shop?.products.length;
+  const unavailable = !ready || !privacy || !terms || !shop?.products.length;
   const notice = linked ? 'owner' : pending ? 'pending' : message || (busy === 'loading' ? 'loading' : busy ? '' :
-    existing ? 'active' : unavailable ? 'offline' : device && !testStore ? 'device' : '');
+    existing ? 'active' : unavailable ? 'offline' : device ? 'device' : '');
   function action(label: string, fn: () => void) {
     return <Pressable accessibilityRole="button" disabled={!!busy} onPress={fn} style={s.link}>
       <Text style={[s.linkText, { color: theme.success }]}>{label}</Text>
     </Pressable>;
   }
 
+  if (needsNativeStore || !hasStore) {
+    return <View style={[s.closed, { backgroundColor: theme.surfaceMuted }]}>
+      <StarCoin size={32} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={[s.name, { color: theme.text }]}>{t('store.packs')}</Text>
+        <Text style={[s.note, { color: theme.mutedText }]}>{t(needsNativeStore ? 'store.native' : 'store.offline')}</Text>
+      </View>
+    </View>;
+  }
+
   return (
     <View style={s.shop}>
-      {testStore && <View style={[s.preview, { backgroundColor: theme.isDark ? '#30234F' : '#F0EAFE' }]}>
-        <StarCoin size={30} />
-        <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
-          <Text style={[s.name, { color: accent }]}>
-            {t('store.testBalance')} · {ready && shop?.testBalance != null ? shop.testBalance.toLocaleString(language) : '—'}
-          </Text>
-          <Text style={[s.note, { color: theme.mutedText }]}>{t('store.testMode')}</Text>
-        </View>
-      </View>}
       <View style={[s.switch, { backgroundColor: theme.surfaceMuted }]}>
         {[false, true].map(value => (
           <Pressable key={String(value)} accessibilityRole="tab" accessibilityState={{ selected: monthly === value }}
@@ -163,7 +146,7 @@ export function TokenShop() {
         {choices.map(item => {
           const product = shop?.products.find(p => matchProduct(item, p, playProducts));
           const disabled = unavailable || !product || !!busy || !!pending || existing;
-          const price = product?.priceString ?? (!hasStore ? '$' + item.usd : '—');
+          const price = product?.priceString ?? '—';
           const label = t('today.tokens', { count: item.amount });
           const cost = monthly ? t('store.monthly', { price }) : price;
           const premium = item.amount === 600;
@@ -191,8 +174,7 @@ export function TokenShop() {
           );
         })}
       </View>
-      {!testStore && <Text style={[s.note, { color: theme.mutedText }]}>{t(monthly ? 'store.recurring' : 'store.once')}</Text>}
-      {sandbox && hasStore && <Text style={[s.note, { color: theme.mutedText }]}>{t('store.sandbox')}</Text>}
+      <Text style={[s.note, { color: theme.mutedText }]}>{t(monthly ? 'store.recurring' : 'store.once')}</Text>
       {!!notice && <Text accessibilityLiveRegion="polite" style={[s.note, { color: accent }]}>{t('store.' + notice)}</Text>}
       {ready && <View style={s.actions}>
         {delayed && pending && action(t('store.return'), () => {
@@ -203,8 +185,8 @@ export function TokenShop() {
           }).catch(() => setMessage('failed'));
         })}
         {!busy && !pending && (message === 'failed' || !shop?.products.length) && action(t('common.retry'), () => void load())}
-        {monthly && !testStore && action(t('store.restore'), () => void load(true))}
-        {monthly && !testStore && action(t('store.manage'), () => void manage(shop).catch(() => setMessage('failed')))}
+        {monthly && action(t('store.restore'), () => void load(true))}
+        {monthly && action(t('store.manage'), () => void manage(shop).catch(() => setMessage('failed')))}
         {terms && action(t('settings.termsConditions'), () => void Linking.openURL(terms!).catch(() => setMessage('failed')))}
         {privacy && action(t('settings.privacy'), () => void Linking.openURL(privacy!).catch(() => setMessage('failed')))}
       </View>}
@@ -214,7 +196,7 @@ export function TokenShop() {
 
 const s = StyleSheet.create({
   shop: { gap: 9 },
-  preview: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16 },
+  closed: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16 },
   switch: { flexDirection: 'row', padding: 4, borderRadius: 15 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 41, borderRadius: 12, padding: 5 },
   selected: { backgroundColor: '#6940BD' },

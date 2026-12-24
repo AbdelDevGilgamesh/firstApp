@@ -3,7 +3,7 @@ import { ThemePicker, GoalControl } from '@/src/components/SettingsControls';
 import { WATER_UNLOCK_COST } from '@/src/components/WaterQuest';
 import { DeviceLink } from '@/src/components/DeviceLink';
 import { useAccount } from '@/src/context/AccountContext';
-import { isSupabaseConfigured } from '@/src/lib/supabase';
+import { terms, privacy } from '@/src/services/tokenStore';
 import { GuestRecovery } from '@/src/components/GuestRecovery';
 import { GameScene, GameBadge, GameTitle, raised } from '@/src/components/GameKit';
 import { appIcons } from '@/src/icons/appIcons';
@@ -11,7 +11,7 @@ import { appIcons } from '@/src/icons/appIcons';
 import { designTypography, softShadow } from '@/src/theme/designSystem';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { loadProfileId } from '@/src/services/sessionProfile';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -135,13 +135,12 @@ export default function SettingsScreen() {
     waterGoalGlasses,
     waterIntakeUnlocked,
   } = useCalories();
-  const { walletReady, guestLost, retryWallet, isLoading: walletLoading, canAddTestTokens, addTokens, canSpendTokens, spendTokens, tokenBalance, transactions } = useTokens();
+  const { walletReady, guestLost, retryWallet, isLoading: walletLoading, canSpendTokens, spendTokens, tokenBalance, transactions } = useTokens();
   const [pairing, setPairing] = useState(false);
   const [activePanel, setActivePanel] = useState<SettingsPanel>(onboarding ? 'nutritionProfile' : 'main');
   const [goal, setGoal] = useState(String(dailyGoal));
   const [waterGoal, setWaterGoal] = useState(String(waterGoalGlasses));
   const [isSaving, setIsSaving] = useState(false);
-  const [isAddingTokens, setIsAddingTokens] = useState(false);
   const [isUnlockingWater, setIsUnlockingWater] = useState(false);
   const [savedProfile, setSavedProfile] = useState<NutritionProfile | null>(null);
   const [nutritionProfile, setNutritionProfile] = useState<NutritionProfile>(DEFAULT_NUTRITION_PROFILE);
@@ -492,20 +491,6 @@ export default function SettingsScreen() {
     }
   }
 
-  async function handleAddTestTokens(amount: number) {
-    if (isAddingTokens || amount <= 0) {
-      return;
-    }
-
-    setIsAddingTokens(true);
-
-    try {
-      if (!(await addTokens(amount))) showToast({ title: t('settings.walletUnavailable'), type: 'warning' });
-    } finally {
-      setIsAddingTokens(false);
-    }
-  }
-
   function renderHeader(title: string) {
     return (
       <View style={styles.headerRow}>
@@ -590,8 +575,8 @@ export default function SettingsScreen() {
                 : transaction.type === 'store_refund' ? t('store.refund')
                 : transaction.type === 'refund_reversed' ? t('store.reversed')
                 : transaction.type === 'ad_reward' ? t('treasure.title')
-                : transaction.type === 'purchase_test' && transaction.reason === 'Subscription preview'
-                ? t('wallet.preview') : formatTransactionReason(transaction);
+                : transaction.type === 'purchase_test' ? t('wallet.legacyCredit')
+                : formatTransactionReason(transaction);
               const date = new Date(transaction.createdAt);
               return (
                 <View key={transaction.id} style={[styles.transactionRow,
@@ -614,20 +599,6 @@ export default function SettingsScreen() {
             })}
           </View>
         </View>
-        {isSupabaseConfigured && canAddTestTokens && (
-          <View style={styles.walletSection}>
-            <Text style={[styles.walletHint, { color: theme.mutedText }]}>{t('settings.developerTestMode')}</Text>
-            <View style={styles.planRow}>
-              {[100, 200].map(amount => (
-                <Pressable key={amount} accessibilityRole="button" disabled={!walletReady || isAddingTokens}
-                  style={[styles.planButton, { flex: 1, backgroundColor: violet }]}
-                  onPress={() => handleAddTestTokens(amount)}>
-                  <Text style={styles.buttonText}>+{amount} · {t('settings.addTestTokens')}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        )}
       </Screen>
     );
   }
@@ -1036,11 +1007,11 @@ export default function SettingsScreen() {
   if (activePanel === 'about') {
     return (
       <Screen>
-        {renderHeader(t('settings.aboutTestMode'))}
+        {renderHeader(t('settings.about'))}
         <SettingsCard>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.appName')}</Text>
           <Text style={[styles.subtitle, { color: theme.mutedText }]}>
-            {t('settings.testModeDescription')}
+            {t('settings.aboutDescription')}
           </Text>
         </SettingsCard>
       </Screen>
@@ -1084,12 +1055,12 @@ export default function SettingsScreen() {
 
       <SettingsSection title={t('settings.supportAbout')}>
         <SettingsRow icon={appIcons.support} title={t('settings.contactSupport')} />
-        <SettingsRow icon={appIcons.info} onPress={() => setActivePanel('about')} subtitle={t('settings.aboutSubtitle')} title={t('settings.aboutTestMode')} />
-        <SettingsRow icon={appIcons.document} title={t('settings.termsConditions')} />
-        <SettingsRow icon={appIcons.privacy} title={t('settings.privacy')} />
+        <SettingsRow icon={appIcons.info} onPress={() => setActivePanel('about')} title={t('settings.about')} />
+        {terms && <SettingsRow icon={appIcons.document} onPress={() => void Linking.openURL(terms!).catch(() => showToast({ title: t('launch.failed'), type: 'error' }))} title={t('settings.termsConditions')} />}
+        {privacy && <SettingsRow icon={appIcons.privacy} onPress={() => void Linking.openURL(privacy!).catch(() => showToast({ title: t('launch.failed'), type: 'error' }))} title={t('settings.privacy')} />}
       </SettingsSection>
 
-      <SettingsSection title={t('settings.developerTestMode')}>
+      <SettingsSection title={t('settings.account')}>
         <SettingsRow icon={appIcons.sync} onPress={() => setActivePanel('sync')} subtitle={t('settings.syncSubtitle')} title={t('settings.databaseSync')} />
       </SettingsSection>
 
@@ -1408,10 +1379,6 @@ function formatTransactionReason(transaction: TokenTransaction) {
     return transaction.reason || 'Free starter tokens';
   }
 
-  if (transaction.type === 'purchase_test') {
-    return 'Test purchase';
-  }
-
   return transaction.reason;
 }
 
@@ -1667,10 +1634,7 @@ const styles = StyleSheet.create({
   walletBalance: { fontSize: 32, fontWeight: '900', color: '#FFFFFF' },
   walletHint: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
   resetPreview: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  planRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   planTitle: { fontSize: 17, fontWeight: '900', textAlign: 'center' },
-  planButton: { ...raised, alignSelf: 'stretch', minHeight: 44, borderRadius: 12,
-    padding: 5, alignItems: 'center', justifyContent: 'center', marginTop: 'auto' },
   ledger: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 12 },
   transactionRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   transactionReason: { fontSize: 14, fontWeight: '700' },
