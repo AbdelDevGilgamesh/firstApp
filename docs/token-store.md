@@ -6,12 +6,7 @@
 
 Use the [RevenueCat Test Store](https://www.revenuecat.com/docs/test-and-launch/sandbox/test-store) with a native development build. In the `tokens` offering, create four custom packages. Each package ID and its attached Test Store product ID should match the same row in the table below. Use one-month subscriptions without the Play base-plan suffix. The offering can stay separate from the default offering.
 
-Keep the existing Supabase configuration. Add these two lines to your local `.env.local` for development. Copy the public Test Store SDK key from RevenueCat → Project settings → API keys. Never include a secret API key or a webhook signing key here.
-
-```dotenv
-EXPO_PUBLIC_RC_ENVIRONMENT=TEST_STORE
-EXPO_PUBLIC_RC_TEST_KEY=test_REPLACE_ME
-```
+Keep the existing Supabase configuration. Expo loads the public Test Store SDK key and `EXPO_PUBLIC_RC_ENVIRONMENT=TEST_STORE` from the tracked `.env.development` file. No manual key setup is needed. Remove stale RevenueCat overrides from your shell, `.env.local` or `.env.development.local` if the Test Store notice is missing. Keep all secret API keys and webhook signing keys on the server.
 
 Stop Metro and fully close the app before switching stores. From the project root run `npm ci` and `npx expo run:android --device`. If the installed native app already includes react-native-purchases, restart Metro with `npx expo start --clear` and reopen the installed app. Expo Go is unsupported for this flow.
 
@@ -19,7 +14,7 @@ Stop Metro and fully close the app before switching stores. From the project roo
 2. Try a successful 300-token pack purchase and a canceled purchase. Check the test customer under RevenueCat sandbox data. Try a monthly plan and check that the second plan is blocked while the first is active.
 3. The app uses a separate customer ID prefixed with `rc-test-`. It shows simulated checkout results and leaves wallet credits, real billing and store management untouched. Use the staging setup below to test actual token delivery, refunds and renewals.
 
-Remove the two test variables before building for distribution. A release build configured for TEST_STORE disables checkout.
+Production bundles skip `.env.development`. Keep test settings out of release profiles. A release build explicitly configured for TEST_STORE disables checkout.
 
 ## 1. Create the products
 
