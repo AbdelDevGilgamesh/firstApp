@@ -5,25 +5,27 @@ import { useAccount } from '@/src/context/AccountContext';
 import { useLanguage } from '@/src/context/LanguageContext';
 import { useTokens } from '@/src/context/TokenContext';
 import { catalog, matchProduct, type Item } from '@/src/services/tokenCatalog';
-import { checkout, hasStore, manage, openShop, playProducts, privacy, sandbox, storeLedger, terms, testStore, type Shop } from '@/src/services/tokenStore';
+import {
+  checkout, forgetOrder, hasStore, manage, openShop, playProducts, privacy, receiptStatus,
+  refreshPreview, sandbox, storeLedger, terms, testStore, type Order, type Shop,
+} from '@/src/services/tokenStore';
 import { useAppTheme } from '@/src/theme/appTheme';
 import { StarCoin } from './StarCoin';
 
 export function TokenShop() {
   const theme = useAppTheme();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { linked, device } = useAccount();
-  const { walletReady, syncReward, transactions } = useTokens();
+  const { walletReady, syncReward } = useTokens();
   const focused = useIsFocused();
   const [monthly, setMonthly] = useState(false);
   const [shop, setShop] = useState<Shop>();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState('');
-  const [pending, setPending] = useState<Item>();
+  const [pending, setPending] = useState<Order>();
   const [delayed, setDelayed] = useState(false);
   const visible = useRef(false);
   const locked = useRef(false);
-  const prior = useRef(new Set<string>());
   const ready = hasStore && walletReady && !linked;
   const accent = theme.isDark ? '#CEB8FF' : '#6634A8';
 
@@ -34,6 +36,7 @@ export function TokenShop() {
     try {
       const updated = await openShop(restore);
       setShop(updated);
+      if (updated.pending) setPending(current => current ?? updated.pending);
       if (restore) setMessage(updated.active ? 'restored' : 'none');
       else setMessage(current => current === 'failed' ? '' : current);
     } catch {
@@ -55,6 +58,21 @@ export function TokenShop() {
     return () => { visible.current = false; listener.remove(); };
   }, [focused, load]);
 
+  const customer = shop?.customer;
+  useEffect(() => {
+    if (!testStore || !focused || !ready || !customer) return;
+    let current = true;
+    const timer = setInterval(async () => {
+      if (locked.current || AppState.currentState !== 'active') return;
+      try {
+        const info = await refreshPreview(customer);
+        if (!current || locked.current) return;
+        setShop(old => old?.customer === customer ? { ...old, ...info } : old);
+      } catch { /* Keep the last preview until the next refresh. */ }
+    }, 30000);
+    return () => { current = false; clearInterval(timer); };
+  }, [customer, ready, focused]);
+
   useEffect(() => {
     if (testStore || !focused || !hasStore || !walletReady) return;
     let mounted = true;
@@ -63,8 +81,18 @@ export function TokenShop() {
       if (checking || AppState.currentState !== 'active') return;
       checking = true;
       try {
-        const { latest } = await storeLedger();
+        const { latest, customer } = await storeLedger();
         if (mounted && latest) await syncReward(latest);
+        if (!mounted || !pending?.receipt || pending.customer !== customer) return;
+        const status = await receiptStatus(pending);
+        if (!mounted || !status) return;
+        const synced = await syncReward(status.tx);
+        if (!mounted || !synced) return;
+        await forgetOrder(pending);
+        if (!mounted) return;
+        setPending(undefined);
+        setMessage(status.refunded ? 'refund' : 'paid');
+        if (pending.item.monthly) void load();
       } catch { /* Reconcile again on the next check or wallet refresh. */ }
       finally { checking = false; }
     }
@@ -72,7 +100,7 @@ export function TokenShop() {
     const timer = setInterval(poll, pending && !delayed ? 3000 : 45000);
     const resume = AppState.addEventListener('change', state => { if (state === 'active') void poll(); });
     return () => { mounted = false; clearInterval(timer); resume.remove(); };
-  }, [focused, walletReady, pending, delayed, syncReward]);
+  }, [focused, walletReady, pending, delayed, syncReward, load]);
 
   useEffect(() => {
     if (!pending) return;
@@ -80,38 +108,29 @@ export function TokenShop() {
     return () => clearTimeout(timer);
   }, [pending]);
 
-  useEffect(() => {
-    if (pending && transactions.some(tx => !prior.current.has(tx.id) && tx.reason === pending.id &&
-      tx.type === (pending.monthly ? 'monthly_credit' : 'pack_purchase'))) {
-      setPending(undefined);
-      setMessage('paid');
-      if (pending.monthly) void load();
-    }
-  }, [pending, transactions, load]);
-
   async function buy(item: Item) {
     if (!shop || locked.current || pending || !ready) return;
     locked.current = true;
     setBusy(item.id);
     setMessage('');
-    prior.current = new Set(transactions.map(tx => tx.id));
     try {
       const result = await checkout(shop, item, () => visible.current && AppState.currentState === 'active');
-      if (result === 'pending') {
-        setDelayed(false);
-        setPending(item);
+      if (typeof result === 'string') setMessage(result);
+      else if ('testBalance' in result) {
+        setShop({ ...shop, ...result });
+        setMessage('testSuccess');
       } else {
-        setMessage(result);
-        if (result === 'testSuccess' && item.monthly) setShop({ ...shop, active: item.id });
+        setDelayed(false);
+        setPending(result);
       }
-    } catch { setMessage('failed'); }
+    } catch { setMessage(testStore ? 'testFailed' : 'failed'); }
     finally { locked.current = false; setBusy(''); }
   }
 
   const choices = catalog.filter(i => i.monthly === monthly);
   const existing = monthly && !!shop?.active;
   const unavailable = !ready || (!testStore && (!privacy || !terms)) || !shop?.products.length;
-  const notice = linked ? 'owner' : pending ? 'pending' : message || (busy ? 'loading' :
+  const notice = linked ? 'owner' : pending ? 'pending' : message || (busy === 'loading' ? 'loading' : busy ? '' :
     existing ? 'active' : unavailable ? 'offline' : device && !testStore ? 'device' : '');
   function action(label: string, fn: () => void) {
     return <Pressable accessibilityRole="button" disabled={!!busy} onPress={fn} style={s.link}>
@@ -121,7 +140,15 @@ export function TokenShop() {
 
   return (
     <View style={s.shop}>
-      {testStore && <Text style={[s.note, { color: accent, fontWeight: '800' }]}>{t('store.testMode')}</Text>}
+      {testStore && <View style={[s.preview, { backgroundColor: theme.isDark ? '#30234F' : '#F0EAFE' }]}>
+        <StarCoin size={30} />
+        <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
+          <Text style={[s.name, { color: accent }]}>
+            {t('store.testBalance')} · {ready && shop?.testBalance != null ? shop.testBalance.toLocaleString(language) : '—'}
+          </Text>
+          <Text style={[s.note, { color: theme.mutedText }]}>{t('store.testMode')}</Text>
+        </View>
+      </View>}
       <View style={[s.switch, { backgroundColor: theme.surfaceMuted }]}>
         {[false, true].map(value => (
           <Pressable key={String(value)} accessibilityRole="tab" accessibilityState={{ selected: monthly === value }}
@@ -168,7 +195,13 @@ export function TokenShop() {
       {sandbox && hasStore && <Text style={[s.note, { color: theme.mutedText }]}>{t('store.sandbox')}</Text>}
       {!!notice && <Text accessibilityLiveRegion="polite" style={[s.note, { color: accent }]}>{t('store.' + notice)}</Text>}
       {ready && <View style={s.actions}>
-        {delayed && pending && action(t('store.return'), () => { setPending(undefined); setMessage(''); void load(); })}
+        {delayed && pending && action(t('store.return'), () => {
+          void forgetOrder(pending).then(() => {
+            setPending(undefined);
+            setMessage('');
+            void load();
+          }).catch(() => setMessage('failed'));
+        })}
         {!busy && !pending && (message === 'failed' || !shop?.products.length) && action(t('common.retry'), () => void load())}
         {monthly && !testStore && action(t('store.restore'), () => void load(true))}
         {monthly && !testStore && action(t('store.manage'), () => void manage(shop).catch(() => setMessage('failed')))}
@@ -181,6 +214,7 @@ export function TokenShop() {
 
 const s = StyleSheet.create({
   shop: { gap: 9 },
+  preview: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16 },
   switch: { flexDirection: 'row', padding: 4, borderRadius: 15 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 41, borderRadius: 12, padding: 5 },
   selected: { backgroundColor: '#6940BD' },

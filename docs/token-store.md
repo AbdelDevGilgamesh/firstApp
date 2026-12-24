@@ -10,9 +10,9 @@ Keep the existing Supabase configuration. Expo loads the public Test Store SDK k
 
 Stop Metro and fully close the app before switching stores. From the project root run `npm ci` and `npx expo run:android --device`. If the installed native app already includes react-native-purchases, restart Metro with `npx expo start --clear` and reopen the installed app. Expo Go is unsupported for this flow.
 
-1. Open Settings → Tokens on the wallet owner's device. Confirm the Test Store notice before tapping a pack.
-2. Try a successful 300-token pack purchase and a canceled purchase. Check the test customer under RevenueCat sandbox data. Try a monthly plan and check that the second plan is blocked while the first is active.
-3. The app uses a separate customer ID prefixed with `rc-test-`. It shows simulated checkout results and leaves wallet credits, real billing and store management untouched. Use the staging setup below to test actual token delivery, refunds and renewals.
+1. Open Settings → Tokens on the wallet owner's device. Confirm the separate Test balance card appears. The main balance remains spendable and is never mixed with test credits.
+2. Record the test balance. A successful 300-token pack should add 300 to that balance only. Cancel or fail a purchase and reopen Tokens to confirm there is no additional credit. Check the test customer under RevenueCat sandbox data. Try a monthly plan and check that the second plan is blocked while the first is active.
+3. The app uses a separate customer ID prefixed with `rc-test-`. It counts unique pack transactions in RevenueCat customer history. The device also remembers distinct test subscription periods it has observed, refreshing every 30 seconds while Tokens is open. Periods missed while offline may be absent because the SDK only returns the latest subscription period. Test tokens cannot be spent. Use the staging setup below to test actual token delivery, refunds and renewals.
 
 Production bundles skip `.env.development`. Keep test settings out of release profiles. A release build explicitly configured for TEST_STORE disables checkout.
 
@@ -84,6 +84,10 @@ npx expo run:android --device
 Use a Play internal testing build and a license tester for Android billing. Use a sandbox account or TestFlight on iOS. For production use the live Supabase URL, public client key and PRODUCTION environment. Review store agreements, tax, payout settings and subscription disclosures before release.
 
 ## 4. Acceptance checks
+
+- Check that the Android application ID in the installed build, RevenueCat and Play Console matches exactly before creating live products.
+- Apply the store receipt status migration before testing platform checkout. Pending orders with a transaction ID are saved on the device, scoped by customer, platform and environment. A repeat tap while pending returns the same order. Check that reopening Tokens finds the pending purchase and that unrelated credits never confirm it.
+- A successful platform checkout is confirmed only after the owner's signed receipt matches the product, platform, environment and transaction ID and the corresponding wallet entry syncs. A deferred payment without a receipt has no immediate confirmation. Check transaction history after the store resolves it. Closing a pending notice never cancels or repeats a purchase.
 
 - Verify localized pricing, store confirmation, cancellation, payment pending, a repeat purchase of the same consumable, and app closure before webhook delivery.
 - Confirm each paid month creates just one credit. Retrying a webhook and restoring a plan must leave the balance unchanged. Check that turning off auto-renewal preserves the current balance.

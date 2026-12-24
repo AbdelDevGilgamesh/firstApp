@@ -25,6 +25,7 @@ await db.exec(`
 `);
 const dir='supabase/migrations/';
 await db.exec(readFileSync(dir+readdirSync(dir).find(f=>f.endsWith('_store_purchases.sql')),'utf8'));
+await db.exec(readFileSync(dir+readdirSync(dir).find(f=>f.endsWith('_store_receipt_status.sql')),'utf8'));
 const one = async (sql,args=[]) => (await db.query('select '+sql+' as result',args)).rows[0].result;
 const state = () => one('cq_store_state($1)',[profile]);
 await db.exec(`set role authenticated; set test.uid='${owner}'`);
@@ -67,6 +68,20 @@ await assert.rejects(apply(paid),/permission denied/);
 await db.exec('set role service_role');
 assert.equal(await apply(paid),300);
 assert.equal(await apply(paid),0);
+const status = (receipt='pack1',product='cq_pack_300',env='PRODUCTION') =>
+  one('cq_store_receipt_status($1,$2,$3,$4,$5)',[customer,'PLAY_STORE',env,product,receipt]);
+await db.exec(`set role authenticated; set test.uid='${owner}'`);
+assert.deepEqual(await status(), {tx:(await state()).latest,refunded:false});
+assert.equal(await status('another'),null);
+assert.equal(await status('pack1','cq_pack_600'),null);
+assert.equal(await status('pack1','cq_pack_300','SANDBOX'),null);
+await db.exec(`set test.uid='${device}'`);
+assert.equal(await status(),null);
+await db.exec(`set test.uid='${randomUUID()}'`);
+assert.equal(await status(),null);
+await db.exec('set role anon');
+await assert.rejects(status(),/permission denied/);
+await db.exec('set role service_role');
 assert.equal(await apply(event()),0);
 await assert.rejects(apply(event({product_id:'cq_pack_600'})),/Conflicting receipt/);
 assert.equal(await apply(event({product_id:'cq_pack_600',transaction_id:'pack2'})),600);
@@ -89,8 +104,54 @@ assert.equal(await one('(select sum(amount)::int from token_transactions)'),2400
 await db.exec('update token_wallets set balance=17');
 assert.equal(await apply(event({type:'CANCELLATION'})),-17);
 assert.equal(await one("(select outstanding from cq_rewards.receipts where receipt='pack1')"),283);
+await db.exec(`set test.uid='${owner}'`);
+assert.equal((await status()).refunded,true);
 assert.equal(await apply(event({type:'REFUND_REVERSED'})),17);
+assert.equal((await status()).refunded,false);
+console.log('PASS receipt confirmation matches the owner, store, environment, product, transaction and refund state');
 assert.equal(await one('(select balance from token_wallets)'),17);
+// Exercise the actual Edge Function with a local replacement for the PostgREST transport.
+const env = { RC_WEBHOOK_SIGNING_KEY:config.signingKey, RC_ANDROID_APP_ID:config.android,
+  RC_STORE_ENVIRONMENT:'PRODUCTION', SUPABASE_URL:'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY:'fixture' };
+let handler, rpcCalls=0;
+const originalFetch=globalThis.fetch;
+globalThis.Deno={serve:fn=>{handler=fn;},env:{get:key=>env[key]}};
+globalThis.fetch=async (url,opts)=>{
+  assert.equal(url,env.SUPABASE_URL+'/rest/v1/rpc/cq_store_apply');
+  assert.equal(opts.headers.Authorization,'Bearer fixture');
+  if (++rpcCalls===1) return new Response(null,{status:503});
+  const args=JSON.parse(opts.body);
+  await one('cq_store_apply($1,$2,$3,$4,$5,$6,$7,$8)',[args.p_customer,args.p_store,args.p_env,
+    args.p_product,args.p_receipt,args.p_event,args.p_action,args.p_stamp]);
+  return new Response('OK');
+};
+try {
+  await import('../supabase/functions/store-purchases/index.ts');
+  const url='https://example.invalid/store-purchases?store=PLAY_STORE';
+  assert.equal((await (await handler(new Request(url))).json()).ready,true);
+  const deliver=async (payload, signed=true)=>{
+    const body=JSON.stringify({event:payload});
+    const stamp=Math.floor(Date.now()/1000);
+    const digest=createHmac('sha256',config.signingKey).update(stamp+'.'+body).digest('hex');
+    const headers=signed?{'X-RevenueCat-Webhook-Signature':'t='+stamp+',v1='+digest}:{};
+    return (await handler(new Request(url,{method:'POST',body,headers}))).status;
+  };
+  const receipt=event({transaction_id:'retry'});
+  await db.exec('set role service_role');
+  assert.equal(await deliver(receipt,false),401);
+  assert.equal(await deliver({...receipt,store:'TEST_STORE',environment:'SANDBOX'}),200);
+  assert.equal(rpcCalls,0);
+  assert.equal(await deliver(receipt),503);
+  assert.equal(await deliver(receipt),200);
+  assert.equal(await deliver(receipt),200);
+  await db.exec('reset role');
+  assert.equal(await one('(select balance from token_wallets)'),317);
+  assert.equal((await status('retry')).tx,(await state()).latest);
+  console.log('PASS webhook through receipt status, retry after delivery failure, single 300-token credit');
+} finally {
+  globalThis.fetch=originalFetch;
+  delete globalThis.Deno;
+}
 await db.close();
 console.log('PASS signed payments, role isolation, renewals, duplicate receipts, partial and out-of-order refunds');
 for (const item of catalog) for (const android of [true,false]) {
