@@ -4,11 +4,11 @@
 
 ## Try checkout before Google Play verification
 
-Use the [RevenueCat Test Store](https://www.revenuecat.com/docs/test-and-launch/sandbox/test-store) with a native development build. In the `tokens` offering, create four custom packages. Each package ID and its attached Test Store product ID should match the same row in the table below. Use one-month subscriptions without the Play base-plan suffix. The offering can stay separate from the default offering.
+Use the [RevenueCat Test Store](https://www.revenuecat.com/docs/test-and-launch/sandbox/test-store) in Expo Go or a native development build. In the `tokens` offering, create four custom packages. Each package ID and its attached Test Store product ID should match the same row in the table below. Use one-month subscriptions without the Play base-plan suffix. The offering can stay separate from the default offering.
 
 Keep the existing Supabase configuration. Expo loads the public Test Store SDK key and `EXPO_PUBLIC_RC_ENVIRONMENT=TEST_STORE` from the tracked `.env.development` file. No manual key setup is needed. Remove stale RevenueCat overrides from your shell, `.env.local` or `.env.development.local` if the Test Store notice is missing. Keep all secret API keys and webhook signing keys on the server.
 
-Stop Metro and fully close the app before switching stores. From the project root run `npm ci` and `npx expo run:android --device`. If the installed native app already includes react-native-purchases, restart Metro with `npx expo start --clear` and reopen the installed app. Expo Go is unsupported for this flow.
+Stop Metro and fully close the app before switching stores. For Expo Go, run `npx expo start --go --clear` and scan the new QR code. RevenueCat uses its JavaScript adapter in Expo Go to simulate purchases. For native Android testing, use `npx expo run:android --device` to install a build containing react-native-purchases.
 
 1. Open Settings → Tokens on the wallet owner's device. Confirm the separate Test balance card appears. The main balance remains spendable and is never mixed with test credits.
 2. Record the test balance. A successful 300-token pack should add 300 to that balance only. Cancel or fail a purchase and reopen Tokens to confirm there is no additional credit. Check the test customer under RevenueCat sandbox data. Try a monthly plan and check that the second plan is blocked while the first is active.
@@ -74,7 +74,7 @@ EXPO_PUBLIC_TERMS_URL=https://example.org/terms
 EXPO_PUBLIC_PRIVACY_URL=https://example.org/privacy
 ```
 
-Use the platform-specific **public SDK key**. Omit the unused platform's key. Use a native build. Expo Go and web have no store checkout. Keep existing local Android SDK paths intact.
+Use the platform-specific **public SDK key**. Omit the unused platform's key. Google Play and Apple checkout require a native build. Expo Go supports only the development Test Store. Keep existing local Android SDK paths intact.
 
 ```powershell
 npm ci

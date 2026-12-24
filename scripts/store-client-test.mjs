@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -31,7 +32,7 @@ const sdk={
 const deps={
   './testStoreBalance': helpers,
   '@react-native-async-storage/async-storage':{default:storage},
-  'expo-constants':{default:{appOwnership:'standalone'}},
+  'expo':{isRunningInExpoGo:()=>false},
   'react-native':{Platform:{OS:'android'},NativeModules:{RNPurchases:{}}},
   './sessionProfile':{loadProfileId:async()=>customer,isLinkedProfile:()=>linked},
   './purchaseSdk':{loadPurchases:()=>sdk},'./tokenCatalog':catalog,
@@ -170,3 +171,62 @@ enabled=true;
 await assert.rejects(api.openShop(), /Restart after switching stores/);
 assert.equal(calls,4);
 console.log('PASS Test Store packages, cancellation, pending, duplicate plans, account and release isolation');
+
+// Run the installed React Native SDK's Expo Go adapter. Only the host UI and the
+// lower-level RevenueCat transport are fixtures, so no external payment is made.
+const require = createRequire(import.meta.url);
+const rn = deps['react-native'];
+rn.NativeModules = {};
+assert.equal(loadClient(testEnv,true).hasStore,false, 'An old native build still needs RNPurchases');
+deps.expo.isRunningInExpoGo = () => true;
+globalThis.expo = {modules:{ExpoGo:{}}};
+assert.equal(loadClient(testEnv,false).hasStore,false);
+assert.equal(loadClient({...testEnv,EXPO_PUBLIC_RC_TEST_KEY:'goog_wrong'},true).hasStore,false);
+assert.equal(loadClient({EXPO_PUBLIC_RC_ENVIRONMENT:'PRODUCTION',EXPO_PUBLIC_RC_ANDROID_KEY:'goog_live'},true).hasStore,false);
+rn.Platform.OS = 'web';
+assert.equal(loadClient(testEnv,true).hasStore,false);
+rn.Platform.OS = 'android';
+let chosenButton='Test valid purchase', shown=0, buyer;
+const history={originalAppUserId:'rc-test-buyer3',entitlements:{},activeSubscriptions:[],
+  nonSubscriptionTransactions:[],subscriptionsByProductIdentifier:{}};
+const adapter={
+  getAppUserId:()=>buyer, getCustomerInfo:async()=>history,
+  getOfferings:async()=>({current:null,all:{tokens:{availablePackages:packages.map(pkg=>({
+    ...pkg,presentedOfferingContext:{offeringIdentifier:'tokens'}
+  }))}}}),
+  _purchaseSimulatedStorePackage:async({packageIdentifier, presentedOfferingContext})=>{
+    assert.equal(presentedOfferingContext.offeringIdentifier,'tokens');
+    const transaction={transactionIdentifier:'expo-pack-1',productIdentifier:packageIdentifier};
+    history.nonSubscriptionTransactions.push(transaction);
+    return {transaction,productIdentifier:packageIdentifier,customerInfo:history};
+  },
+};
+rn.Alert={alert(title,body,buttons){
+  assert.equal(title,'Test Store Purchase');
+  assert.match(body,/cq_pack_300/);
+  shown++;
+  buttons.find(b=>b.text===chosenButton).onPress();
+}};
+require.cache[require.resolve('react-native')]={loaded:true,exports:rn};
+require.cache[require.resolve('@revenuecat/purchases-js-hybrid-mappings')]={loaded:true,exports:{
+  PurchasesCommon:{
+    isConfigured:()=>!!buyer, getInstance:()=>adapter, setLogHandler:()=>{},
+    configure:({apiKey,appUserId})=>{assert.equal(apiKey,testEnv.EXPO_PUBLIC_RC_TEST_KEY);buyer=appUserId;},
+  },
+}};
+deps['./purchaseSdk'].loadPurchases=()=>require('react-native-purchases').default;
+const go=loadClient(testEnv,true);
+assert.equal(go.hasStore,true);
+const goShop=await go.openShop();
+assert.equal(goShop.products.length,4);
+assert.equal(goShop.testBalance,0);
+const goBuy=()=>go.checkout(goShop,catalog.catalog[0],()=>true);
+assert.equal((await goBuy()).testBalance,300);
+chosenButton='Cancel';
+assert.equal(await goBuy(),'cancelled');
+chosenButton='Test failed purchase';
+await assert.rejects(goBuy());
+assert.equal((await go.refreshPreview(customer)).testBalance,300);
+assert.equal(shown,3);
+assert.equal(calls,4);
+console.log('PASS Expo Go SDK dialog, simulated credit, cancel, failure and live billing exclusion');

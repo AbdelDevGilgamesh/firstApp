@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { testStoreBalance } from './testStoreBalance';
-import Constants from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 import { Linking, NativeModules, Platform } from 'react-native';
 import type { CustomerInfo, PurchasesPackage, PurchasesStoreProduct } from 'react-native-purchases';
 import { supabase } from '@/src/lib/supabase';
@@ -9,6 +9,7 @@ import { loadPurchases } from './purchaseSdk';
 import { activePlan, catalog, matchProduct, type Item } from './tokenCatalog';
 
 const android = Platform.OS === 'android';
+const expoGo = isRunningInExpoGo();
 const environment = process.env.EXPO_PUBLIC_RC_ENVIRONMENT;
 export const testStore = __DEV__ && environment === 'TEST_STORE';
 const apiKey = (testStore ? process.env.EXPO_PUBLIC_RC_TEST_KEY
@@ -21,8 +22,9 @@ export const terms = link(process.env.EXPO_PUBLIC_TERMS_URL);
 export const privacy = link(process.env.EXPO_PUBLIC_PRIVACY_URL);
 const configured = testStore ? apiKey?.startsWith('test_') :
   apiKey?.startsWith(android ? 'goog_' : 'appl_') && ['SANDBOX','PRODUCTION'].includes(environment ?? '');
-export const hasStore = !!(supabase && configured && (android || Platform.OS === 'ios') && Constants.appOwnership !== 'expo'
-  && NativeModules.RNPurchases);
+// In Expo Go the SDK uses its JS Test Store adapter instead of RNPurchases.
+export const hasStore = !!(supabase && configured && (android || Platform.OS === 'ios')
+  && (expoGo ? testStore : NativeModules.RNPurchases));
 export const sandbox = environment === 'SANDBOX';
 export type LedgerState = { customer: string | null; latest: string | null };
 export type Order = { customer: string; item: Item; receipt: string | null };
@@ -114,7 +116,7 @@ export function refreshPreview(customer: string) {
   return exclusive(async () => {
     if (!testStore) throw new Error('Preview unavailable');
     const { sdk } = await connect(customer);
-    await sdk.invalidateCustomerInfoCache();
+    if (!expoGo) await sdk.invalidateCustomerInfoCache();
     const info = await sdk.getCustomerInfo();
     return { testBalance: await preview(customer, info), active: activePlan(info.activeSubscriptions) };
   });
